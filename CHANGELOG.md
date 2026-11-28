@@ -1,3 +1,9 @@
+## [1.10.0-dev.4](https://github.com/Nich87/nich87-patches/compare/v1.10.0-dev.3...v1.10.0-dev.4) (2026-11-28)
+
+### ✨ New Features
+
+* Add classic playlist collage artwork patch for Apple Music ([5a48cdf](https://github.com/Nich87/nich87-patches/commit/5a48cdfe27271e366b6b621909469322dd53b8ef))
+
 ## [1.10.0-dev.3](https://github.com/Nich87/nich87-patches/compare/v1.10.0-dev.2...v1.10.0-dev.3) (2026-11-28)
 
 ### ✨ New Features
