@@ -269,6 +269,26 @@ Text controls use small software layers to avoid disappearing cached text
 after list invalidations on the tested Android renderer; the list remains
 hardware accelerated.
 
+### Classic playlist collage artwork
+
+`Classic playlist collage artwork` (`default = false`) is an Apple Music
+bytecode patch that restores classic 4-up track collage artwork when creating
+playlists instead of Apple Music's client-generated title-gradient covers:
+
+- Prevents playlist sessions from writing the deferred auto-generation recipe
+  (`CoverArtworkRecipe` version `"0.1"`) that triggers later Expression 9
+  rendering on playlist open.
+- Defaults the classic dialog cover carousel (`NewPlaylistPageController`) to
+  slot `0` (no generated cover) rather than Expression 9 when creating a new
+  playlist with tracks.
+- Disables `PlaylistEditViewModel.getDefaultCover()` for direct saves from the
+  Compose/Anthem playlist editor, stops `PlaylistEditCoverFragment` from
+  forcing cover slot `1` when saving on slot `0` without a custom photo, and
+  avoids stamping `"0.0"` when native `PLAYLIST_ARTWORK_URL` is `""`.
+- Skips deferred `"0.1"` auto-generation in `PlaylistPageController` and allows
+  classic 4-up artwork loading for playlists carrying `"0.1"`, while preserving
+  custom photo uploads (`"0.0"`) and manually selected gradient styles (`"1.0"`).
+
 ### Twitter/X Spaces local mute
 
 `Spaces local mute` targets `com.twitter.android` `12.19.1-release.0`

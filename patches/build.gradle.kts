@@ -177,6 +177,9 @@ tasks.named<JavaCompile>("compileTestJava") {
     source(project(":extensions:extension").fileTree("src/main/java/app/voidhack/extension/applemusic/font") {
         include("FontInspector.java")
     })
+    source(project(":extensions:extension").fileTree("src/main/java/app/voidhack/extension/applemusic/playlist") {
+        include("ClassicPlaylistArtwork.java")
+    })
     source(project(":extensions:extension").fileTree("src/main/java/app/voidhack/extension/applemusic/quality") {
         include("AudioQualityModels.java", "UsbAudioDescriptorParser.java", "Uac2Clock.java")
     })
