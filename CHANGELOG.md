@@ -1,3 +1,9 @@
+## [1.10.0-dev.5](https://github.com/Nich87/nich87-patches/compare/v1.10.0-dev.4...v1.10.0-dev.5) (2026-11-29)
+
+### ✨ New Features
+
+* Add unavailable library tracks repair patch for Apple Music ([860715f](https://github.com/Nich87/nich87-patches/commit/860715fa59924fb7ed5b8a817f96bb7fc2dc5d64))
+
 ## [1.10.0-dev.4](https://github.com/Nich87/nich87-patches/compare/v1.10.0-dev.3...v1.10.0-dev.4) (2026-11-28)
 
 ### ✨ New Features
