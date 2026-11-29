@@ -20,8 +20,9 @@ public final class LyricsBlur {
     private static final int SCROLL_IDLE = 0;
     private static final int SCROLL_DRAGGING = 1;
     private static final int NO_ANCHOR = Integer.MIN_VALUE;
-    private static final float[] RADII_DP = {2.5f, 4f, 6f, 8f};
+    private static final float[] RADII_DP = {2.5f, 4f, 6f};
 
+    private static Boolean maskEnabled;
     private static final Map<Adapter, WeakReference<BlurSession>> sessions = new WeakHashMap<>();
 
     public interface Adapter {
@@ -37,10 +38,17 @@ public final class LyricsBlur {
     }
 
     public static boolean isEnabled(Context context) {
-        return prefs(context).getBoolean(ENABLED, true);
+        boolean enabled = prefs(context).getBoolean(ENABLED, true);
+        maskEnabled = enabled;
+        return enabled;
+    }
+
+    static boolean useHighlightMask(Context context) {
+        return isSupported() && (maskEnabled != null ? maskEnabled : isEnabled(context));
     }
 
     public static void setEnabled(Context context, boolean enabled) {
+        maskEnabled = enabled;
         prefs(context).edit().putBoolean(ENABLED, enabled).apply();
         for (WeakReference<BlurSession> reference : sessions.values()) {
             BlurSession session = reference.get();
@@ -71,9 +79,19 @@ public final class LyricsBlur {
         }
     }
 
-    public static void requestRefresh(Adapter adapter) {
+    public static void onRowsChanged(Adapter adapter) {
         BlurSession session = session(adapter);
-        if (session != null) session.requestRefresh();
+        if (session != null) session.scheduleRefresh(true);
+    }
+
+    public static void onLinesUpdated(Adapter adapter) {
+        BlurSession session = session(adapter);
+        if (session != null) session.scheduleRefresh(false);
+    }
+
+    public static void onBrowsingChanged(Adapter adapter, boolean browsing) {
+        BlurSession session = session(adapter);
+        if (session != null && adapter.lyricsBlurIsBrowsing() != browsing) session.requestRefresh();
     }
 
     public static void recycle(Adapter adapter, View row) {
@@ -109,6 +127,8 @@ public final class LyricsBlur {
         private ViewTreeObserver pendingObserver;
         private boolean enabled;
         private boolean manualScroll;
+        private boolean rowsChanged;
+        private int lastAnchor = NO_ANCHOR;
 
         BlurSession(Adapter adapter, ViewGroup recycler) {
             this.adapter = adapter;
@@ -129,6 +149,7 @@ public final class LyricsBlur {
         void onScrollState(int state) {
             if (state == SCROLL_DRAGGING) {
                 manualScroll = true;
+                cancelRefresh();
                 clearRows();
             } else if (state == SCROLL_IDLE) {
                 manualScroll = false;
@@ -137,22 +158,35 @@ public final class LyricsBlur {
         }
 
         void requestRefresh() {
+            scheduleRefresh(true);
+            if (pendingObserver != null) recycler.invalidate();
+        }
+
+        void scheduleRefresh(boolean rowsNeedRefresh) {
             if (!enabled || manualScroll || !recycler.isAttachedToWindow()
-                    || !recycler.isHardwareAccelerated() || pendingObserver != null) return;
-            // Use the positions and active lines after native adapter updates and layout.
+                    || !recycler.isHardwareAccelerated()) return;
+            rowsChanged |= rowsNeedRefresh;
+            if (pendingObserver != null) return;
+            // Native playback and layout already drive drawing. Read the final state on that frame.
             pendingObserver = recycler.getViewTreeObserver();
             pendingObserver.addOnPreDrawListener(this);
-            recycler.invalidate();
         }
 
         @Override
         public boolean onPreDraw() {
+            boolean refreshRows = rowsChanged;
             cancelRefresh();
-            int anchor = adapter.lyricsBlurAnchor();
-            if (!enabled || manualScroll || adapter.lyricsBlurIsBrowsing() || anchor == NO_ANCHOR) {
+            if (!enabled || manualScroll || adapter.lyricsBlurIsBrowsing()) {
                 clearRows();
                 return true;
             }
+            int anchor = adapter.lyricsBlurAnchor();
+            if (anchor == NO_ANCHOR) {
+                clearRows();
+                return true;
+            }
+            if (!refreshRows && anchor == lastAnchor) return true;
+            lastAnchor = anchor;
 
             var rows = blurredRows.keySet().iterator();
             while (rows.hasNext()) {
@@ -192,11 +226,14 @@ public final class LyricsBlur {
         }
 
         void clearRows() {
+            lastAnchor = NO_ANCHOR;
+            if (blurredRows.isEmpty()) return;
             for (View row : blurredRows.keySet()) row.setRenderEffect(null);
             blurredRows.clear();
         }
 
         private void cancelRefresh() {
+            rowsChanged = false;
             if (pendingObserver == null) return;
             if (pendingObserver.isAlive()) pendingObserver.removeOnPreDrawListener(this);
             pendingObserver = null;
