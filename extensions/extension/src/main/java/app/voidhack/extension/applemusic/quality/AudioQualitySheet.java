@@ -17,6 +17,7 @@ import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
 import android.graphics.drawable.RippleDrawable;
+import android.graphics.drawable.StateListDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
@@ -37,6 +38,8 @@ import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
@@ -120,6 +123,7 @@ final class AudioQualitySheet {
     private boolean btPermRequestedOnce;
     private boolean infoExpanded;
     private boolean outputOptionsExpanded;
+    private boolean useLiveSource;
     private boolean dismissing;
     private boolean draggingHwVolume;
     private int currentHwVolMinDb256;
@@ -286,6 +290,12 @@ final class AudioQualitySheet {
         trackSubtitle.setEllipsize(TextUtils.TruncateAt.END);
         trackSubtitle.setPadding(dp(1), 0, 0, dp(12));
         body.addView(trackSubtitle);
+
+        boolean trackSupportsAtmos = (uiCapabilities & AudioQualityModels.CAP_DOLBY_ATMOS) != 0
+                || uiVariant == AudioQualityModels.VARIANT_DOLBY_ATMOS;
+        if (AudioQualityFeatures.playbackQualitySwitch() && trackSupportsAtmos) {
+            addPlaybackModeSelector(body);
+        }
 
         LinearLayout outputSummary = new LinearLayout(activity);
         outputSummary.setOrientation(LinearLayout.VERTICAL);
@@ -752,10 +762,10 @@ final class AudioQualitySheet {
 
         AudioQualityModels.ResolvedSignalPath data = AudioQualityMonitor.captureSnapshot(
                 activity,
-                uiVariant,
-                uiBitDepth,
-                uiSampleRate,
-                uiCodec,
+                useLiveSource ? AudioQualityModels.VARIANT_UNKNOWN : uiVariant,
+                useLiveSource ? -1 : uiBitDepth,
+                useLiveSource ? -1 : uiSampleRate,
+                useLiveSource ? "" : uiCodec,
                 uiCapabilities,
                 lastTrackTitle,
                 lastTrackSubtitle
@@ -1526,6 +1536,59 @@ final class AudioQualitySheet {
         tv.setTextColor(color);
         tv.setIncludeFontPadding(false);
         return tv;
+    }
+
+    private void addPlaybackModeSelector(LinearLayout body) {
+        RadioGroup modes = new RadioGroup(activity);
+        modes.setOrientation(RadioGroup.HORIZONTAL);
+        modes.setPadding(dp(3), dp(3), dp(3), dp(3));
+        modes.setBackground(flatRounded(SURFACE_CARD, STROKE_HAIRLINE, 14));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.bottomMargin = dp(10);
+        body.addView(modes, params);
+
+        RadioButton atmos = addPlaybackMode(modes, "playback_mode_atmos", PlaybackQualitySwitch.ATMOS);
+        atmos.setEnabled(PlaybackQualitySwitch.isDolbyAtmosAvailable());
+        RadioButton best = addPlaybackMode(modes, "playback_mode_best", PlaybackQualitySwitch.BEST_QUALITY);
+        int current = PlaybackQualitySwitch.mode();
+        if (current == PlaybackQualitySwitch.ATMOS) {
+            modes.check(atmos.getId());
+        } else if (current == PlaybackQualitySwitch.BEST_QUALITY) {
+            modes.check(best.getId());
+        }
+    }
+
+    private RadioButton addPlaybackMode(RadioGroup modes, String labelKey, int mode) {
+        RadioButton option = new RadioButton(activity);
+        option.setId(View.generateViewId());
+        option.setButtonDrawable((Drawable) null);
+        option.setBackgroundTintList(null);
+        option.setAllCaps(false);
+        option.setText(AudioQualityStrings.text(activity, labelKey));
+        option.setTextSize(13);
+        option.setTypeface(fontSemibold);
+        option.setTextColor(new ColorStateList(
+                new int[][]{new int[]{-android.R.attr.state_enabled},
+                        new int[]{android.R.attr.state_checked}, new int[0]},
+                new int[]{TEXT_TERTIARY, TEXT_PRIMARY, TEXT_SPEC}));
+        option.setIncludeFontPadding(false);
+        option.setGravity(Gravity.CENTER);
+        option.setMinimumHeight(dp(48));
+        option.setPaddingRelative(dp(8), dp(6), dp(8), dp(6));
+
+        StateListDrawable background = new StateListDrawable();
+        background.addState(new int[]{android.R.attr.state_checked},
+                flatRounded(SURFACE_ELEVATED, STROKE_CIRCLE, 11));
+        background.addState(new int[0], new ColorDrawable(Color.TRANSPARENT));
+        option.setBackground(ripple(background, 11));
+        modes.addView(option, new RadioGroup.LayoutParams(0, -1, 1f));
+        option.setOnClickListener(view -> {
+            if (PlaybackQualitySwitch.mode() != mode) {
+                useLiveSource = true;
+                PlaybackQualitySwitch.select(mode);
+            }
+        });
+        return option;
     }
 
     private void installDragToDismiss(View handle) {

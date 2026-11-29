@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="voidhack_aq_header">オーディオ品質</string>
+    <string name="voidhack_aq_playback_mode_atmos">ドルビーアトモス</string>
+    <string name="voidhack_aq_playback_mode_best">最高音質</string>
     <string name="voidhack_aq_close">閉じる</string>
     <string name="voidhack_aq_info">音質の詳細</string>
     <string name="voidhack_aq_open_settings">オーディオ品質の設定</string>

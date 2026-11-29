@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="voidhack_aq_header">Audio Quality</string>
+    <string name="voidhack_aq_playback_mode_atmos">Dolby Atmos</string>
+    <string name="voidhack_aq_playback_mode_best">Highest Quality</string>
     <string name="voidhack_aq_close">Close</string>
     <string name="voidhack_aq_info">Audio details</string>
     <string name="voidhack_aq_open_settings">Audio Quality Settings</string>
