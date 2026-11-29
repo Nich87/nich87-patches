@@ -1,3 +1,9 @@
+## [1.10.0-dev.6](https://github.com/Nich87/nich87-patches/compare/v1.10.0-dev.5...v1.10.0-dev.6) (2026-11-29)
+
+### ✨ New Features
+
+* Add playback quality switch for Apple Music ([5ab2193](https://github.com/Nich87/nich87-patches/commit/5ab21938630f0e0456bea92129c0785ffccd00ad))
+
 ## [1.10.0-dev.5](https://github.com/Nich87/nich87-patches/compare/v1.10.0-dev.4...v1.10.0-dev.5) (2026-11-29)
 
 ### ✨ New Features
