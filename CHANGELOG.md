@@ -1,3 +1,9 @@
+## [1.11.0-dev.1](https://github.com/Nich87/nich87-patches/compare/v1.10.1...v1.11.0-dev.1) (2026-11-29)
+
+### ✨ New Features
+
+* Add unfocused lyrics blur for Apple Music ([a6602b3](https://github.com/Nich87/nich87-patches/commit/a6602b369e3138945ab95bb075bbd557828e3890)), closes [#25](https://github.com/Nich87/nich87-patches/issues/25)
+
 ## [1.10.1](https://github.com/Nich87/nich87-patches/compare/v1.10.0...v1.10.1) (2026-11-29)
 
 ### 🐛 Bug Fixes
