@@ -1,3 +1,9 @@
+## [1.11.0-dev.2](https://github.com/Nich87/nich87-patches/compare/v1.11.0-dev.1...v1.11.0-dev.2) (2026-11-29)
+
+### 🐛 Bug Fixes
+
+* Reduce Apple Music lyrics blur rendering overhead ([a3d1089](https://github.com/Nich87/nich87-patches/commit/a3d1089666fba0b9bf7436adeb81cbeb3355c243)), closes [#25](https://github.com/Nich87/nich87-patches/issues/25)
+
 ## [1.11.0-dev.1](https://github.com/Nich87/nich87-patches/compare/v1.10.1...v1.11.0-dev.1) (2026-11-29)
 
 ### ✨ New Features
