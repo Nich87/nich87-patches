@@ -17,7 +17,6 @@ import app.morphe.patcher.util.smali.ExternalLabel
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
-import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
@@ -359,27 +358,6 @@ internal val audioQualityBasePatch = bytecodePatch {
                 iget-object v0, v0, $clickListenerField
                 invoke-static {v1, v0}, $QUALITY_CONTROLLER->bindSecondaryBadge(Landroid/view/View;$ON_CLICK_LISTENER)V
             """,
-        )
-
-        val primaryBadgeBinding = executeBindings.instructions.withIndex().single { (index, instruction) ->
-            val method = (instruction as? ReferenceInstruction)?.reference as? MethodReference
-            val call = instruction as? FiveRegisterInstruction
-            if (instruction.opcode != Opcode.INVOKE_VIRTUAL || call == null ||
-                method?.parameterTypes != listOf("Landroid/view/View;", "I", "Z") ||
-                method.returnType != "V"
-            ) return@single false
-            val viewRead = executeBindings.instructions.subList(0, index).lastOrNull {
-                it is TwoRegisterInstruction && it.registerA == call.registerD
-            }
-            val field = (viewRead as? ReferenceInstruction)?.reference as? FieldReference
-            viewRead?.opcode == Opcode.IGET_OBJECT && field?.type == "Landroid/widget/LinearLayout;" &&
-                field.definingClass in listOf(superClassType, clickClass.type)
-        }
-        val primaryBadgeRegisters = primaryBadgeBinding.value as FiveRegisterInstruction
-        executeBindings.addInstruction(
-            primaryBadgeBinding.index + 1,
-            "invoke-static {v${primaryBadgeRegisters.registerD}, v${primaryBadgeRegisters.registerE}}, " +
-                "$QUALITY_CONTROLLER->bindPrimaryBadge(Landroid/view/View;I)V",
         )
 
         // 4. Observe ExoMediaPlayer source format changes (bitrate, channels, codecs, variant).

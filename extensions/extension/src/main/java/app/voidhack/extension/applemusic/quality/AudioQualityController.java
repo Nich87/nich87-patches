@@ -10,7 +10,6 @@ import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewParent;
-import android.view.ViewTreeObserver;
 import android.widget.TextView;
 
 /**
@@ -21,73 +20,6 @@ public final class AudioQualityController {
     private static final String TAG = "VoidhackAudioQuality";
 
     private AudioQualityController() {}
-
-    public static void bindPrimaryBadge(View badgeView, int audioVariant) {
-        if (!AudioQualityFeatures.playbackQualitySwitch() || badgeView == null) return;
-        try {
-            Context context = badgeView.getContext();
-            View text = badgeView.findViewById(AudioQualityStrings.id(context, "id", "audio_badge_text"));
-            View icon = badgeView.findViewById(AudioQualityStrings.id(context, "id", "audio_badge_icon"));
-            if (!(text instanceof TextView) || icon == null) return;
-            int tagId = AudioQualityStrings.id(context, "string", "voidhack_aq_header");
-            if (tagId == 0) return;
-            FallbackBadge binding = (FallbackBadge) badgeView.getTag(tagId);
-            if (binding == null) {
-                binding = new FallbackBadge(badgeView);
-                badgeView.setTag(tagId, binding);
-            }
-            binding.enabled = audioVariant != 2 && audioVariant != 3 && audioVariant != 4;
-            icon.setVisibility(binding.enabled ? View.GONE : View.VISIBLE);
-            if (binding.enabled) {
-                ((TextView) text).setText(AudioQualityStrings.text(context, "header"));
-                text.setVisibility(View.VISIBLE);
-                binding.onPreDraw();
-            }
-        } catch (Throwable t) {
-            Log.w(TAG, "Failed to bind primary audio badge", t);
-        }
-    }
-
-    private static final class FallbackBadge implements ViewTreeObserver.OnPreDrawListener,
-            View.OnAttachStateChangeListener {
-        private final View badge;
-        private final View karaoke;
-        private ViewTreeObserver observer;
-        private boolean enabled;
-
-        FallbackBadge(View badge) {
-            this.badge = badge;
-            ViewParent parent = badge.getParent();
-            karaoke = parent instanceof View
-                    ? ((View) parent).findViewById(AudioQualityStrings.id(badge.getContext(), "id", "karaoke_badge"))
-                    : null;
-            badge.addOnAttachStateChangeListener(this);
-            if (badge.isAttachedToWindow()) onViewAttachedToWindow(badge);
-        }
-
-        @Override
-        public boolean onPreDraw() {
-            if (enabled) {
-                // Native Sing feedback temporarily occupies the same centered badge position.
-                int visibility = karaoke != null && karaoke.getVisibility() == View.VISIBLE
-                        ? View.INVISIBLE : View.VISIBLE;
-                if (badge.getVisibility() != visibility) badge.setVisibility(visibility);
-            }
-            return true;
-        }
-
-        @Override
-        public void onViewAttachedToWindow(View view) {
-            observer = badge.getViewTreeObserver();
-            observer.addOnPreDrawListener(this);
-        }
-
-        @Override
-        public void onViewDetachedFromWindow(View view) {
-            if (observer != null && observer.isAlive()) observer.removeOnPreDrawListener(this);
-            observer = null;
-        }
-    }
 
     /**
      * Makes Apple Music's secondary audio badge (Dolby Atmos icon, audio_badge_no_text)
