@@ -1,3 +1,14 @@
+## [1.10.0](https://github.com/Nich87/nich87-patches/compare/v1.9.1...v1.10.0) (2026-11-29)
+
+### ✨ New Features
+
+* Add Apple Music audio quality signal path ([0d0fe48](https://github.com/Nich87/nich87-patches/commit/0d0fe48e1aa93bfe409490a2ca8967abc46afe64))
+* Add classic playlist collage artwork patch for Apple Music ([5a48cdf](https://github.com/Nich87/nich87-patches/commit/5a48cdfe27271e366b6b621909469322dd53b8ef))
+* Add playback quality switch for Apple Music ([5ab2193](https://github.com/Nich87/nich87-patches/commit/5ab21938630f0e0456bea92129c0785ffccd00ad))
+* Add unavailable library tracks repair patch for Apple Music ([860715f](https://github.com/Nich87/nich87-patches/commit/860715fa59924fb7ed5b8a817f96bb7fc2dc5d64))
+* Restore Apple Music support for Samsung Modes and Routines ([114f184](https://github.com/Nich87/nich87-patches/commit/114f1844a50fa893043580ea9e872c3de58374cf)), closes [#22](https://github.com/Nich87/nich87-patches/issues/22)
+* Split Apple Music USB DAC bit-perfect output from audio quality signal path ([4e2f8c4](https://github.com/Nich87/nich87-patches/commit/4e2f8c4fa00111830d9f7e4d2d5e9348c2abc7db))
+
 ## [1.10.0-dev.6](https://github.com/Nich87/nich87-patches/compare/v1.10.0-dev.5...v1.10.0-dev.6) (2026-11-29)
 
 ### ✨ New Features
