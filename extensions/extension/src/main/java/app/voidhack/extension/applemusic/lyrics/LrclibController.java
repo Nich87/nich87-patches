@@ -699,13 +699,14 @@ public final class LrclibController {
         boolean hasLrclib = LyricsFeatures.lrclib();
         boolean hasPron = LyricsFeatures.pronunciation();
         boolean hasEditor = LyricsFeatures.editor();
-        if (!hasLrclib && !hasPron && !hasEditor) return items;
+        boolean hasBlur = LyricsFeatures.blur() && LyricsBlur.isSupported();
+        if (!hasLrclib && !hasPron && !hasEditor && !hasBlur) return items;
         captureContext(act);
         try {
             int enabledCount = (hasLrclib ? 1 : 0) + (hasPron ? 1 : 0) + (hasEditor ? 1 : 0);
             String categoryKey;
             String entryKey;
-            if (enabledCount > 1) {
+            if (hasBlur || enabledCount > 1) {
                 categoryKey = "settings_category_lyrics";
                 entryKey = "settings_entry_lyrics";
             } else if (hasLrclib) {
