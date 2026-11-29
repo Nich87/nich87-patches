@@ -1,3 +1,9 @@
+## [1.10.1-dev.1](https://github.com/Nich87/nich87-patches/compare/v1.10.0...v1.10.1-dev.1) (2026-11-29)
+
+### 🐛 Bug Fixes
+
+* Restore native Apple Music audio quality badges ([e3f91e8](https://github.com/Nich87/nich87-patches/commit/e3f91e84a6cf3aeb4c9a873fbb15aacf22ed3dde))
+
 ## [1.10.0](https://github.com/Nich87/nich87-patches/compare/v1.9.1...v1.10.0) (2026-11-29)
 
 ### ✨ New Features
