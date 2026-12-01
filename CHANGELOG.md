@@ -1,3 +1,9 @@
+## [1.11.0-dev.3](https://github.com/Nich87/nich87-patches/compare/v1.11.0-dev.2...v1.11.0-dev.3) (2026-12-01)
+
+### ✨ New Features
+
+* Add binaural playback for Apple Music ([ba6a066](https://github.com/Nich87/nich87-patches/commit/ba6a06631f89ee31db56d34bd230be1c4df8866d)), closes [#30](https://github.com/Nich87/nich87-patches/issues/30)
+
 ## [1.11.0-dev.2](https://github.com/Nich87/nich87-patches/compare/v1.11.0-dev.1...v1.11.0-dev.2) (2026-11-29)
 
 ### 🐛 Bug Fixes
