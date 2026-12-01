@@ -1,3 +1,9 @@
+## [1.11.0-dev.4](https://github.com/Nich87/nich87-patches/compare/v1.11.0-dev.3...v1.11.0-dev.4) (2026-12-01)
+
+### 🐛 Bug Fixes
+
+* Refresh Apple Music audio quality badges ([10a51f4](https://github.com/Nich87/nich87-patches/commit/10a51f4a64e3abe01b0e6bcaffbefcaf75f58bdc))
+
 ## [1.11.0-dev.3](https://github.com/Nich87/nich87-patches/compare/v1.11.0-dev.2...v1.11.0-dev.3) (2026-12-01)
 
 ### ✨ New Features
