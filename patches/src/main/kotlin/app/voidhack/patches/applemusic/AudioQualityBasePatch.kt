@@ -402,9 +402,18 @@ internal val audioQualityBasePatch = bytecodePatch {
                 invoke-static {v0, v1}, $QUALITY_CONTROLLER->updateQualityEntry(Landroid/view/View;I)V
                 return-void
             """)
-        val bindingEnd = executeBindings.instructions.indexOfLast { it.opcode == Opcode.RETURN_VOID }
-        executeBindings.addInstruction(bindingEnd,
-            "invoke-direct/range {p0 .. p0}, ${clickClass.type}->voidhackRefreshQualityEntry()V")
+        val returns = executeBindings.instructions.indices.filter {
+            executeBindings.instructions[it].opcode == Opcode.RETURN_VOID
+        }
+        check(returns.isNotEmpty()) { "Missing return-void in seekbar binding." }
+        // Branches to the original return must also execute the refresh.
+        for (index in returns.asReversed()) {
+            executeBindings.replaceInstruction(
+                index,
+                "invoke-direct/range {p0 .. p0}, ${clickClass.type}->voidhackRefreshQualityEntry()V",
+            )
+            executeBindings.addInstruction(index + 1, "return-void")
+        }
 
         // 4. Observe ExoMediaPlayer source format changes (bitrate, channels, codecs, variant).
         val exoClass = ExoAudioFormatChanged.classDef

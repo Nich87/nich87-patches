@@ -14,6 +14,8 @@ import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
 private const val BINAURAL = "Lapp/voidhack/extension/applemusic/quality/HeadphoneBinaural;"
@@ -308,10 +310,27 @@ private fun BytecodePatchContext.reportPlayingRendition() {
             return-void
         """,
     )
-    val update = player.methods.single { it.name == "updateWindowIndex" && it.parameterTypes == listOf("I", "I") }
-    update.instructions.indices.filter { update.instructions[it].opcode == Opcode.RETURN_VOID }.reversed().forEach {
-        update.addInstruction(it, "invoke-direct/range {p0 .. p0}, $EXO_PLAYER->voidhackReportCurrentItem()V")
+    val currentItem = player.methods.single {
+        it.name == "getCurrentItem" && it.parameterTypes.isEmpty() && it.returnType == item
     }
+    val currentItemField = currentItem.instructions
+        .filter { it.opcode == Opcode.IGET_OBJECT }
+        .map { (it as ReferenceInstruction).reference as FieldReference }
+        .single { it.definingClass == player.type && it.type == item }
+    // A selection can set the current item before Exo opens its playback window.
+    var currentItemWrites = 0
+    player.methods.filter { it.name != "<init>" && it.implementation != null }.forEach { method ->
+        val instructions = method.instructions
+        for (index in instructions.indices.reversed()) {
+            val instruction = instructions[index]
+            if (instruction.opcode != Opcode.IPUT_OBJECT ||
+                (instruction as ReferenceInstruction).reference != currentItemField) continue
+            val owner = (instruction as TwoRegisterInstruction).registerB
+            method.addInstruction(index + 1, "invoke-direct/range {v$owner .. v$owner}, $EXO_PLAYER->voidhackReportCurrentItem()V")
+            currentItemWrites++
+        }
+    }
+    check(currentItemWrites > 0) { "Could not locate playback queue item updates in ExoMediaPlayer." }
     val formatChanged = player.methods.single { it.name == "sendAudioFormatChangeEvent" &&
         it.parameterTypes == listOf("Ljava/lang/Object;", EXO_FORMAT) }
     val getGroup = SelectMusicTracks.classDef.methods.single { it.name == "isBinaural" }.instructions

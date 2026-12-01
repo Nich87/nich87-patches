@@ -28,6 +28,7 @@ public final class PlaybackQualitySwitch {
         if (selection == mode) return;
         mode = selection;
         preferences.edit().putInt(MODE_KEY, selection).apply();
+        AudioQualityController.requestQualityEntryRefresh();
         notifyAudioQualityChanged();
     }
 

@@ -5,6 +5,8 @@ import android.content.Context;
 import android.content.ContextWrapper;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.StateListDrawable;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
@@ -12,12 +14,20 @@ import android.view.ViewGroup;
 import android.view.ViewParent;
 import android.widget.TextView;
 
+import java.util.Map;
+import java.util.WeakHashMap;
+
 /**
  * Entry points wired by AudioQualitySheetPatch into Apple Music's Now Playing
  * audio quality badge views and native settings navigation.
  */
 public final class AudioQualityController {
     private static final String TAG = "VoidhackAudioQuality";
+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
+    // Native bindings and refreshes use the main thread. The map follows the views' lifetime.
+    private static final Map<TextView, Integer> BOUND_ENTRIES = new WeakHashMap<>();
+    private static final Runnable REFRESH_ENTRIES =
+            () -> BOUND_ENTRIES.forEach(AudioQualityController::renderQualityEntry);
 
     private AudioQualityController() {}
 
@@ -52,6 +62,18 @@ public final class AudioQualityController {
         if (!AudioQualityFeatures.playbackQualitySwitch() || badge == null
                 || !(badge.getParent() instanceof View parent)) return;
         if (!(parent.findViewWithTag("voidhack_quality_action") instanceof TextView entry)) return;
+        BOUND_ENTRIES.put(entry, capabilities);
+        renderQualityEntry(entry, capabilities);
+    }
+
+    static synchronized void requestQualityEntryRefresh() {
+        if (AudioQualityFeatures.playbackQualitySwitch() && !MAIN.hasCallbacks(REFRESH_ENTRIES)) {
+            MAIN.post(REFRESH_ENTRIES);
+        }
+    }
+
+    private static void renderQualityEntry(TextView entry, int capabilities) {
+        if (!(entry.getParent() instanceof View parent)) return;
         Context context = parent.getContext();
         View nativeLabel = parent.findViewById(AudioQualityStrings.id(context, "id", "audio_badge_with_text"));
         View nativeIcon = parent.findViewById(AudioQualityStrings.id(context, "id", "audio_badge_no_text"));

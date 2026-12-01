@@ -1617,7 +1617,6 @@ final class AudioQualitySheet {
     private void selectPlaybackMode(int mode) {
         useLiveSource = true;
         PlaybackQualitySwitch.select(mode);
-        AudioQualityController.updateQualityEntry(badgeViewRef.get(), uiCapabilities);
         updatePlaybackModes();
     }
 
