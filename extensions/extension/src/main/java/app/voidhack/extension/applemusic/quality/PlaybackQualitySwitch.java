@@ -7,6 +7,7 @@ public final class PlaybackQualitySwitch {
     static final int DEFAULT = 0;
     static final int BEST_QUALITY = 1;
     static final int ATMOS = 2;
+    static final int BINAURAL = 3;
 
     private static final String MODE_KEY = "mode";
     private static SharedPreferences preferences;
@@ -34,6 +35,7 @@ public final class PlaybackQualitySwitch {
     public static boolean shouldStreamInstead(int downloadVariant) {
         return switch (mode) {
             case BEST_QUALITY -> downloadVariant != AudioQualityModels.VARIANT_HI_RES_LOSSLESS;
+            case BINAURAL -> true; // Download metadata does not identify the headphone mix.
             case ATMOS -> downloadVariant != AudioQualityModels.VARIANT_DOLBY_ATMOS
                     && isDolbyAtmosAvailable();
             default -> false;

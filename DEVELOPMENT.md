@@ -118,6 +118,30 @@ selectable patches sharing an internal sheet/observation base (`AudioQualityBase
   - USB Direct playback and reconnection were verified on Apple Music 7.0.3 with
     a UAC 1.0 DAC. UAC 2.0 clock validation is covered by host tests.
 
+### Binaural playback
+
+The Now Playing **Playback quality switch** offers Apple's binaural mix on speakers
+and headphones. Tap the left-hand choice to select Dolby Atmos or Binaural when
+both are available. If the current stream has not exposed its renditions, **Check
+for binaural mix** requests the spatial stream. Unavailable mixes fall back to the
+app's selected format. **Highest Quality** selects the best stereo source. The
+Audio Quality entry also opens the sheet on spatial tracks that currently have
+no native quality badge.
+
+On Android 13 and later the optional `Binaural playback` patch prefers Apple's
+headphone mix when streaming to wired, USB or Bluetooth headsets on a device
+without native Atmos playback. For classic Bluetooth, open **Settings → Audio
+→ Binaural playback → Identify Bluetooth devices** and allow Nearby devices.
+Apple Music uses its usual selection when a playable binaural mix is unavailable.
+During online playback it requests the streaming variants again if the cached
+rendition does not match the current binaural preference.
+
+Turn on **Use on speakers** in the same menu to include
+the phone's speakers and identified Bluetooth speakers, even on an Atmos-capable
+phone. This takes effect when selecting the next stream. An explicit playback
+quality selection takes priority. Choose **Use automatic quality** in this
+menu to clear a manual selection. Automatic selection preserves downloaded audio. A manual selection can stream an alternate rendition when online.
+
 ### LRCLIB lyrics
 
 `LRCLIB lyrics` loads synced and unsynced lyrics from LRCLIB, per-song local

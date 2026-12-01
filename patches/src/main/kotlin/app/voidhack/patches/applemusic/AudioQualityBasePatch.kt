@@ -72,7 +72,7 @@ internal fun MutableClass.addQualityHelperMethod(
     methods.add(method)
 }
 
-private val audioQualityBaseResources = resourcePatch {
+internal val audioQualityBaseResources = resourcePatch {
     execute {
         document("AndroidManifest.xml").use { manifest ->
             val root = manifest.documentElement
@@ -111,6 +111,35 @@ private val audioQualityBaseResources = resourcePatch {
                     }
                 }
             }
+        }
+    }
+}
+
+internal val playbackQualityEntryResources = resourcePatch {
+    dependsOn(audioQualityBaseResources)
+    execute {
+        document("res/layout/player_progress_seek_bar.xml").use { layout ->
+            val badge = layout.getElementsByTagName("ImageView").let { views ->
+                (0 until views.length).map { views.item(it) as Element }
+                    .single { it.getAttribute("android:id").endsWith("/audio_badge_no_text") }
+            }
+            val action = layout.createElement("TextView")
+            for (i in 0 until badge.attributes.length) {
+                val attr = badge.attributes.item(i)
+                if (attr.nodeName.startsWith("app:layout_constraint") ||
+                    attr.nodeName in listOf("android:layout_width", "android:layout_height")) {
+                    action.setAttribute(attr.nodeName, attr.nodeValue)
+                }
+            }
+            action.setAttribute("android:tag", "voidhack_quality_action")
+            action.setAttribute("android:text", "@string/voidhack_aq_header")
+            action.setAttribute("android:textColor", "@color/audio_badge_color")
+            action.setAttribute("android:textSize", "12sp")
+            action.setAttribute("android:gravity", "center")
+            action.setAttribute("android:paddingHorizontal", "12dp")
+            action.setAttribute("android:minHeight", "32dp")
+            action.setAttribute("android:visibility", "gone")
+            badge.parentNode.appendChild(action)
         }
     }
 }
@@ -359,6 +388,23 @@ internal val audioQualityBasePatch = bytecodePatch {
                 invoke-static {v1, v0}, $QUALITY_CONTROLLER->bindSecondaryBadge(Landroid/view/View;$ON_CLICK_LISTENER)V
             """,
         )
+
+        // The separate entry is present only with the switch. Read the binding's current
+        // song traits after Apple has applied both native badge visibilities.
+        clickClass.addQualityHelperMethod("voidhackRefreshQualityEntry", emptyList(), "V", 4,
+            AccessFlags.PRIVATE.value, """
+                iget-object v0, p0, $stateField
+                const/4 v1, 0
+                if-eqz v0, :bind
+                iget v1, v0, $capabilitiesField
+                :bind
+                iget-object v0, p0, $audioBadgeNoTextField
+                invoke-static {v0, v1}, $QUALITY_CONTROLLER->updateQualityEntry(Landroid/view/View;I)V
+                return-void
+            """)
+        val bindingEnd = executeBindings.instructions.indexOfLast { it.opcode == Opcode.RETURN_VOID }
+        executeBindings.addInstruction(bindingEnd,
+            "invoke-direct/range {p0 .. p0}, ${clickClass.type}->voidhackRefreshQualityEntry()V")
 
         // 4. Observe ExoMediaPlayer source format changes (bitrate, channels, codecs, variant).
         val exoClass = ExoAudioFormatChanged.classDef

@@ -48,6 +48,28 @@ public final class AudioQualityController {
         }
     }
 
+    public static void updateQualityEntry(View badge, int capabilities) {
+        if (!AudioQualityFeatures.playbackQualitySwitch() || badge == null
+                || !(badge.getParent() instanceof View parent)) return;
+        if (!(parent.findViewWithTag("voidhack_quality_action") instanceof TextView entry)) return;
+        Context context = parent.getContext();
+        View nativeLabel = parent.findViewById(AudioQualityStrings.id(context, "id", "audio_badge_with_text"));
+        View nativeIcon = parent.findViewById(AudioQualityStrings.id(context, "id", "audio_badge_no_text"));
+        boolean spatial = (capabilities & AudioQualityModels.CAP_DOLBY_ATMOS) != 0
+                || Boolean.TRUE.equals(SpatialRenditions.binauralAvailable());
+        boolean show = spatial && nativeIcon != null && nativeIcon.getVisibility() != View.VISIBLE
+                && nativeLabel != null && nativeLabel.getVisibility() != View.VISIBLE;
+        if (show) {
+            int mode = PlaybackQualitySwitch.mode();
+            boolean binaural = mode == PlaybackQualitySwitch.BINAURAL
+                    || (mode == PlaybackQualitySwitch.DEFAULT && SpatialRenditions.playingBinaural());
+            String label = AudioQualityStrings.text(context, binaural ? "playback_mode_binaural" : "header");
+            if (!label.contentEquals(entry.getText())) entry.setText(label);
+            if (!entry.hasOnClickListeners()) entry.setOnClickListener(v -> nativeIcon.performClick());
+        }
+        entry.setVisibility(show ? View.VISIBLE : View.GONE);
+    }
+
     /**
      * Intercepts clicks on Now Playing audio badges (Lossless, Hi-Res Lossless, Dolby Atmos).
      * Returns true if handled (suppressing Apple Music's default plain AlertDialog).
