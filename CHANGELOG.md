@@ -1,3 +1,9 @@
+## [1.11.0-dev.7](https://github.com/Nich87/nich87-patches/compare/v1.11.0-dev.6...v1.11.0-dev.7) (2026-12-02)
+
+### ✨ New Features
+
+* Upgrade Apple Music Liquid Glass shaders across phone and tablet UI ([32a18fa](https://github.com/Nich87/nich87-patches/commit/32a18fa3b8c41661cd08ff9c4c3ee7e359035980))
+
 ## [1.11.0-dev.6](https://github.com/Nich87/nich87-patches/compare/v1.11.0-dev.5...v1.11.0-dev.6) (2026-12-02)
 
 ### ✨ New Features
