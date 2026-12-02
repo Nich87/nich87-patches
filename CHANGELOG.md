@@ -1,3 +1,10 @@
+## [1.11.0-dev.6](https://github.com/Nich87/nich87-patches/compare/v1.11.0-dev.5...v1.11.0-dev.6) (2026-12-02)
+
+### ✨ New Features
+
+* Add split-view Now Playing for tablets and landscape phones ([2aa4de9](https://github.com/Nich87/nich87-patches/commit/2aa4de901b6cd47cb6405a7c352908dc3c1d5108)), closes [#27](https://github.com/Nich87/nich87-patches/issues/27)
+* Extend Apple Music Liquid Glass rendering to tablet surfaces ([ef1207b](https://github.com/Nich87/nich87-patches/commit/ef1207bbd1d97e83ed1c8daeb857ecd84d8738ed)), closes [#26](https://github.com/Nich87/nich87-patches/issues/26)
+
 ## [1.11.0-dev.5](https://github.com/Nich87/nich87-patches/compare/v1.11.0-dev.4...v1.11.0-dev.5) (2026-12-02)
 
 ### 🐛 Bug Fixes
