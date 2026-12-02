@@ -375,6 +375,49 @@ playlists instead of Apple Music's client-generated title-gradient covers:
   classic 4-up artwork loading for playlists carrying `"0.1"`, while preserving
   custom photo uploads (`"0.0"`) and manually selected gradient styles (`"1.0"`).
 
+### Classic Replay highlight reel
+
+`Classic Replay highlight reel` (`default = false`) hooks Apple Music's
+in-app Replay WebView (`ReplayFragment.onCreateView`) and bridge logging hooks
+(`ReplayViewModel.fetchPageData`, `ReplayViewModel.shareFromWebView`) to render
+Apple Music Replay 2026 (and newer) highlight reels in any supported Replay
+generation—**2025**, **2024**, **2023**, or **2026 Default**—with an optional
+toggle to apply the selected classic format to earlier years (2022–2025):
+
+- Wraps the Replay `WebViewClient` and `WebChromeClient` (preserving Apple's
+  domain checks, error dialogs, and transparent `getDefaultVideoPoster()`),
+  registers a `@JavascriptInterface` (`window.VoidhackReplay`) backed by
+  `SharedPreferences("voidhack_replay_reel")` (defaulting to `2025` style,
+  past years unmodified), and adds a compact bottom-center switcher pill in
+  `ReplayFragment`'s `action_sheet_list` overlay that opens an Apple Music-styled
+  dark bottom sheet (`ReplayStyleSheet`) with a one-tap **Hide Button** option
+  for clean screenshots/recordings.
+- Intercepts `replay.music.apple.com` / `beta-replay.music.apple.com`
+  `/assets/index-*.js` via `shouldInterceptRequest`, caches the transformed
+  bundle in memory, and applies minify-resilient structural rewrites
+  (`ReplayBundleRewriter`) routed through a runtime `__vhResolveStyle(year)`
+  helper. Supports all four formats cleanly:
+  - **2025**: Skottie templates (`/api/replay-assets/2025/*.json`), 15 artworks,
+    image/MP4 video sharing, `Replay’26` wordmark SVG, dynamic summary year,
+    share filename, and `AMWeb.Replay.25.*` year localization before token
+    interpolation.
+  - **2024**: Skottie templates (`/api/replay-assets/2024/*.json`), 15 artworks,
+    image/MP4 video sharing, dynamic `Landing_Year.png` recap year, and share
+    filename.
+  - **2023**: Classic templates (`/api/replay-assets/2023/*.json`), 8 artworks,
+    DOM header year badge, image-only sharing (`canShareVideo = false`), and
+    share filename.
+  - **2026 Default**: Original `HighlightsPlayer2026Mobile/Desktop`,
+    `CoverSlide2026`, `ShareSlide2026`, and lazy `config-*.js`.
+  If any required rule fails to match a future upstream bundle, the hook logs
+  the failed rule names and falls back to the unmodified script.
+- Emits structured diagnostics under `adb logcat -s VoidhackReplay25` (including
+  active style selection, intercepted bundle rule counts, `/api/replay-assets/`
+  requests, sanitized bridge calls, and forwarded WebView JS console messages).
+  Run `adb shell setprop log.tag.VoidhackReplay25 VERBOSE` before opening Replay
+  to also enable Chrome DevTools WebView inspection
+  (`setWebContentsDebuggingEnabled`).
+
 ### Twitter/X Spaces local mute
 
 `Spaces local mute` targets `com.twitter.android` `12.19.1-release.0`
