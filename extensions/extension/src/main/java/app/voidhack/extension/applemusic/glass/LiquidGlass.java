@@ -60,11 +60,18 @@ public final class LiquidGlass {
                 || navigation.getBackground() instanceof GlassDrawable) return;
         Backdrop backdrop = backdrop(target, navigation);
         GlassController controller = new GlassController((ViewGroup) navigation, backdrop);
+        int depth = 0;
         for (ViewParent parent = navigation.getParent();
-                parent instanceof ViewGroup && parent != root;
-                parent = parent.getParent()) {
-            ((ViewGroup) parent).setClipChildren(false);
-            ((ViewGroup) parent).setClipToPadding(false);
+                parent instanceof ViewGroup group && depth < 4;
+                parent = parent.getParent(), depth++) {
+            group.setClipChildren(false);
+            group.setClipToPadding(false);
+            if (parent == root) break;
+        }
+        if (backdrop != null) {
+            navigation.setClipToOutline(false);
+            navigation.setElevation(0f);
+            navigation.setOutlineProvider(null);
         }
         navigation.setBackground(controller.material);
         if (backdrop != null) originalBlur.setVisibility(View.INVISIBLE);
@@ -132,6 +139,10 @@ public final class LiquidGlass {
     interface Backdrop {
         boolean draw(Canvas canvas, RectF bounds, float cornerRadius, boolean dark, float parallax,
                      float engagement, int opacity);
+        default boolean draw(Canvas canvas, RectF bounds, float cornerRadius, boolean dark, float parallax,
+                             float engagement, int opacity, RectF selection, float selectionAlpha) {
+            return draw(canvas, bounds, cornerRadius, dark, parallax, engagement, opacity);
+        }
         void drawLens(Canvas canvas, RectF bounds, boolean dark, float press, ViewGroup menu, Paint composite);
         void release();
     }

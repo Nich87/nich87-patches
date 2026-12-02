@@ -33,22 +33,26 @@ public final class TabletGlass implements View.OnAttachStateChangeListener,
     }
 
     public static void bind(View surface, View target) {
-        if (Build.VERSION.SDK_INT < 33 || surface.getId() == View.NO_ID ||
-                surface.getResources().getConfiguration().screenWidthDp < 600) return;
+        if (Build.VERSION.SDK_INT < 33 || surface.getId() == View.NO_ID) return;
+        boolean wide = surface.getResources().getConfiguration().screenWidthDp >= 600;
         String name = surface.getResources().getResourceEntryName(surface.getId());
         float density = surface.getResources().getDisplayMetrics().density;
         float radius;
         boolean isDrawer = false;
         switch (name) {
             case "drawer_blur":
+                if (!wide) return;
                 radius = 24 * density;
                 isDrawer = true;
                 break;
             case "floating_search_bar_blur":
-                radius = 12 * density;
+                radius = 10 * density;
                 break;
             case "mini_player_blur":
             case "top_nav_blur":
+                if (!wide) return;
+                radius = Float.MAX_VALUE;
+                break;
             case "option_button_blur":
                 radius = Float.MAX_VALUE;
                 break;

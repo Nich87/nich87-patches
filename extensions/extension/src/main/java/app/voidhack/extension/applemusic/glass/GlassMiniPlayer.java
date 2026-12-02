@@ -108,11 +108,16 @@ final class GlassMiniPlayer implements View.OnAttachStateChangeListener,
             release();
             content = current;
             if (content != null) {
-                for (ViewParent parent = content.getParent(); parent instanceof ViewGroup && parent != root; parent = parent.getParent()) {
-                    ((ViewGroup) parent).setClipChildren(false);
-                    ((ViewGroup) parent).setClipToPadding(false);
+                for (ViewParent parent = content.getParent(); parent instanceof ViewGroup group; parent = parent.getParent()) {
+                    group.setClipChildren(false);
+                    group.setClipToPadding(false);
+                    if (parent == root) break;
                 }
                 material = new GlassDrawable(content, LiquidGlass.backdrop(target, content));
+                if (material.backdrop != null) {
+                    content.setClipToOutline(false);
+                    content.setElevation(0f);
+                }
                 originalMiniBackground = content.getBackground();
                 content.setBackground(material);
                 motion = new GlassSurfaceMotion(content, material);

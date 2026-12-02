@@ -232,28 +232,35 @@ of approximately 5.92 seconds. Other formats use the app's normal audio path.
 
 ### Liquid Glass rendering
 
-The bottom tabs and mini-player use the active, untinted Regular material
-from iOS 26 beta 2 (`23A5276f`) as their reference. `GlassPyramid` crops the
-live Apple Music backdrop, prepares a quarter-resolution base, and repeatedly
-halves it with the recovered 13-sample filter. `GlassShaders` evaluates a
-continuous-corner signed distance field and blends adjacent blur levels at
-the inner and outer refraction coordinates. The face, ambient bleed and
-shadow use the recovered size and color equations.
+All Liquid Glass surfaces on both phones and tablets (bottom navigation bar,
+mini-player, mini-player-to-Now-Playing morph transition, floating search bar,
+top overflow/option buttons, tablet top navigation bar and tablet sidebar drawer)
+use AGSL ports of the QuartzCore Liquid Glass shaders on Android 13+.
+`GlassPyramid` crops the live Apple Music backdrop to a half-resolution base and
+builds up to 6 mip levels using the clamped 13-tap QuartzCore filter.
+`GlassShaders.REGULAR` evaluates the QuartzCore continuous-corner supercircle
+SDF in dp and applies the full background pipeline: contact ring shadow,
+backdrop-tinted Gaussian drop shadow, inner refraction with distance-ramped
+blur and 7-tap oblique (`-15°`) rim chromatic dispersion, blur-fill contrast
+blending, outer refraction lip, luma-compressed YCC face treatment, ambient edge
+bleed, inline key/fill highlight, hue-preserving highlight clamping and a
+dual-lobe specular/diffuse SDF rim.
 
-The selected tab uses separate backdrop refraction and lifted-content warp.
-The shape field blends toward circular ends as the bounds narrow. The
-backdrop refraction tapers at the lens centerline, where the sampling
-direction changes sides. The renderer uses the Android tab views and springs
-with RenderNode sampling and compositing. The centerline taper, highlight
-settings and chromatic edge are Android adaptations.
-Fidelity depends on the Android backdrop boundaries and on the material the
-iOS compositor selected for the reference frame.
+On the phone bottom navigation bar, the resting selected tab is rendered inside
+the bar shader as a supercircle capsule vibrancy pill that crossfades into a
+chained `RenderEffect` port of the 6-stage tab lens on press and drag:
+`belowGlass` + `glassBody` (with medial-axis taper, bevel refraction, ring
+shadow and inline contour highlight), `warpMaterialInk` (portal warp and slight
+icon/label magnification), 7-tap oblique `chromaticDispersion` over both glass
+and warped tab ink, dual-lobe `rimHighlight` with the QuartzCore rim vibrancy
+matrix, and gamma-2.4 `innerShadow`.
 
-At window widths of 600 dp and above, the Liquid Glass patch also renders live
-AGSL refractive glass for the tablet sidebar, top navigation, floating search
-field, top overflow button and mini-player (clearing the sidebar's opaque theme
-slab on Android 13+ and disabling the NavigationView inset scrim so cutouts do
-not draw a shaded stripe).
+At window widths of 600 dp and above, `TabletGlass` also binds the tablet
+sidebar (`drawer_blur`, clearing its opaque theme slab on Android 13+ and
+disabling the `NavigationView` inset scrim so cutouts do not draw a shaded
+stripe), top navigation (`top_nav_blur`) and mini-player (`mini_player_blur`),
+while `floating_search_bar_blur` and `option_button_blur` bind across both
+phones and tablets.
 
 ### Tablet split-view Now Playing
 
