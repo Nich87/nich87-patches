@@ -1,3 +1,9 @@
+## [1.11.0-dev.5](https://github.com/Nich87/nich87-patches/compare/v1.11.0-dev.4...v1.11.0-dev.5) (2026-12-02)
+
+### 🐛 Bug Fixes
+
+* Restore Apple Music audio quality badges after restart ([03a841b](https://github.com/Nich87/nich87-patches/commit/03a841bfcae51220aa864242a63c66211732ec71))
+
 ## [1.11.0-dev.4](https://github.com/Nich87/nich87-patches/compare/v1.11.0-dev.3...v1.11.0-dev.4) (2026-12-01)
 
 ### 🐛 Bug Fixes
