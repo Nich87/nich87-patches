@@ -17,6 +17,7 @@ import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewParent;
+import android.widget.FrameLayout;
 import android.widget.TextView;
 
 import java.io.IOException;
@@ -586,6 +587,7 @@ public final class LrclibController {
 
     public static void onPlayerViewCreated(Object fragment, View rootView) {
         if (fragment == null || rootView == null) return;
+        if (LrclibReflection.isPreviewFragment(fragment)) return;
         captureContext(rootView.getContext());
 
         rootView.post(() -> {
@@ -606,6 +608,7 @@ public final class LrclibController {
 
     public static boolean shouldBlockControlsVisibilityChange(Object fragment, int visibility) {
         if (fragment == null || visibility == View.VISIBLE) return false;
+        if (LrclibReflection.isPreviewFragment(fragment)) return false;
         if (!fragment.getClass().getName().endsWith("PlayerLyricsViewFragment")) return false;
         Context ctx = appContext;
         if (ctx == null || !LrclibPrefs.isEnabled(ctx)) return false;
@@ -1432,14 +1435,21 @@ public final class LrclibController {
         int controlsId = LrclibStrings.id(ctx, "id", "controls");
         final View controlsAnchor = controlsId != 0 ? container.findViewById(controlsId) : null;
         final View controlsFade = resolveControlsFadeTarget(container, controlsAnchor);
+        int footerId = LrclibStrings.id(ctx, "id", "voidhack_split_lyrics_footer");
+        FrameLayout footer = footerId == 0 ? null : container.findViewById(footerId);
 
         TextView pill = container.findViewWithTag(TAG_PILL_VIEW);
         if (pill == null) {
             pill = createLyricsPillView(ctx);
-            container.addView(pill, new ViewGroup.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-            ));
+            int wrap = ViewGroup.LayoutParams.WRAP_CONTENT;
+            if (footer != null) {
+                FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(wrap, wrap, Gravity.CENTER);
+                lp.topMargin = dp(ctx, 4);
+                lp.bottomMargin = dp(ctx, 8);
+                footer.addView(pill, lp);
+            } else {
+                container.addView(pill, new ViewGroup.LayoutParams(wrap, wrap));
+            }
         }
 
         final PillBinding binding = new PillBinding(fragment, rootView, pill, controlsAnchor, controlsFade);
@@ -1459,14 +1469,15 @@ public final class LrclibController {
             }
         });
 
-        final TextView finalPill = pill;
-        View.OnLayoutChangeListener layoutListener = (v, l, t, r, b, ol, ot, or2, ob) ->
-                positionLyricsPill(container, controlsAnchor, finalPill, binding);
-        container.addOnLayoutChangeListener(layoutListener);
-        if (controlsAnchor != null) controlsAnchor.addOnLayoutChangeListener(layoutListener);
-        pill.addOnLayoutChangeListener(layoutListener);
-
-        positionLyricsPill(container, controlsAnchor, pill, binding);
+        if (footer == null) {
+            final TextView finalPill = pill;
+            View.OnLayoutChangeListener layoutListener = (v, l, t, r, b, ol, ot, or2, ob) ->
+                    positionLyricsPill(container, controlsAnchor, finalPill, binding);
+            container.addOnLayoutChangeListener(layoutListener);
+            if (controlsAnchor != null) controlsAnchor.addOnLayoutChangeListener(layoutListener);
+            pill.addOnLayoutChangeListener(layoutListener);
+            positionLyricsPill(container, controlsAnchor, pill, binding);
+        }
         refreshPillForFragment(fragment);
     }
 
@@ -2022,7 +2033,7 @@ public final class LrclibController {
         pill.setVisibility(decision.visibility);
         pill.setAlpha(decision.alpha);
 
-        if (root instanceof ViewGroup) {
+        if (root instanceof ViewGroup && pill.getParent() == root) {
             positionLyricsPill((ViewGroup) root, controlsAnchor, pill, binding);
         }
     }

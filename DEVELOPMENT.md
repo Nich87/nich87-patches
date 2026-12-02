@@ -255,6 +255,25 @@ field, top overflow button and mini-player (clearing the sidebar's opaque theme
 slab on Android 13+ and disabling the NavigationView inset scrim so cutouts do
 not draw a shaded stripe).
 
+### Tablet split-view Now Playing
+
+Select `Tablet split-view Now Playing` to let Apple Music follow the device's
+rotation setting. Landscape phones with at least 480 dp of available width and
+a smallest width of 320 dp put artwork beside track details and playback controls,
+with an embedded native lyrics preview above the track metadata when lyrics are
+available. Opening lyrics or Up Next places that panel beside the artwork and
+track details. Playback buttons sit directly below the timeline, all three Now
+Playing views (song, lyrics and Up Next) share the same 5-button bottom row
+(translation/pronunciation, lyrics, cast, Up Next and vocal separation), and the
+translation/pronunciation menu opens above the button when anchored at the
+bottom edge. The lyrics source button sits below the lyrics.
+
+Landscape tablets with at least 720 dp of available width and a smallest width
+of 600 dp show the same unified 5-button row on the song view and in the left
+column of both lyrics and Up Next, giving the right-hand lyrics and Up Next
+panels full top-to-bottom height with a compact 12 dp edge fade and a centered
+source pill footer when LRCLIB is active.
+
 ### Library metadata repair
 
 `Repair Japanese library metadata` is a separate Apple Music patch.
