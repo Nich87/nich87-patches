@@ -706,33 +706,41 @@ final class AudioQualitySheet {
 
     private void toggleUsbDirectDriver() {
         if (!AudioQualityFeatures.usbDacOutput()) return;
-        boolean currentlyEnabled = UsbDirectAudioEngine.isEnabled(activity);
-        if (currentlyEnabled) {
-            UsbDirectAudioEngine.setEnabled(activity, false);
-            usbDirectToggleSwitch.setChecked(false);
-            refresh();
-            sheet.postDelayed(this::refresh, 380L);
-            return;
-        }
         UsbDevice usbDevice = UsbDirectAudioEngine.findConnectedUsbAudioDevice(activity);
-        if (usbDevice == null) {
-            refresh();
-            return;
-        }
-        if (UsbDirectAudioEngine.hasUsbPermission(activity, usbDevice)) {
-            UsbDirectAudioEngine.setEnabled(activity, true);
-            usbDirectToggleSwitch.setChecked(true);
-            refresh();
-            sheet.postDelayed(this::refresh, 260L);
-        } else {
-            UsbDirectAudioEngine.requestUsbPermission(activity, usbDevice, granted -> {
-                if (granted) {
-                    UsbDirectAudioEngine.setEnabled(activity, true);
-                    usbDirectToggleSwitch.setChecked(true);
-                }
+        boolean currentlyEnabled = UsbDirectAudioEngine.isEnabled(activity);
+        boolean hasPerm = usbDevice != null && UsbDirectAudioEngine.hasUsbPermission(activity, usbDevice);
+        UsbDirectLifecyclePolicy.ToggleAction action =
+                UsbDirectLifecyclePolicy.resolveToggleAction(currentlyEnabled, usbDevice != null, hasPerm);
+        switch (action) {
+            case DISABLE:
+                UsbDirectAudioEngine.setEnabled(activity, false);
+                usbDirectToggleSwitch.setChecked(false);
                 refresh();
-                sheet.postDelayed(this::refresh, 300L);
-            });
+                sheet.postDelayed(this::refresh, 380L);
+                break;
+            case ENABLE:
+                UsbDirectAudioEngine.setEnabled(activity, true);
+                usbDirectToggleSwitch.setChecked(true);
+                refresh();
+                sheet.postDelayed(this::refresh, 260L);
+                break;
+            case REQUEST_PERMISSION_AND_ENABLE:
+                UsbDirectAudioEngine.requestUsbPermission(activity, usbDevice, granted -> {
+                    if (granted && UsbDirectAudioEngine.findConnectedUsbAudioDevice(activity) != null) {
+                        UsbDirectAudioEngine.setEnabled(activity, true);
+                        usbDirectToggleSwitch.setChecked(true);
+                    } else if (UsbDirectAudioEngine.isEnabled(activity)) {
+                        UsbDirectAudioEngine.setEnabled(activity, false);
+                        usbDirectToggleSwitch.setChecked(false);
+                    }
+                    refresh();
+                    sheet.postDelayed(this::refresh, 300L);
+                });
+                break;
+            case IGNORE:
+            default:
+                refresh();
+                break;
         }
     }
 
@@ -837,7 +845,7 @@ final class AudioQualitySheet {
         if (showUsbDirectToggle) {
             usbDirectToggleSwitch.setChecked(data.usbDirect.settingEnabled);
             usbDirectToggleTitle.setText(AudioQualityStrings.text(activity, "usb_direct_toggle_title"));
-            if (!data.usbDirect.permissionGranted && !data.usbDirect.settingEnabled) {
+            if (data.usbDirect.deviceAttached && !data.usbDirect.permissionGranted) {
                 usbDirectToggleSubtitle.setText(AudioQualityStrings.text(activity, "usb_direct_toggle_perm_desc"));
             } else {
                 usbDirectToggleSubtitle.setText(AudioQualityStrings.text(activity, "usb_direct_toggle_desc"));

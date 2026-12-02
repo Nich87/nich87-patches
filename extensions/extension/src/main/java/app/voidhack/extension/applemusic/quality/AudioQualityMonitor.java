@@ -227,6 +227,7 @@ public final class AudioQualityMonitor {
                         for (AudioDeviceInfo dev : removedDevices) {
                             if (dev != null && dev.isSink() && AudioQualityModels.isUsbDeviceType(dev.getType())) {
                                 AudioQualityBitPerfect.onUsbDeviceRemoved(dev);
+                                UsbDirectAudioEngine.onAudioDevicesRemoved();
                             }
                         }
                     }
