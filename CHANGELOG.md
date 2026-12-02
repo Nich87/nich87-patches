@@ -1,3 +1,9 @@
+## [1.11.0-dev.9](https://github.com/Nich87/nich87-patches/compare/v1.11.0-dev.8...v1.11.0-dev.9) (2026-12-02)
+
+### ✨ New Features
+
+* Add Classic Replay highlight reel patch for Apple Music ([63af0c4](https://github.com/Nich87/nich87-patches/commit/63af0c470096bc24ec2359e88c00dcec303e19b0))
+
 ## [1.11.0-dev.8](https://github.com/Nich87/nich87-patches/compare/v1.11.0-dev.7...v1.11.0-dev.8) (2026-12-02)
 
 ### 🐛 Bug Fixes
