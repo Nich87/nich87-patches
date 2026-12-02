@@ -1,5 +1,6 @@
 package app.voidhack.extension.applemusic.quality;
 
+import android.content.SharedPreferences;
 import android.util.LruCache;
 
 import java.util.Objects;
@@ -12,15 +13,20 @@ public final class SpatialRenditions {
     private static long currentId = -1;
     private static String storeId;
     private static int traits;
+    private static SharedPreferences options;
 
     private SpatialRenditions() {}
+
+    static synchronized void initialize(SharedPreferences preferences) {
+        options = preferences;
+    }
 
     public static synchronized void onCurrentItem(long id, int capabilities, String catalogId) {
         if (id == currentId && capabilities == traits && Objects.equals(catalogId, storeId)) return;
         currentId = id;
         traits = capabilities;
         storeId = catalogId;
-        AudioQualityController.requestQualityEntryRefresh();
+        refreshCurrentEntry();
     }
 
     public static synchronized void onCandidates(String key, int group, boolean requested) {
@@ -30,35 +36,60 @@ public final class SpatialRenditions {
         if (!available && (!requested || previous != null)) return;
         if (Boolean.valueOf(available).equals(previous)) return;
         candidates.put(key, available);
-        if (key.equals(storeId)) AudioQualityController.requestQualityEntryRefresh();
+        if (key.equals(storeId)) refreshCurrentEntry();
     }
 
     public static synchronized void onManifestWithBinaural(long catalogId) {
         String key = Long.toString(catalogId);
         if (manifests.put(key, true) == null && key.equals(storeId)) {
-            AudioQualityController.requestQualityEntryRefresh();
+            refreshCurrentEntry();
         }
     }
 
     public static synchronized void onPlayingGroup(Object id, String group) {
         if (id instanceof Long key) {
             boolean binaural = group != null && group.contains("binaural");
-            boolean wasBinaural = Boolean.TRUE.equals(playingMix.put(key, binaural));
-            if (key == currentId && binaural != wasBinaural) {
-                AudioQualityController.requestQualityEntryRefresh();
+            boolean wasPlayingBinaural = playingBinaural();
+            playingMix.put(key, binaural);
+            if (key == currentId && binaural != wasPlayingBinaural) {
+                refreshCurrentEntry();
             }
         }
     }
 
     static synchronized boolean playingBinaural() {
-        return Boolean.TRUE.equals(playingMix.get(currentId));
+        Boolean live = playingMix.get(currentId);
+        return live != null ? live : LastPlaybackQuality.restoredBinaural(currentId);
     }
 
     static synchronized Boolean binauralAvailable() {
+        Boolean observed = observedAvailability();
+        if (observed != null) return observed;
+        return hasSavedOption() ? Boolean.TRUE : null;
+    }
+
+    private static Boolean observedAvailability() {
         if (playingBinaural()) return true;
         if (storeId == null) return null;
         Boolean observed = candidates.get(storeId);
         return observed != null ? observed : manifests.get(storeId);
+    }
+
+    private static boolean hasSavedOption() {
+        return options != null && currentId != -1 && storeId != null && !storeId.isEmpty()
+                && currentId == options.getLong("binaural_queue", -1)
+                && storeId.equals(options.getString("binaural_store", null));
+    }
+
+    // Some tracks advertise the mix only in the manifest. Keep the switch for the restored item.
+    private static void refreshCurrentEntry() {
+        Boolean available = observedAvailability();
+        if (options != null && currentId != -1 && storeId != null && !storeId.isEmpty()
+                && available != null && available != hasSavedOption()) {
+            options.edit().putLong("binaural_queue", available ? currentId : -1)
+                    .putString("binaural_store", available ? storeId : null).apply();
+        }
+        AudioQualityController.requestQualityEntryRefresh();
     }
 
     static synchronized long currentQueueId() {

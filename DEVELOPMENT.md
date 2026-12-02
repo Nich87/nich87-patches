@@ -124,9 +124,9 @@ The Now Playing **Playback quality switch** offers Apple's binaural mix on speak
 and headphones. Tap the left-hand choice to select Dolby Atmos or Binaural when
 both are available. If the current stream has not exposed its renditions, **Check
 for binaural mix** requests the spatial stream. Unavailable mixes fall back to the
-app's selected format. **Highest Quality** selects the best stereo source. The
-Audio Quality entry also opens the sheet on spatial tracks that currently have
-no native quality badge.
+app's selected format. **Highest Quality** selects the best stereo source.
+For spatial tracks playing ordinary AAC, tap the AAC label to open the switch.
+The Binaural label appears when the player reports the binaural mix.
 
 On Android 13 and later the optional `Binaural playback` patch prefers Apple's
 headphone mix when streaming to wired, USB or Bluetooth headsets on a device

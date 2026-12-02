@@ -132,7 +132,6 @@ internal val playbackQualityEntryResources = resourcePatch {
                 }
             }
             action.setAttribute("android:tag", "voidhack_quality_action")
-            action.setAttribute("android:text", "@string/voidhack_aq_header")
             action.setAttribute("android:textColor", "@color/audio_badge_color")
             action.setAttribute("android:textSize", "12sp")
             action.setAttribute("android:gravity", "center")
@@ -230,6 +229,8 @@ internal val audioQualityBasePatch = bytecodePatch {
             superOnCreateIdx + 1,
             "invoke-static/range {p0 .. p0}, $QUALITY_MONITOR->initialize(Landroid/content/Context;)V",
         )
+
+        restoreLastPlaybackQuality()
 
         // 1. Wire native Audio Quality Settings navigation into AudioQualityController.nativeOpenSettings.
         val openSettingsMethod = AudioQualitySettingsClick.method.instructions
@@ -395,11 +396,13 @@ internal val audioQualityBasePatch = bytecodePatch {
             AccessFlags.PRIVATE.value, """
                 iget-object v0, p0, $stateField
                 const/4 v1, 0
+                const/4 v2, 0
                 if-eqz v0, :bind
                 iget v1, v0, $capabilitiesField
+                iget-object v2, v0, $codecField
                 :bind
                 iget-object v0, p0, $audioBadgeNoTextField
-                invoke-static {v0, v1}, $QUALITY_CONTROLLER->updateQualityEntry(Landroid/view/View;I)V
+                invoke-static {v0, v1, v2}, $QUALITY_CONTROLLER->updateQualityEntry(Landroid/view/View;ILjava/lang/String;)V
                 return-void
             """)
         val returns = executeBindings.instructions.indices.filter {

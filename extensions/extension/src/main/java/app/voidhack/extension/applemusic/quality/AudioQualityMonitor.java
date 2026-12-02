@@ -106,6 +106,7 @@ public final class AudioQualityMonitor {
     public static void initialize(Context context) {
         if (context == null) return;
         Context app = context.getApplicationContext();
+        LastPlaybackQuality.initialize(app);
         try {
             if (AudioQualityFeatures.usbDacOutput()) {
                 AudioQualityBitPerfect.initialize(app);
