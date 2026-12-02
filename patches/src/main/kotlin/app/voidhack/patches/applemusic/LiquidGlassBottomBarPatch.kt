@@ -8,6 +8,7 @@ import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.BytecodePatchContext
+import app.morphe.patcher.patch.resourcePatch
 import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableClass
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
@@ -55,11 +56,35 @@ private object MainActivityCreated : Fingerprint(
     returnType = "V",
 )
 
+private const val BLUR_VIEW = "Leightbitlab/com/blurview/BlurView;"
+private const val BLUR_TARGET = "Leightbitlab/com/blurview/BlurTarget;"
+private const val TABLET_GLASS = "Lapp/voidhack/extension/applemusic/glass/TabletGlass;"
+
+private val tabletDrawerResources = resourcePatch {
+    execute {
+        document("res/layout-w600dp/activity_main.xml").use { layout ->
+            val drawer = layout.getElementsByTagName("com.google.android.material.navigation.NavigationView")
+                .item(0) as org.w3c.dom.Element
+            drawer.setAttribute("app:itemTextColor", "@color/voidhack_drawer_label")
+            drawer.setAttribute("app:itemIconTint", "@color/voidhack_drawer_label")
+            drawer.setAttribute("app:insetForeground", "@android:color/transparent")
+            drawer.setAttribute("app:bottomInsetScrimEnabled", "false")
+        }
+        for (path in listOf("drawable-w600dp/bg_drawer_item_pill.xml", "color/voidhack_drawer_label.xml")) {
+            val destination = get("res/$path", false)
+            destination.parentFile.mkdirs()
+            checkNotNull(MusicContentViewCreated::class.java.getResourceAsStream("/applemusic/glass/$path"))
+                .use { input -> destination.outputStream().use { input.copyTo(it) } }
+        }
+    }
+}
+
 @Suppress("unused")
 val liquidGlassBottomBarPatch = bytecodePatch(
     name = "Liquid Glass bottom bar",
-    description = "Adds live refractive glass to Apple Music's mini-player and bottom tabs, an animated selection lens, and a glass transition between the mini-player and Now Playing. Refraction requires Android 13 or newer.",
+    description = "Adds live refractive glass to Apple Music's mini-player, bottom tabs, tablet sidebar, top navigation and search bar, with an animated selection lens, and a glass transition between the mini-player and Now Playing. Refraction requires Android 13 or newer.",
 ) {
+    dependsOn(tabletDrawerResources)
     compatibleWith(appleMusicCompatibility)
     extendWith("extensions/extension.mpe")
 
@@ -67,6 +92,20 @@ val liquidGlassBottomBarPatch = bytecodePatch(
         MusicContentViewCreated.method.addInstruction(
             0,
             "invoke-static/range {p1 .. p1}, $EXTENSION->install(Landroid/view/View;)V",
+        )
+        val blur = mutableClassDefBy(BLUR_VIEW)
+        blur.methods.single { it.parameterTypes == listOf(BLUR_TARGET) }.addInstruction(
+            0, "invoke-static {p0, p1}, $TABLET_GLASS->bind(${VIEW}${VIEW})V",
+        )
+        val draw = blur.methods.single { it.name == "draw" && it.parameterTypes == listOf("Landroid/graphics/Canvas;") }
+        draw.addInstructionsWithLabels(0,
+            """
+                invoke-static {p0, p1}, $TABLET_GLASS->draw(${VIEW}Landroid/graphics/Canvas;)Z
+                move-result v0
+                if-eqz v0, :native_blur
+                return-void
+            """,
+            ExternalLabel("native_blur", draw.getInstruction(0)),
         )
         patchPlayerSlide()
         patchControlDrag()

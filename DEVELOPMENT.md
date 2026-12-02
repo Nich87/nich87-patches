@@ -249,6 +249,12 @@ settings and chromatic edge are Android adaptations.
 Fidelity depends on the Android backdrop boundaries and on the material the
 iOS compositor selected for the reference frame.
 
+At window widths of 600 dp and above, the Liquid Glass patch also renders live
+AGSL refractive glass for the tablet sidebar, top navigation, floating search
+field, top overflow button and mini-player (clearing the sidebar's opaque theme
+slab on Android 13+ and disabling the NavigationView inset scrim so cutouts do
+not draw a shaded stripe).
+
 ### Library metadata repair
 
 `Repair Japanese library metadata` is a separate Apple Music patch.
