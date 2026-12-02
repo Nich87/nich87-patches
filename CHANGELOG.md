@@ -1,3 +1,9 @@
+## [1.11.0-dev.8](https://github.com/Nich87/nich87-patches/compare/v1.11.0-dev.7...v1.11.0-dev.8) (2026-12-02)
+
+### 🐛 Bug Fixes
+
+* Reset USB Direct toggle and pause playback on DAC disconnect ([9c80b51](https://github.com/Nich87/nich87-patches/commit/9c80b5113d414adfcab3a81e2fb7c375f4efc3f8))
+
 ## [1.11.0-dev.7](https://github.com/Nich87/nich87-patches/compare/v1.11.0-dev.6...v1.11.0-dev.7) (2026-12-02)
 
 ### ✨ New Features
