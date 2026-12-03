@@ -1,3 +1,9 @@
+## [1.11.0-dev.10](https://github.com/Nich87/nich87-patches/compare/v1.11.0-dev.9...v1.11.0-dev.10) (2026-12-03)
+
+### 🐛 Bug Fixes
+
+* Refine Apple Music tablet Liquid Glass and split-view Now Playing ([0eeebd7](https://github.com/Nich87/nich87-patches/commit/0eeebd77702fdbeabcb56990408a874a7eee299c)), closes [#26](https://github.com/Nich87/nich87-patches/issues/26) [#26](https://github.com/Nich87/nich87-patches/issues/26) [#27](https://github.com/Nich87/nich87-patches/issues/27)
+
 ## [1.11.0-dev.9](https://github.com/Nich87/nich87-patches/compare/v1.11.0-dev.8...v1.11.0-dev.9) (2026-12-02)
 
 ### ✨ New Features
