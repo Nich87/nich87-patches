@@ -1,3 +1,9 @@
+## [1.11.0-dev.11](https://github.com/Nich87/nich87-patches/compare/v1.11.0-dev.10...v1.11.0-dev.11) (2026-12-03)
+
+### 🐛 Bug Fixes
+
+* Fix Apple Music tablet top nav lens color and swipe icon bleed ([069111b](https://github.com/Nich87/nich87-patches/commit/069111b55895f77ff8ab75f819cb2db9dd1c3b32))
+
 ## [1.11.0-dev.10](https://github.com/Nich87/nich87-patches/compare/v1.11.0-dev.9...v1.11.0-dev.10) (2026-12-03)
 
 ### 🐛 Bug Fixes
