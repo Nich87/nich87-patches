@@ -58,6 +58,54 @@ private object TopNavCompose : Fingerprint(
     strings = listOf("\$this\$applyColorSchemeRoundRect"),
 )
 
+private object TopNavSearchIconCompose : Fingerprint(
+    name = "invoke",
+    strings = listOf("Filled.Search"),
+    custom = { _, classDef ->
+        classDef.type.startsWith("Lcom/apple/android/music/common/fragment/MusicContentFragment\$")
+    },
+)
+
+private object TopNavTabLabelCompose : Fingerprint(
+    name = "invoke",
+    strings = listOf("\$this\$FilledTonalToggleButton"),
+    custom = { _, classDef ->
+        classDef.type.startsWith("Lcom/apple/android/music/common/fragment/MusicContentFragment\$")
+    },
+)
+
+private object EpoxySwipeDraw : Fingerprint(
+    returnType = "V",
+    strings = listOf(
+        "com.apple.android.music.playback.playbackstate.EXTRA_CAN_ADD_TO_QUEUE_SECTION",
+        "null cannot be cast to non-null type android.graphics.drawable.ColorDrawable",
+    ),
+    custom = { method, _ ->
+        method.parameterTypes.size == 4 &&
+            method.parameterTypes[1] == VIEW &&
+            method.parameterTypes[2] == "F" &&
+            method.parameterTypes[3] == "Landroid/graphics/Canvas;"
+    },
+)
+
+private object LibrarySwipeDraw : Fingerprint(
+    returnType = "V",
+    strings = listOf(
+        "com.apple.android.music.playback.playbackstate.EXTRA_CAN_ADD_TO_QUEUE_SECTION",
+        "null cannot be cast to non-null type android.graphics.drawable.ColorDrawable",
+        "itemView",
+    ),
+    custom = { method, _ ->
+        method.parameterTypes.size == 7 &&
+            method.parameterTypes[0] == "Landroid/graphics/Canvas;" &&
+            method.parameterTypes[1] == "Landroidx/recyclerview/widget/RecyclerView;" &&
+            method.parameterTypes[3] == "F" &&
+            method.parameterTypes[4] == "F" &&
+            method.parameterTypes[5] == "I" &&
+            method.parameterTypes[6] == "Z"
+    },
+)
+
 private object DropdownMenuCompose : Fingerprint(
     name = "invoke",
     parameters = listOf("Ljava/lang/Object;", "Ljava/lang/Object;", "Ljava/lang/Object;"),
@@ -145,6 +193,7 @@ val liquidGlassBottomBarPatch = bytecodePatch(
         )
         val materialRefs = patchTabletTopNav()
         patchOptionBlurMaterial(materialRefs)
+        patchTabletSwipeDecorations()
         patchPlayerSlide()
         patchControlDrag()
 
@@ -340,6 +389,26 @@ private fun BytecodePatchContext.patchTabletTopNav(): MaterialComposeRefs {
             move-result-wide p2
         """,
     )
+
+    // 3b. Capture the actual Compose active tab color (AppleColors.keyColor) so the dragged
+    // glass lens ink matches the resting selected tab color across dark/light themes.
+    for (colorMethod in listOf(TopNavSearchIconCompose.method, TopNavTabLabelCompose.method)) {
+        val colorInsns = colorMethod.instructions.toList()
+        val selectedBoolIdx = colorInsns.indexOfFirst { insn ->
+            insn.opcode == Opcode.IGET_BOOLEAN &&
+                ((insn as ReferenceInstruction).reference as FieldReference).definingClass == colorMethod.definingClass
+        }
+        check(selectedBoolIdx >= 0) { "${colorMethod.definingClass}: selected boolean read not found" }
+        val activeColorIdx = (selectedBoolIdx + 1 until colorInsns.size).first { i ->
+            colorInsns[i].opcode == Opcode.IGET_WIDE &&
+                ((colorInsns[i] as ReferenceInstruction).reference as FieldReference).type == "J"
+        }
+        val colorReg = (colorInsns[activeColorIdx] as TwoRegisterInstruction).registerA
+        colorMethod.addInstruction(
+            activeColorIdx + 1,
+            "invoke-static/range {v$colorReg .. v${colorReg + 1}}, $TOP_NAV->onActiveTabColor(J)V",
+        )
+    }
 
     // 4. Patch onGloballyPositioned callback (C3295k0.invoke) to publish Row LayoutCoordinates & top_nav_blur.
     val posClass = mutableClassDefBy(onPositionedClassType)
@@ -561,6 +630,80 @@ private fun BytecodePatchContext.patchOptionBlurMaterial(refs: MaterialComposeRe
     optMethod.addInstruction(
         optAndroidViewIdx + 1,
         "invoke-static {}, $TABLET_GLASS->markOptionBlur()V",
+    )
+}
+
+private fun BytecodePatchContext.patchTabletSwipeDecorations() {
+    // 1. Epoxy swipe-to-Play-Next / Delete decorator (Search, Album, Playlist, Recently Searched):
+    //    - Uses itemView.getRight() instead of itemView.getWidth() for swipe width calculations,
+    //      which over-extends swipe strips on horizontally padded tablet rows.
+    //    - Treats swipeProgress == 0f as the right-swipe branch and paints ic_swipe_playnext at
+    //      itemView.left - margin - iconW into the tablet's left margin on the final recover frame.
+    val epoxySwipe = EpoxySwipeDraw.method
+    val epoxyInsns = epoxySwipe.instructions.toList()
+    var widthFixes = 0
+    for (i in 0 until epoxyInsns.size - 2) {
+        val insn = epoxyInsns[i]
+        if (insn.opcode != Opcode.INVOKE_VIRTUAL) continue
+        val ref = (insn as ReferenceInstruction).reference as? MethodReference ?: continue
+        if (ref.definingClass != VIEW || ref.name != "getRight" || ref.parameterTypes.isNotEmpty() || ref.returnType != "I") {
+            continue
+        }
+        if (epoxyInsns[i + 1].opcode != Opcode.MOVE_RESULT || epoxyInsns[i + 2].opcode != Opcode.INT_TO_FLOAT) {
+            continue
+        }
+        val reg = (insn as FiveRegisterInstruction).registerC
+        epoxySwipe.replaceInstruction(i, "invoke-virtual {v$reg}, $VIEW->getWidth()I")
+        widthFixes++
+    }
+    check(widthFixes == 4) { "EpoxySwipeDraw: expected 4 getRight()->int-to-float sites, found $widthFixes" }
+    epoxySwipe.addInstructionsWithLabels(
+        0,
+        """
+            invoke-static/range {p2 .. p4}, $TABLET_GLASS->prepareSwipeCanvas(${VIEW}FLandroid/graphics/Canvas;)Z
+            move-result v0
+            if-eqz v0, :proceed
+            return-void
+        """,
+        ExternalLabel("proceed", epoxySwipe.getInstruction(0)),
+    )
+
+    // 2. Library details ItemTouchHelper swipe decorator: clip to row bounds and skip dX == 0 drawing.
+    val libSwipe = LibrarySwipeDraw.method
+    val libInsns = libSwipe.instructions.toList()
+    val regCount = checkNotNull(libSwipe.implementation).registerCount
+    val p0 = regCount - 8
+    val canvasReg = libInsns.take(6).firstNotNullOf { insn ->
+        if (insn.opcode == Opcode.MOVE_OBJECT_FROM16 && (insn as TwoRegisterInstruction).registerB == p0 + 1) {
+            insn.registerA
+        } else null
+    }
+    val dxReg = libInsns.take(6).firstNotNullOf { insn ->
+        if (insn.opcode == Opcode.MOVE_FROM16 && (insn as TwoRegisterInstruction).registerB == p0 + 4) {
+            insn.registerA
+        } else null
+    }
+    val itemViewIdx = libInsns.indexOfFirst { insn ->
+        insn.opcode == Opcode.IGET_OBJECT &&
+            ((insn as ReferenceInstruction).reference as FieldReference).type == VIEW
+    }
+    check(itemViewIdx >= 0) { "LibrarySwipeDraw: itemView iget-object not found" }
+    val itemViewReg = (libInsns[itemViewIdx] as TwoRegisterInstruction).registerA
+    val actionCheckIdx = (itemViewIdx + 1 until libInsns.size).first { libInsns[it].opcode == Opcode.IF_NE }
+    val superIdx = libInsns.indexOfLast { it.opcode == Opcode.INVOKE_SUPER_RANGE }
+    check(superIdx > actionCheckIdx) { "LibrarySwipeDraw: super onChildDraw call not found" }
+    val scratchReg = (libInsns[actionCheckIdx] as TwoRegisterInstruction).registerB
+    check(itemViewReg < 16 && dxReg < 16 && canvasReg < 16 && scratchReg < 16) {
+        "LibrarySwipeDraw: registers out of 4-bit range ($itemViewReg, $dxReg, $canvasReg, $scratchReg)"
+    }
+    libSwipe.addInstructionsWithLabels(
+        actionCheckIdx + 1,
+        """
+            invoke-static {v$itemViewReg, v$dxReg, v$canvasReg}, $TABLET_GLASS->prepareSwipeCanvas(${VIEW}FLandroid/graphics/Canvas;)Z
+            move-result v$scratchReg
+            if-nez v$scratchReg, :skip_swipe_draw
+        """,
+        ExternalLabel("skip_swipe_draw", libSwipe.getInstruction(superIdx)),
     )
 }
 

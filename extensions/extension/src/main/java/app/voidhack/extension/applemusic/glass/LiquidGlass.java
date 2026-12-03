@@ -158,6 +158,10 @@ public final class LiquidGlass {
             return draw(canvas, bounds, cornerRadius, dark, parallax, engagement, opacity);
         }
         void drawLens(Canvas canvas, RectF bounds, boolean dark, float press, ViewGroup menu, Paint composite);
+        default void drawLens(Canvas canvas, RectF bounds, boolean dark, float press, ViewGroup menu,
+                              Paint composite, int activeColor) {
+            drawLens(canvas, bounds, dark, press, menu, composite);
+        }
         void release();
     }
 }

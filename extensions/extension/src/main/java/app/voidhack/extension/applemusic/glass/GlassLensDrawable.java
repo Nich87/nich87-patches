@@ -14,6 +14,7 @@ final class GlassLensDrawable extends Drawable {
         View surface();
         GlassDrawable material();
         ViewGroup inkView();
+        default int activeColor() { return 0; }
     }
 
     private final Host host;
@@ -42,7 +43,7 @@ final class GlassLensDrawable extends Drawable {
         canvas.translate(navigation.getLeft(), navigation.getTop());
         canvas.concat(navigation.getMatrix());
         composite.setAlpha(alpha);
-        glass.backdrop.drawLens(canvas, lens, glass.dark, glass.press, ink, composite);
+        glass.backdrop.drawLens(canvas, lens, glass.dark, glass.press, ink, composite, host.activeColor());
         canvas.restoreToCount(save);
     }
 

@@ -32,6 +32,7 @@ public final class GlassTopNav implements View.OnAttachStateChangeListener,
     private static WeakReference<GlassTopNav> activeRef = new WeakReference<>(null);
     private static Object savedPillModifier;
     private static Boolean pendingDark;
+    private static int pendingActiveColor;
     private static List<Object> pendingTabs;
     private static GlassTabClicker pendingClicker;
     private static Object pendingSelectedTab;
@@ -84,6 +85,8 @@ public final class GlassTopNav implements View.OnAttachStateChangeListener,
     private long previousFrame;
     private int lastTouchW = -1;
     private int lastTouchH = -1;
+    private int activeColor;
+    private int keyColorResId = -1;
 
     private GlassTopNav(View blur, ViewGroup tabsView, View target, LiquidGlass.Backdrop backdrop) {
         this.blur = blur;
@@ -93,6 +96,7 @@ public final class GlassTopNav implements View.OnAttachStateChangeListener,
         if (pendingDark != null) {
             material.dark = pendingDark;
         }
+        activeColor = pendingActiveColor;
         surfaceMotion = new GlassSurfaceMotion(blur, tabsView, material);
         lens = new GlassLensDrawable(this);
         slop = ViewConfiguration.get(blur.getContext()).getScaledTouchSlop();
@@ -153,12 +157,28 @@ public final class GlassTopNav implements View.OnAttachStateChangeListener,
         // Compose sRGB Color packs ARGB in upper 32 bits when (color & 63) == 0.
         if ((materialColor & 63L) == 0L) {
             boolean dark = ((materialColor >>> 48) & 0xffL) < 128L;
+            boolean modeChanged = pendingDark != null && pendingDark != dark;
             pendingDark = dark;
+            if (modeChanged) pendingActiveColor = 0;
             GlassTopNav nav = activeRef.get();
             if (nav != null && nav.material.dark != dark) {
                 nav.material.dark = dark;
+                nav.activeColor = 0;
                 nav.invalidate();
             }
+        }
+    }
+
+    @SuppressWarnings("unused")
+    public static void onActiveTabColor(long composeColor) {
+        if (Build.VERSION.SDK_INT < 33) return;
+        int argb = GlassTabletPolicy.unpackComposeColor(composeColor);
+        if (argb == 0) return;
+        pendingActiveColor = argb;
+        GlassTopNav nav = activeRef.get();
+        if (nav != null && nav.activeColor != argb) {
+            nav.activeColor = argb;
+            nav.invalidate();
         }
     }
 
@@ -232,6 +252,17 @@ public final class GlassTopNav implements View.OnAttachStateChangeListener,
     @Override public View surface() { return blur; }
     @Override public GlassDrawable material() { return material; }
     @Override public ViewGroup inkView() { return tabsView; }
+    @Override public int activeColor() {
+        return activeColor != 0 ? activeColor : resolveKeyColor();
+    }
+
+    private int resolveKeyColor() {
+        if (keyColorResId < 0) {
+            keyColorResId = blur.getResources().getIdentifier(
+                    "key_color", "color", blur.getContext().getPackageName());
+        }
+        return keyColorResId != 0 ? blur.getContext().getColor(keyColorResId) : 0;
+    }
 
     // ---- Surface rendering (called from TabletGlass.draw) ----
 

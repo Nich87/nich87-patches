@@ -66,6 +66,22 @@ public final class TabletGlass implements View.OnAttachStateChangeListener,
         return Build.VERSION.SDK_INT >= 33 && clean != null ? clean : materialModifier;
     }
 
+    /**
+     * Guards Apple Music's swipe-to-Play-Next / Delete decorators on horizontally padded tablet rows.
+     * Returns {@code true} when the row is not displaced (preventing the Play Next icon from being
+     * painted into the left margin on the final dX == 0 recover frame); otherwise clips the
+     * ItemTouchHelper-saved canvas to the row's layout bounds and returns {@code false}.
+     */
+    @SuppressWarnings("unused")
+    public static boolean prepareSwipeCanvas(View itemView, float swipeDelta, Canvas canvas) {
+        if (GlassTabletPolicy.shouldSkipSwipeDraw(swipeDelta)) return true;
+        if (itemView != null && canvas != null) {
+            canvas.clipRect(itemView.getLeft(), itemView.getTop(),
+                    itemView.getRight(), itemView.getBottom());
+        }
+        return false;
+    }
+
     public static void bind(View surface, View target) {
         if (Build.VERSION.SDK_INT < 33 || surface.getId() == View.NO_ID) return;
         boolean wide = surface.getResources().getConfiguration().screenWidthDp >= 600;

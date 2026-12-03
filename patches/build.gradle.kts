@@ -161,7 +161,7 @@ sourceSets["test"].java.srcDir(project(":extensions:extension").file("src/test/j
 tasks.named<JavaCompile>("compileTestJava") {
     options.release.set(11)
     source(project(":extensions:extension").fileTree("src/main/java/app/voidhack/extension/applemusic/glass") {
-        include("GlassSpring.java", "GlassPlayerGesture.java", "GlassPlayerMorph.java")
+        include("GlassSpring.java", "GlassPlayerGesture.java", "GlassPlayerMorph.java", "GlassTabletPolicy.java")
     })
     source(project(":extensions:extension").fileTree("src/main/java/app/voidhack/extension/applemusic/library") {
         include("LibraryBackup.java", "LibraryImportPlan.java", "LibraryFailure.java", "DaapCodec.java",

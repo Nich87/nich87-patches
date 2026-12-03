@@ -47,6 +47,8 @@ final class GlassBackdrop implements LiquidGlass.Backdrop {
             LiquidGlass.ACTIVE_DARK, PorterDuff.Mode.SRC_IN);
     private final PorterDuffColorFilter activeLight = new PorterDuffColorFilter(
             LiquidGlass.ACTIVE_LIGHT, PorterDuff.Mode.SRC_IN);
+    private int customActiveColor;
+    private PorterDuffColorFilter customActiveFilter;
     private final int[] targetLocation = new int[2];
     private final int[] navigationLocation = new int[2];
     private final float density;
@@ -150,6 +152,11 @@ final class GlassBackdrop implements LiquidGlass.Backdrop {
     }
 
     @Override public void drawLens(Canvas canvas, RectF bounds, boolean dark, float press, ViewGroup menu, Paint composite) {
+        drawLens(canvas, bounds, dark, press, menu, composite, 0);
+    }
+
+    @Override public void drawLens(Canvas canvas, RectF bounds, boolean dark, float press, ViewGroup menu,
+                                   Paint composite, int activeColor) {
         if (!canvas.isHardwareAccelerated() || !source.hasDisplayList() || bounds.isEmpty()) return;
         if (lensBodyShader == null) {
             lensBodyShader = new RuntimeShader(GlassShaders.LENS_BODY);
@@ -189,7 +196,15 @@ final class GlassBackdrop implements LiquidGlass.Backdrop {
         indicatorInk.setPosition(0, 0, width, height);
         RecordingCanvas content = indicatorInk.beginRecording();
         content.translate(padding - bounds.left, padding - bounds.top);
-        tabInk.setColorFilter(dark ? activeDark : activeLight);
+        if (activeColor != 0) {
+            if (customActiveFilter == null || customActiveColor != activeColor) {
+                customActiveColor = activeColor;
+                customActiveFilter = new PorterDuffColorFilter(activeColor, PorterDuff.Mode.SRC_IN);
+            }
+            tabInk.setColorFilter(customActiveFilter);
+        } else {
+            tabInk.setColorFilter(dark ? activeDark : activeLight);
+        }
         int tabs = content.saveLayer(0f, 0f, navigation.getWidth(), navigation.getHeight(), tabInk);
         float offsetX = menu.getParent() == navigation ? menu.getLeft() : menu.getLeft() - navigation.getLeft();
         float offsetY = menu.getParent() == navigation ? menu.getTop() : menu.getTop() - navigation.getTop();
