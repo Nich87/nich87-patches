@@ -1,3 +1,9 @@
+## [1.11.0-dev.12](https://github.com/Nich87/nich87-patches/compare/v1.11.0-dev.11...v1.11.0-dev.12) (2026-12-03)
+
+### 🐛 Bug Fixes
+
+* Restore tablet lyrics nav-bar auto-hide, refine split lyrics layout, and blur past lines ([8712826](https://github.com/Nich87/nich87-patches/commit/8712826a110832668c478a61eb9d918566c749ff))
+
 ## [1.11.0-dev.11](https://github.com/Nich87/nich87-patches/compare/v1.11.0-dev.10...v1.11.0-dev.11) (2026-12-03)
 
 ### 🐛 Bug Fixes
