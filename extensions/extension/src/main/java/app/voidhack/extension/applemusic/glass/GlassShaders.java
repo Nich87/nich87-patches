@@ -434,8 +434,16 @@ final class GlassShaders {
                     }
 
                     // 6. Face color treatment + luma compression (lgApplyFaceTreatment).
-                    float3 lightFace = applyFaceYcc(lgCompressLuma(rgb, 0.12), 1.03, 0.50, 1.08, 0.34, 1.0);
-                    float3 darkFace = applyFaceYcc(rgb, 0.62, 0.16, 1.15, 0.34, 0.0);
+                    // Small floating bars (t = 0) stay clearer and more liquid-like; large panels/sidebars (t = 1) keep stronger frosting.
+                    float lightBlackPt = mix(0.36, 0.50, t);
+                    float lightSat = mix(1.20, 1.08, t);
+                    float lightFillAlpha = mix(0.22, 0.34, t);
+                    float darkWhitePt = mix(0.72, 0.62, t);
+                    float darkBlackPt = mix(0.10, 0.16, t);
+                    float darkSat = mix(1.26, 1.15, t);
+                    float darkFillAlpha = mix(0.20, 0.34, t);
+                    float3 lightFace = applyFaceYcc(lgCompressLuma(rgb, mix(0.08, 0.12, t)), 1.03, lightBlackPt, lightSat, lightFillAlpha, 1.0);
+                    float3 darkFace = applyFaceYcc(rgb, darkWhitePt, darkBlackPt, darkSat, darkFillAlpha, 0.0);
                     float3 face = mix(lightFace, darkFace, dark);
 
                     // 7. Ambient edge bleed (lgApplyEdgeBleed).

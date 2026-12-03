@@ -57,6 +57,11 @@ final class GlassBackdrop implements LiquidGlass.Backdrop {
         this.target = target;
         this.navigation = navigation;
         density = navigation.getResources().getDisplayMetrics().density;
+        // Keep backwards-projected ripples inside offscreen glass nodes instead of leaking onto the window.
+        surface.setProjectionReceiver(true);
+        indicatorBody.setProjectionReceiver(true);
+        indicatorInk.setProjectionReceiver(true);
+        indicatorPortal.setProjectionReceiver(true);
     }
 
     @Override public boolean draw(Canvas canvas, RectF bounds, float cornerRadius, boolean dark,
@@ -186,7 +191,9 @@ final class GlassBackdrop implements LiquidGlass.Backdrop {
         content.translate(padding - bounds.left, padding - bounds.top);
         tabInk.setColorFilter(dark ? activeDark : activeLight);
         int tabs = content.saveLayer(0f, 0f, navigation.getWidth(), navigation.getHeight(), tabInk);
-        content.translate(menu.getLeft(), menu.getTop());
+        float offsetX = menu.getParent() == navigation ? menu.getLeft() : menu.getLeft() - navigation.getLeft();
+        float offsetY = menu.getParent() == navigation ? menu.getTop() : menu.getTop() - navigation.getTop();
+        content.translate(offsetX, offsetY);
         menu.draw(content);
         content.restoreToCount(tabs);
         indicatorInk.endRecording();

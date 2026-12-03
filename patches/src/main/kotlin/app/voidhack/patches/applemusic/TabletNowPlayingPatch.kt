@@ -5,9 +5,12 @@ import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLa
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
+import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.patch.resourcePatch
+import app.morphe.patcher.util.proxy.mutableTypes.MutableClass
 import app.morphe.patcher.util.smali.ExternalLabel
+import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
@@ -133,6 +136,8 @@ private fun Element.splitSheet(lyrics: Boolean, compact: Boolean) {
         footer.rightColumn()
         footer.height("wrap_content")
         footer.constraint("Bottom_toBottomOf", "parent")
+        footer.android("layout_marginBottom", if (compact) "4dp" else "12dp")
+        footer.android("elevation", "4dp")
         appendChild(footer)
     }
     for (view in children()) {
@@ -184,13 +189,13 @@ private fun Element.splitSheet(lyrics: Boolean, compact: Boolean) {
                     view.constraint("Top_toTopOf", "parent")
                 }
                 if (lyrics) {
-                    view.removeAttribute("app:layout_constraintBottom_toBottomOf")
-                    view.constraint("Bottom_toTopOf", "@id/$LYRICS_FOOTER")
+                    view.removeAttribute("app:layout_constraintBottom_toTopOf")
+                    view.constraint("Bottom_toBottomOf", "parent")
                     if (view.id() == "recycler_view_gradients") {
                         view.setAttribute("app:gradient_edge", "0")
                         val list = view.children().single { it.id() == "lyrics_main_content" }
                         list.android("requiresFadingEdge", "vertical")
-                        list.android("fadingEdgeLength", "12dp")
+                        list.android("fadingEdgeLength", if (compact) "12dp" else "48dp")
                     }
                 } else {
                     view.removeAttribute("app:layout_constraintBottom_toTopOf")
@@ -199,7 +204,7 @@ private fun Element.splitSheet(lyrics: Boolean, compact: Boolean) {
                         view.setAttribute("app:gradient_edge", "0")
                         view.children().firstOrNull { it.id().endsWith("_main_content") }?.apply {
                             android("requiresFadingEdge", "vertical")
-                            android("fadingEdgeLength", "12dp")
+                            android("fadingEdgeLength", if (compact) "12dp" else "24dp")
                         }
                     }
                 }
@@ -442,6 +447,7 @@ private val tabletNowPlayingResources = resourcePatch {
         variant("music_player", "$PHONE_LAYOUT/music_player", Element::phonePlayer)
         variant("fragment_player_main", "layout-land/fragment_player_main") {
             val host = children().single { it.id() == "player_root" }.children().single { it.id() == "player_fragments_host" }
+            host.children().firstOrNull { it.id() == "nav_bar_divider" }?.android("background", "@android:color/transparent")
             ownerDocument.renameNode(host, null, "app.voidhack.extension.applemusic.tablet.LandscapePlayerHost")
         }
         // Place On-device vocal separation's Sing button in the controls row alongside playback buttons.
@@ -462,13 +468,30 @@ private val tabletNowPlayingResources = resourcePatch {
                     app:layout_constraintHorizontal_bias="$bias" />
             """.trimIndent())
         }
-        // The app's sw600dp text sizes take precedence on tablets.
         val phoneText = get("res/values-w480dp-land/dimens.xml", false)
         phoneText.parentFile.mkdirs()
         phoneText.writeText("""
             <resources>
                 <dimen name="lyrics_line_text_size">22sp</dimen>
                 <dimen name="lyrics_line_secondary_text_size">16sp</dimen>
+            </resources>
+        """.trimIndent())
+        // Apple Music's stock sw600dp dimens shrink lyrics to 24sp/17sp; restore iPadOS-scale sizing on landscape tablets.
+        val compactTabletText = get("res/values-sw600dp-w720dp-land/dimens.xml", false)
+        compactTabletText.parentFile.mkdirs()
+        compactTabletText.writeText("""
+            <resources>
+                <dimen name="lyrics_line_text_size">32sp</dimen>
+                <dimen name="lyrics_line_secondary_text_size">21sp</dimen>
+            </resources>
+        """.trimIndent())
+        val largeTabletText = get("res/values-sw600dp-w900dp-land/dimens.xml", false)
+        largeTabletText.parentFile.mkdirs()
+        largeTabletText.writeText("""
+            <resources>
+                <dimen name="lyrics_line_text_size">36sp</dimen>
+                <dimen name="lyrics_line_secondary_text_size">24sp</dimen>
+                <dimen name="lyrics_line_between_line_spacing">36dp</dimen>
             </resources>
         """.trimIndent())
         // The phone qualifier outranks the stock w600dp layout. Keep the tablet song page on its native layout with 5 controls.
@@ -516,13 +539,10 @@ val tabletNowPlayingPatch = bytecodePatch(
         spacing.addInstructionsWithLabels(inset.index, """
             invoke-virtual/range {p0 .. p0}, $LYRICS_FRAGMENT->getView()Landroid/view/View;
             move-result-object v$reg
-            invoke-static/range {v$reg .. v$reg}, Lapp/voidhack/extension/applemusic/tablet/SplitControls;->isInstalled(Landroid/view/View;)Z
+            invoke-static/range {v$reg .. v$reg}, Lapp/voidhack/extension/applemusic/tablet/SplitControls;->lyricsTopInsetFraction(Landroid/view/View;)F
             move-result v$reg
-            if-eqz v$reg, :native_inset
-            const v$reg, ${0.015625f.toRawBits()}
             goto :apply_inset
-        """, ExternalLabel("native_inset", spacing.getInstruction(inset.index)),
-            ExternalLabel("apply_inset", spacing.getInstruction(inset.index + 1)))
+        """, ExternalLabel("apply_inset", spacing.getInstruction(inset.index + 1)))
 
         bindLandscapeLyricsPreview(spacing)
 
@@ -539,13 +559,152 @@ val tabletNowPlayingPatch = bytecodePatch(
         )
         val fade = base.methods.single { it.returnType == "V" && it.parameterTypes == listOf("I", "[I") }
         fade.addInstructionsWithLabels(0, """
-            if-eqz p1, :native_fade
             invoke-virtual {p0}, ${base.type}->getView()Landroid/view/View;
             move-result-object v0
-            invoke-static {v0}, Lapp/voidhack/extension/applemusic/tablet/SplitControls;->isInstalled(Landroid/view/View;)Z
+            invoke-static {v0, p1}, Lapp/voidhack/extension/applemusic/tablet/SplitControls;->handleFade(Landroid/view/View;I)Z
             move-result v0
             if-eqz v0, :native_fade
             return-void
         """, ExternalLabel("native_fade", fade.getInstruction(0)))
+
+        patchSplitMotionArtwork(base)
     }
+}
+
+private fun BytecodePatchContext.patchSplitMotionArtwork(base: MutableClass) {
+    val grandBase = mutableClassDefBy(checkNotNull(base.superclass))
+
+    // Locate reduced-motion check (C5143u0.e()) right after PlayerCoverArtViewModel.isThermalThrottled().
+    val songFragment = mutableClassDefBy("Lcom/apple/android/music/player/fragment/PlayerSongViewFragment;")
+    val reducedMotionRef = songFragment.methods.flatMap { method ->
+        val insns = method.instructions.toList()
+        insns.indices.mapNotNull { i ->
+            val ref = (insns[i] as? ReferenceInstruction)?.reference as? MethodReference
+            if (ref?.definingClass == "Lcom/apple/android/music/player/viewmodel/PlayerCoverArtViewModel;" &&
+                ref.name == "isThermalThrottled"
+            ) {
+                insns.drop(i + 1).take(6).firstNotNullOfOrNull { next ->
+                    if (next.opcode == Opcode.INVOKE_STATIC) {
+                        val m = (next as? ReferenceInstruction)?.reference as? MethodReference
+                        if (m != null && m.parameterTypes.isEmpty() && m.returnType == "Z") m else null
+                    } else null
+                }
+            } else null
+        }
+    }.distinct().single()
+
+    // Locate AbstractC3918m.h1(int state) -> boolean (BottomSheetBehavior state check).
+    val isSheetStateMethod = grandBase.methods.single {
+        it.parameterTypes == listOf("I") && it.returnType == "Z"
+    }
+
+    // Hook AbstractC3902e$d.onMediaMetadataChanged(y) to drive square animated artwork on SplitArtwork.
+    val listenerClass = base.fields.mapNotNull { field ->
+        classDefByOrNull(field.type)?.takeIf { cls ->
+            cls.methods.any { it.name == "onMediaMetadataChanged" && it.parameterTypes.size == 1 && it.returnType == "V" }
+        }
+    }.distinctBy { it.type }.single().let { mutableClassDefBy(it.type) }
+    val onMetadata = listenerClass.methods.single {
+        it.name == "onMediaMetadataChanged" && it.parameterTypes.size == 1 && it.returnType == "V"
+    }
+    val outerField = listenerClass.fields.single { it.type == base.type }
+    val toPlaybackItem = onMetadata.instructions.mapNotNull { insn ->
+        if (insn.opcode == Opcode.INVOKE_STATIC) {
+            val ref = (insn as? ReferenceInstruction)?.reference as? MethodReference
+            if (ref != null && ref.parameterTypes == onMetadata.parameterTypes &&
+                ref.returnType == "Lcom/apple/android/music/model/PlaybackItem;"
+            ) ref else null
+        } else null
+    }.distinct().single()
+
+    check((onMetadata.implementation?.registerCount ?: 0) >= 6) {
+        "Expected at least 4 local registers in ${listenerClass.type}->onMediaMetadataChanged"
+    }
+    onMetadata.addInstructionsWithLabels(0, """
+        iget-object v0, p0, ${outerField.definingClass}->${outerField.name}:${outerField.type}
+        invoke-virtual {v0}, ${base.type}->getView()Landroid/view/View;
+        move-result-object v1
+        if-eqz v1, :voidhack_motion_skip
+        invoke-static {p1}, $toPlaybackItem
+        move-result-object v2
+        const/4 v3, 0x3
+        invoke-virtual {v0, v3}, ${grandBase.type}->${isSheetStateMethod.name}(I)Z
+        move-result v0
+        invoke-static {}, $reducedMotionRef
+        move-result v3
+        invoke-static {v1, v2, v0, v3}, Lapp/voidhack/extension/applemusic/tablet/SplitArtwork;->onTrack(Landroid/view/View;Ljava/lang/Object;ZZ)V
+    """, ExternalLabel("voidhack_motion_skip", onMetadata.getInstruction(0)))
+
+    // Hook AbstractC3918m collapse/expand callbacks via their EventBus listener inner classes.
+    fun hookSheetEvent(eventType: String, helper: String) {
+        val subscriber = grandBase.fields.mapNotNull { field ->
+            classDefByOrNull(field.type)?.takeIf { cls ->
+                cls.methods.any { it.parameterTypes == listOf(eventType) && it.returnType == "V" }
+            }
+        }.distinctBy { it.type }.single()
+        val handler = subscriber.methods.single { it.parameterTypes == listOf(eventType) && it.returnType == "V" }
+        val targetMethodName = handler.instructions.mapNotNull { insn ->
+            val ref = (insn as? ReferenceInstruction)?.reference as? MethodReference
+            if (ref?.definingClass == grandBase.type && ref.parameterTypes == listOf("I") && ref.returnType == "V") {
+                ref.name
+            } else null
+        }.distinct().single()
+        val method = grandBase.methods.single {
+            it.name == targetMethodName && it.parameterTypes == listOf("I") && it.returnType == "V"
+        }
+        val getParentFragment = method.instructions.firstNotNullOf { insn ->
+            val ref = (insn as? ReferenceInstruction)?.reference as? MethodReference
+            if (ref != null && ref.parameterTypes.isEmpty() && ref.returnType.startsWith("Landroidx/fragment/app/")) {
+                ref
+            } else null
+        }
+        check((method.implementation?.registerCount ?: 0) >= 3) {
+            "Expected at least 1 local register in ${grandBase.type}->$targetMethodName"
+        }
+        method.addInstructionsWithLabels(0, """
+            invoke-virtual {p0}, $getParentFragment
+            move-result-object v0
+            if-eqz v0, :voidhack_sheet_skip
+            invoke-virtual {v0}, Ljava/lang/Object;->hashCode()I
+            move-result v0
+            if-ne v0, p1, :voidhack_sheet_skip
+            invoke-virtual {p0}, ${grandBase.type}->getView()Landroid/view/View;
+            move-result-object v0
+            invoke-static {v0}, Lapp/voidhack/extension/applemusic/tablet/SplitArtwork;->$helper(Landroid/view/View;)V
+        """, ExternalLabel("voidhack_sheet_skip", method.getInstruction(0)))
+    }
+
+    hookSheetEvent("Lcom/apple/android/music/events/PlayerFragmentCollapsedEvent;", "onSheetCollapsed")
+    hookSheetEvent("Lcom/apple/android/music/events/PlayerFragmentExpandedEvent;", "onSheetExpanded")
+
+    // Hook C3890e.D(MediaMetadata) so library tracks whose editorialVideos are resolved asynchronously
+    // after initial metadata delivery also start animated square artwork on SplitArtwork.
+    val onStopMethod = base.methods.single { it.name == "onStop" && it.parameterTypes.isEmpty() }
+    val hubClassType = onStopMethod.instructions.mapNotNull { insn ->
+        if (insn.opcode == Opcode.INVOKE_STATIC) {
+            ((insn as? ReferenceInstruction)?.reference as? MethodReference)?.definingClass
+        } else null
+    }.distinct().single()
+    val hubClass = mutableClassDefBy(hubClassType)
+    val publishMetadata = hubClass.methods.single { method ->
+        method.parameterTypes == onMetadata.parameterTypes &&
+            method.returnType == "V" &&
+            method.name != "onMediaMetadataChanged" &&
+            method.name != "onPlaylistMetadataChanged" &&
+            method.implementation?.instructions?.any { insn ->
+                val ref = (insn as? ReferenceInstruction)?.reference as? MethodReference
+                ref?.name == "onMediaMetadataChanged" && ref.parameterTypes == onMetadata.parameterTypes
+            } == true
+    }
+    check((publishMetadata.implementation?.registerCount ?: 0) >= 4) {
+        "Expected at least 2 local registers in $hubClassType->${publishMetadata.name}"
+    }
+    publishMetadata.addInstructionsWithLabels(0, """
+        if-eqz p1, :voidhack_enriched_skip
+        invoke-static {p1}, $toPlaybackItem
+        move-result-object v0
+        invoke-static {}, $reducedMotionRef
+        move-result v1
+        invoke-static {v0, v1}, Lapp/voidhack/extension/applemusic/tablet/SplitArtwork;->onEnrichedTrack(Ljava/lang/Object;Z)V
+    """, ExternalLabel("voidhack_enriched_skip", publishMetadata.getInstruction(0)))
 }

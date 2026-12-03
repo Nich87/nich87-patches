@@ -11,6 +11,9 @@ import android.view.ViewTreeObserver;
 
 public final class TabletGlass implements View.OnAttachStateChangeListener,
         ViewTreeObserver.OnPreDrawListener {
+    private static boolean optionBlurPending;
+    private static Object savedMaterialModifier;
+
     private final View surface;
     private final View target;
     private final LiquidGlass.Backdrop backdrop;
@@ -18,18 +21,49 @@ public final class TabletGlass implements View.OnAttachStateChangeListener,
     private final int[] surfaceLocation = new int[2];
     private final int[] targetLocation = new int[2];
     private final float radius;
+    private final float density;
     private final boolean isDrawer;
+    private final boolean isOptionSurface;
+    private final boolean isSearchBar;
     private ViewTreeObserver observer;
     private int lastDx = Integer.MIN_VALUE;
     private int lastDy = Integer.MIN_VALUE;
-    private boolean drawerBackgroundCleared;
+    private boolean hostBackgroundCleared;
 
-    private TabletGlass(View surface, View target, LiquidGlass.Backdrop backdrop, float radius, boolean isDrawer) {
+    private TabletGlass(View surface, View target, LiquidGlass.Backdrop backdrop, float radius,
+                        float density, boolean isDrawer, boolean isOptionSurface, boolean isSearchBar) {
         this.surface = surface;
         this.target = target;
         this.backdrop = backdrop;
         this.radius = radius;
+        this.density = density;
         this.isDrawer = isDrawer;
+        this.isOptionSurface = isOptionSurface;
+        this.isSearchBar = isSearchBar;
+    }
+
+    @SuppressWarnings("unused")
+    public static void markOptionBlur() {
+        if (Build.VERSION.SDK_INT >= 33) {
+            optionBlurPending = true;
+        }
+    }
+
+    @SuppressWarnings("unused")
+    public static void beginMaterialModifier(Object cleanModifier) {
+        if (Build.VERSION.SDK_INT >= 33 && optionBlurPending) {
+            savedMaterialModifier = cleanModifier;
+        } else {
+            savedMaterialModifier = null;
+        }
+    }
+
+    @SuppressWarnings("unused")
+    public static Object endMaterialModifier(Object materialModifier) {
+        Object clean = savedMaterialModifier;
+        savedMaterialModifier = null;
+        optionBlurPending = false;
+        return Build.VERSION.SDK_INT >= 33 && clean != null ? clean : materialModifier;
     }
 
     public static void bind(View surface, View target) {
@@ -39,6 +73,8 @@ public final class TabletGlass implements View.OnAttachStateChangeListener,
         float density = surface.getResources().getDisplayMetrics().density;
         float radius;
         boolean isDrawer = false;
+        boolean isOptionSurface = false;
+        boolean isSearchBar = false;
         switch (name) {
             case "drawer_blur":
                 if (!wide) return;
@@ -47,14 +83,12 @@ public final class TabletGlass implements View.OnAttachStateChangeListener,
                 break;
             case "floating_search_bar_blur":
                 radius = 10 * density;
-                break;
-            case "mini_player_blur":
-            case "top_nav_blur":
-                if (!wide) return;
-                radius = Float.MAX_VALUE;
+                isSearchBar = true;
                 break;
             case "option_button_blur":
-                radius = Float.MAX_VALUE;
+                // Shared by circular floating buttons and DropdownMenu popups (corner_radius_xxl = 24dp).
+                radius = 24 * density;
+                isOptionSurface = true;
                 break;
             default:
                 return;
@@ -71,15 +105,21 @@ public final class TabletGlass implements View.OnAttachStateChangeListener,
         // bounds empty; disable outline clipping so the AGSL squircle and soft shadow render.
         surface.setClipToOutline(false);
         disableParentClipping(surface);
-        TabletGlass glass = new TabletGlass(surface, target, backdrop, radius, isDrawer);
+        TabletGlass glass = new TabletGlass(surface, target, backdrop, radius, density,
+                isDrawer, isOptionSurface, isSearchBar);
         surface.setTag(surface.getId(), glass);
         surface.addOnAttachStateChangeListener(glass);
         if (surface.isAttachedToWindow()) glass.attach();
-        if (isDrawer) glass.clearDrawerBackground();
+        if (isDrawer || isSearchBar) glass.clearHostBackground();
     }
 
     public static boolean draw(View surface, Canvas canvas) {
-        if (surface.getId() <= 0 || !(surface.getTag(surface.getId()) instanceof TabletGlass glass)) return false;
+        if (surface.getId() <= 0) return false;
+        Object tag = surface.getTag(surface.getId());
+        if (tag instanceof GlassTopNav topNav) {
+            return topNav.drawSurface(canvas);
+        }
+        if (!(tag instanceof TabletGlass glass)) return false;
         int w = surface.getWidth();
         int h = surface.getHeight();
         if (w <= 0 || h <= 0) return false;
@@ -95,7 +135,13 @@ public final class TabletGlass implements View.OnAttachStateChangeListener,
         } else {
             glass.bounds.set(0f, 0f, w, h);
         }
-        float radius = Math.min(glass.radius, Math.min(glass.bounds.width(), glass.bounds.height()) / 2f);
+        float maxRadius = Math.min(glass.bounds.width(), glass.bounds.height()) / 2f;
+        float radius;
+        if (glass.isOptionSurface && Math.max(w, h) <= 64f * glass.density) {
+            radius = maxRadius;
+        } else {
+            radius = Math.min(glass.radius, maxRadius);
+        }
         boolean dark = (surface.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
                 == Configuration.UI_MODE_NIGHT_YES;
         return glass.backdrop.draw(canvas, glass.bounds, radius, dark, 0, 0, opacity);
@@ -109,7 +155,7 @@ public final class TabletGlass implements View.OnAttachStateChangeListener,
         lastDy = Integer.MIN_VALUE;
         surface.setClipToOutline(false);
         disableParentClipping(surface);
-        if (isDrawer) clearDrawerBackground();
+        if (isDrawer || isSearchBar) clearHostBackground();
     }
 
     private void detach() {
@@ -119,14 +165,26 @@ public final class TabletGlass implements View.OnAttachStateChangeListener,
         lastDy = Integer.MIN_VALUE;
     }
 
-    private void clearDrawerBackground() {
-        if (drawerBackgroundCleared) return;
-        View root = surface.getRootView();
-        if (root == null) return;
-        View drawer = LiquidGlass.find(root, "drawer_nav_view");
-        if (drawer != null) {
-            drawer.setBackground(null);
-            drawerBackgroundCleared = true;
+    private void clearHostBackground() {
+        if (hostBackgroundCleared) return;
+        if (isDrawer) {
+            View root = surface.getRootView();
+            if (root == null) return;
+            View drawer = LiquidGlass.find(root, "drawer_nav_view");
+            if (drawer != null) {
+                drawer.setBackground(null);
+                hostBackgroundCleared = true;
+            }
+        } else if (isSearchBar) {
+            View parent = surface.getParent() instanceof View v ? v : surface.getRootView();
+            if (parent == null) return;
+            View bg = LiquidGlass.find(parent, "search_view_background");
+            View stroke = LiquidGlass.find(parent, "search_view_background_stroke");
+            View bar = LiquidGlass.find(parent, "landing_fragment_search_view");
+            if (bg != null) bg.setBackground(null);
+            if (stroke != null) stroke.setBackground(null);
+            if (bar != null) bar.setElevation(0f);
+            if (bg != null || stroke != null) hostBackgroundCleared = true;
         }
     }
 
@@ -143,7 +201,7 @@ public final class TabletGlass implements View.OnAttachStateChangeListener,
     @Override public boolean onPreDraw() {
         if (!surface.isShown()) return true;
         if (surface.getClipToOutline()) surface.setClipToOutline(false);
-        if (isDrawer && !drawerBackgroundCleared) clearDrawerBackground();
+        if ((isDrawer || isSearchBar) && !hostBackgroundCleared) clearHostBackground();
         surface.getLocationOnScreen(surfaceLocation);
         target.getLocationOnScreen(targetLocation);
         int dx = surfaceLocation[0] - targetLocation[0];

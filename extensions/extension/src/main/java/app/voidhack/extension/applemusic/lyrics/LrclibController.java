@@ -2033,6 +2033,14 @@ public final class LrclibController {
         pill.setVisibility(decision.visibility);
         pill.setAlpha(decision.alpha);
 
+        if (pill.getParent() instanceof ViewGroup parent && parent != root) {
+            boolean alwaysVisible = src == LrclibModels.LyricsSource.NONE
+                    || src == LrclibModels.LyricsSource.LRCLIB_INSTRUMENTAL
+                    || src == LrclibModels.LyricsSource.LOADING_LRCLIB
+                    || (src == LrclibModels.LyricsSource.UNKNOWN && !query.hasOfficialLyrics && !query.hasCustomLyrics);
+            app.voidhack.extension.applemusic.tablet.SplitControls.syncSplitPill(root, alwaysVisible);
+        }
+
         if (root instanceof ViewGroup && pill.getParent() == root) {
             positionLyricsPill((ViewGroup) root, controlsAnchor, pill, binding);
         }

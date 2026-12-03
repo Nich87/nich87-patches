@@ -25,10 +25,14 @@ final class GlassPyramid {
 
     GlassPyramid(RenderNode source) {
         this.source = source;
+        // Catch backwards-projected ripples (e.g. unbounded Material TabLayout ripples) inside
+        // each offscreen backdrop node so HWUI never bubbles scaled copies onto the window.
+        capture.setProjectionReceiver(true);
         capture.setRenderEffect(RenderEffect.createRuntimeShaderEffect(
                 new RuntimeShader(GlassShaders.DOWNSAMPLE), "scene"));
         for (int i = 0; i < levels.length; i++) {
             levels[i] = new RenderNode("Glass backdrop mip " + i);
+            levels[i].setProjectionReceiver(true);
             mipShaders[i] = new RuntimeShader(GlassShaders.MIP);
         }
     }
