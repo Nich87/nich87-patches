@@ -1,18 +1,18 @@
 package app.voidhack.extension.applemusic.tablet;
 
+import android.app.Activity;
 import android.content.Context;
+import android.content.ContextWrapper;
 import android.content.res.Configuration;
 import android.util.AttributeSet;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
+import android.view.Window;
 import android.view.accessibility.AccessibilityManager;
 import android.widget.FrameLayout;
 
 public final class SplitControls extends FrameLayout {
-    private static final float NATIVE_TOP_INSET = 0.08f;
-    private static final float COMPACT_TOP_INSET = 0.015625f;
-    private static final float TABLET_TOP_INSET = 0.20f;
     private static final long AUTO_HIDE_DELAY_MS = 3500L;
     private static final long TOUCH_REVEAL_HIDE_MS = 4000L;
 
@@ -23,6 +23,7 @@ public final class SplitControls extends FrameLayout {
     private boolean spansBothColumns;
     private boolean keepPillVisible;
     private boolean autoHideScheduled;
+    private boolean hidSystemNav;
     private float lyricsDownY;
     private int touchSlop;
     private final View.OnLayoutChangeListener clearQueuePadding =
@@ -77,32 +78,69 @@ public final class SplitControls extends FrameLayout {
     /** Returns the active-line top inset fraction for timed lyrics. */
     @SuppressWarnings("unused")
     public static float lyricsTopInsetFraction(View page) {
-        if (!isInstalled(page)) return NATIVE_TOP_INSET;
+        if (!isInstalled(page)) return SplitControlsPolicy.NATIVE_TOP_INSET;
         Configuration config = page.getResources().getConfiguration();
-        if (config.smallestScreenWidthDp >= 600 && config.screenWidthDp >= 720) {
-            return TABLET_TOP_INSET;
-        }
-        return COMPACT_TOP_INSET;
+        return SplitControlsPolicy.lyricsTopInsetFraction(
+                true, config.smallestScreenWidthDp, config.screenWidthDp);
     }
 
     /**
-     * Routes AbstractC3902e's playback controls fade to the split-view lyrics source pill.
+     * Routes AbstractC3902e's playback controls fade to the split-view lyrics source pill while
+     * preserving Apple Music's lyrics immersive system-navigation-bar auto-hide.
      * Returns true when native controls hiding should be suppressed so left-column controls stay visible.
      */
     @SuppressWarnings("unused")
-    public static boolean handleFade(View page, int visibility) {
+    public static boolean handleFade(View page, int visibility, boolean canHideSystemNav) {
         SplitControls controls = findControls(page);
         if (controls == null) return false;
+        // Embedded landscape phone preview sets SplitControls to GONE; never alter chrome or system bars.
+        if (controls.getVisibility() == GONE) return true;
         if (visibility == VISIBLE) {
+            controls.setSystemNavHidden(false);
             controls.revealSplitPill(page, AUTO_HIDE_DELAY_MS);
             return false;
         }
-        if (controls.keepPillVisible || controls.isTouchExplorationEnabled()) {
+        if (controls.isTouchExplorationEnabled()) {
+            return true;
+        }
+        if (canHideSystemNav) {
+            controls.setSystemNavHidden(true);
+        }
+        if (controls.keepPillVisible) {
             return true;
         }
         controls.cancelAutoHide();
         fadeSplitPill(page, false);
         return true;
+    }
+
+    @SuppressWarnings("deprecation")
+    private void setSystemNavHidden(boolean hide) {
+        View decor = findDecorView(this);
+        if (decor == null) {
+            if (!hide) hidSystemNav = false;
+            return;
+        }
+        int current = decor.getSystemUiVisibility();
+        int updated = SplitControlsPolicy.applySystemNavHidden(current, hide);
+        if (updated != current) {
+            decor.setSystemUiVisibility(updated);
+        }
+        hidSystemNav = hide;
+    }
+
+    private static View findDecorView(View view) {
+        if (view == null) return null;
+        Context ctx = view.getContext();
+        while (ctx instanceof ContextWrapper wrapper) {
+            if (ctx instanceof Activity activity) {
+                Window window = activity.getWindow();
+                return window == null ? null : window.getDecorView();
+            }
+            ctx = wrapper.getBaseContext();
+        }
+        View root = view.getRootView();
+        return root != null && root.isAttachedToWindow() ? root : null;
     }
 
     /**
@@ -217,6 +255,9 @@ public final class SplitControls extends FrameLayout {
 
     @Override protected void onDetachedFromWindow() {
         cancelAutoHide();
+        if (hidSystemNav) {
+            setSystemNavHidden(false);
+        }
         removeOnLayoutChangeListener(clearQueuePadding);
         if (lyricsList != null) {
             lyricsList.setOnTouchListener(null);

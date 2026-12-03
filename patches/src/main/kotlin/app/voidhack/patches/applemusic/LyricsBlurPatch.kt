@@ -36,7 +36,7 @@ private const val LINE = "Lcom/apple/android/music/ttml/javanative/model/LyricsL
 @Suppress("unused")
 val lyricsBlurPatch = bytecodePatch(
     name = "Blur unfocused lyrics",
-    description = "Blurs upcoming synced lyrics during playback. Can be turned off in Lyrics settings. Requires Android 12 or later.",
+    description = "Blurs unfocused synced lyrics during playback. Can be turned off in Lyrics settings. Requires Android 12 or later.",
     default = false,
 ) {
     compatibleWith(appleMusicCompatibility)
@@ -126,6 +126,26 @@ val lyricsBlurPatch = bytecodePatch(
                     return v0
                     :invalid
                     const/4 v0, -0x1
+                    return v0
+                """)
+            adapter.addBlurMethod("lyricsBlurFirstAnchor", emptyList(), "I", 3,
+                """
+                    iget v0, p0, $interlude
+                    if-ltz v0, :active
+                    return v0
+                    :active
+                    iget-object v0, p0, $activeLineSet
+                    invoke-virtual {v0}, Ljava/util/TreeSet;->isEmpty()Z
+                    move-result v1
+                    if-nez v1, :empty
+                    invoke-virtual {v0}, Ljava/util/TreeSet;->first()Ljava/lang/Object;
+                    move-result-object v0
+                    check-cast v0, Ljava/lang/Integer;
+                    invoke-virtual {v0}, Ljava/lang/Integer;->intValue()I
+                    move-result v0
+                    return v0
+                    :empty
+                    const/high16 v0, -0x80000000
                     return v0
                 """)
             adapter.addBlurMethod("lyricsBlurAnchor", emptyList(), "I", 3,

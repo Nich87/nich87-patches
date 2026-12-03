@@ -19,7 +19,7 @@ public final class LyricsBlur {
     private static final String ENABLED = "enabled";
     private static final int SCROLL_IDLE = 0;
     private static final int SCROLL_DRAGGING = 1;
-    private static final int NO_ANCHOR = Integer.MIN_VALUE;
+    private static final int NO_ANCHOR = LyricsBlurPolicy.NO_ANCHOR;
     private static final float[] RADII_DP = {2.5f, 4f, 6f};
 
     private static Boolean maskEnabled;
@@ -27,6 +27,7 @@ public final class LyricsBlur {
 
     public interface Adapter {
         int lyricsBlurLineIndex(View row);
+        int lyricsBlurFirstAnchor();
         int lyricsBlurAnchor();
         boolean lyricsBlurIsBrowsing();
     }
@@ -128,6 +129,7 @@ public final class LyricsBlur {
         private boolean enabled;
         private boolean manualScroll;
         private boolean rowsChanged;
+        private int lastFirstAnchor = NO_ANCHOR;
         private int lastAnchor = NO_ANCHOR;
 
         BlurSession(Adapter adapter, ViewGroup recycler) {
@@ -180,12 +182,14 @@ public final class LyricsBlur {
                 clearRows();
                 return true;
             }
+            int firstAnchor = adapter.lyricsBlurFirstAnchor();
             int anchor = adapter.lyricsBlurAnchor();
-            if (anchor == NO_ANCHOR) {
+            if (firstAnchor == NO_ANCHOR || anchor == NO_ANCHOR) {
                 clearRows();
                 return true;
             }
-            if (!refreshRows && anchor == lastAnchor) return true;
+            if (!refreshRows && firstAnchor == lastFirstAnchor && anchor == lastAnchor) return true;
+            lastFirstAnchor = firstAnchor;
             lastAnchor = anchor;
 
             var rows = blurredRows.keySet().iterator();
@@ -199,10 +203,10 @@ public final class LyricsBlur {
             for (int i = 0; i < recycler.getChildCount(); i++) {
                 View row = recycler.getChildAt(i);
                 int index = adapter.lyricsBlurLineIndex(row);
-                if (index < 0 || index <= anchor) {
+                int level = LyricsBlurPolicy.blurLevel(index, firstAnchor, anchor, effects.length);
+                if (level == 0) {
                     clearRow(row);
                 } else {
-                    int level = Math.min(index - anchor, effects.length);
                     Integer previous = blurredRows.get(row);
                     if (previous == null || previous != level) {
                         row.setRenderEffect(effect(level - 1));
@@ -226,6 +230,7 @@ public final class LyricsBlur {
         }
 
         void clearRows() {
+            lastFirstAnchor = NO_ANCHOR;
             lastAnchor = NO_ANCHOR;
             if (blurredRows.isEmpty()) return;
             for (View row : blurredRows.keySet()) row.setRenderEffect(null);

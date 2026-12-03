@@ -196,6 +196,11 @@ private fun Element.splitSheet(lyrics: Boolean, compact: Boolean) {
                         val list = view.children().single { it.id() == "lyrics_main_content" }
                         list.android("requiresFadingEdge", "vertical")
                         list.android("fadingEdgeLength", if (compact) "12dp" else "48dp")
+                        if (!compact) {
+                            list.android("paddingStart", "16dp")
+                            list.android("paddingEnd", "16dp")
+                            list.android("scrollbarStyle", "outsideOverlay")
+                        }
                     }
                 } else {
                     view.removeAttribute("app:layout_constraintBottom_toTopOf")
@@ -476,22 +481,24 @@ private val tabletNowPlayingResources = resourcePatch {
                 <dimen name="lyrics_line_secondary_text_size">16sp</dimen>
             </resources>
         """.trimIndent())
-        // Apple Music's stock sw600dp dimens shrink lyrics to 24sp/17sp; restore iPadOS-scale sizing on landscape tablets.
+        // Apple Music's stock sw600dp dimens shrink lyrics to 24sp/17sp; restore iPadOS-scale sizing and side gutters on landscape tablets.
         val compactTabletText = get("res/values-sw600dp-w720dp-land/dimens.xml", false)
         compactTabletText.parentFile.mkdirs()
         compactTabletText.writeText("""
             <resources>
-                <dimen name="lyrics_line_text_size">32sp</dimen>
-                <dimen name="lyrics_line_secondary_text_size">21sp</dimen>
+                <dimen name="lyrics_line_text_size">36sp</dimen>
+                <dimen name="lyrics_line_secondary_text_size">24sp</dimen>
+                <dimen name="lyrics_line_between_line_spacing">36dp</dimen>
             </resources>
         """.trimIndent())
         val largeTabletText = get("res/values-sw600dp-w900dp-land/dimens.xml", false)
         largeTabletText.parentFile.mkdirs()
         largeTabletText.writeText("""
             <resources>
-                <dimen name="lyrics_line_text_size">36sp</dimen>
-                <dimen name="lyrics_line_secondary_text_size">24sp</dimen>
-                <dimen name="lyrics_line_between_line_spacing">36dp</dimen>
+                <dimen name="lyrics_line_text_size">44sp</dimen>
+                <dimen name="lyrics_line_secondary_text_size">28sp</dimen>
+                <dimen name="lyrics_line_between_line_spacing">42dp</dimen>
+                <dimen name="lyrics_line_margin_horiz">32dp</dimen>
             </resources>
         """.trimIndent())
         // The phone qualifier outranks the stock w600dp layout. Keep the tablet song page on its native layout with 5 controls.
@@ -557,23 +564,46 @@ val tabletNowPlayingPatch = bytecodePatch(
             "invoke-static {v${regs.registerC}, v${regs.registerD}}, " +
                 "Lapp/voidhack/extension/applemusic/tablet/SplitArtwork;->size(Landroid/content/res/Resources;I)I",
         )
+        val grandBase = mutableClassDefBy(checkNotNull(base.superclass))
+        // Locate AbstractC3918m.h1(int state) -> boolean (BottomSheetBehavior state check).
+        val isSheetStateMethod = grandBase.methods.single {
+            it.parameterTypes == listOf("I") && it.returnType == "Z"
+        }
         val fade = base.methods.single { it.returnType == "V" && it.parameterTypes == listOf("I", "[I") }
+        check((fade.implementation?.registerCount ?: 0) >= 6) {
+            "Expected at least 3 local registers in ${base.type}->${fade.name}"
+        }
         fade.addInstructionsWithLabels(0, """
             invoke-virtual {p0}, ${base.type}->getView()Landroid/view/View;
             move-result-object v0
-            invoke-static {v0, p1}, Lapp/voidhack/extension/applemusic/tablet/SplitControls;->handleFade(Landroid/view/View;I)Z
+            const/4 v1, 0x0
+            instance-of v2, p0, $LYRICS_FRAGMENT
+            if-eqz v2, :check_fade
+            invoke-virtual {p0}, ${base.type}->isHidden()Z
+            move-result v2
+            if-nez v2, :check_fade
+            invoke-virtual {p0}, ${base.type}->isResumed()Z
+            move-result v2
+            if-eqz v2, :check_fade
+            const/4 v2, 0x3
+            invoke-virtual {p0, v2}, ${grandBase.type}->${isSheetStateMethod.name}(I)Z
+            move-result v1
+            :check_fade
+            invoke-static {v0, p1, v1}, Lapp/voidhack/extension/applemusic/tablet/SplitControls;->handleFade(Landroid/view/View;IZ)Z
             move-result v0
             if-eqz v0, :native_fade
             return-void
         """, ExternalLabel("native_fade", fade.getInstruction(0)))
 
-        patchSplitMotionArtwork(base)
+        patchSplitMotionArtwork(base, grandBase, isSheetStateMethod)
     }
 }
 
-private fun BytecodePatchContext.patchSplitMotionArtwork(base: MutableClass) {
-    val grandBase = mutableClassDefBy(checkNotNull(base.superclass))
-
+private fun BytecodePatchContext.patchSplitMotionArtwork(
+    base: MutableClass,
+    grandBase: MutableClass,
+    isSheetStateMethod: MethodReference,
+) {
     // Locate reduced-motion check (C5143u0.e()) right after PlayerCoverArtViewModel.isThermalThrottled().
     val songFragment = mutableClassDefBy("Lcom/apple/android/music/player/fragment/PlayerSongViewFragment;")
     val reducedMotionRef = songFragment.methods.flatMap { method ->
@@ -592,11 +622,6 @@ private fun BytecodePatchContext.patchSplitMotionArtwork(base: MutableClass) {
             } else null
         }
     }.distinct().single()
-
-    // Locate AbstractC3918m.h1(int state) -> boolean (BottomSheetBehavior state check).
-    val isSheetStateMethod = grandBase.methods.single {
-        it.parameterTypes == listOf("I") && it.returnType == "Z"
-    }
 
     // Hook AbstractC3902e$d.onMediaMetadataChanged(y) to drive square animated artwork on SplitArtwork.
     val listenerClass = base.fields.mapNotNull { field ->
