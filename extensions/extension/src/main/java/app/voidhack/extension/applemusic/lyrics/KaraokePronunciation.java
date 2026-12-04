@@ -112,8 +112,7 @@ public final class KaraokePronunciation {
 
     private KaraokePronunciation() {}
 
-    public static boolean keepOriginalPrimary(LayoutInflater inflater) {
-        Context context = inflater.getContext();
+    public static boolean keepOriginalPrimary(Context context) {
         Configuration config = context.getResources().getConfiguration();
         return config.orientation != Configuration.ORIENTATION_LANDSCAPE
                 || config.smallestScreenWidthDp < 600 || config.screenWidthDp < 720
