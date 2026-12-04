@@ -1,3 +1,14 @@
+## [1.11.0-dev.15](https://github.com/Nich87/nich87-patches/compare/v1.11.0-dev.14...v1.11.0-dev.15) (2026-12-04)
+
+### ✨ New Features
+
+* Add a landscape lyric size slider to Apple Music settings ([4de9739](https://github.com/Nich87/nich87-patches/commit/4de973933239cceec204a35ff3cefc2729b48d19))
+
+### 🐛 Bug Fixes
+
+* Match the pronunciation menu to the tablet lyric display preference ([cfd1b2f](https://github.com/Nich87/nich87-patches/commit/cfd1b2fd6b38ec72a67b691f3f5958a7d889d002))
+* Skip duplicate pronunciation guides for mixed-script English lyrics ([23db193](https://github.com/Nich87/nich87-patches/commit/23db193c266b2f48d1a0acec7f297f2aa7b57d6c))
+
 ## [1.11.0-dev.14](https://github.com/Nich87/nich87-patches/compare/v1.11.0-dev.13...v1.11.0-dev.14) (2026-12-04)
 
 ### 🐛 Bug Fixes
