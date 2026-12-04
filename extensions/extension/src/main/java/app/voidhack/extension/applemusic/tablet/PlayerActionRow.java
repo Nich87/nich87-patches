@@ -125,82 +125,26 @@ public final class PlayerActionRow {
         View anchor = (pending != null && pending.isAttachedToWindow()) ? pending : fallbackAnchor;
         if (anchor == null || !anchor.isAttachedToWindow()) return;
 
-        int[] anchorLoc = new int[2];
-        anchor.getLocationInWindow(anchorLoc);
+        int[] location = new int[2];
+        anchor.getLocationOnScreen(location);
         Rect visible = new Rect();
         anchor.getWindowVisibleDisplayFrame(visible);
-
-        int spaceBelow = visible.bottom - (anchorLoc[1] + anchor.getHeight());
-        int minDropDownSpace = dp(anchor, 160f);
-        if (spaceBelow >= minDropDownSpace) {
+        int spaceBelow = visible.bottom - location[1] - anchor.getHeight();
+        if (spaceBelow >= dp(anchor, 160f)) {
             popup.showAsDropDown(anchor, xoff, yoff);
             return;
         }
 
-        View content = popup.getContentView();
-        if (content == null) {
-            popup.showAsDropDown(anchor, xoff, yoff);
-            return;
-        }
-
-        content.setVisibility(View.VISIBLE);
-        content.setAlpha(0f);
-
-        final int gap = dp(anchor, 8f);
-        final boolean rtl = anchor.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
-
-        final View.OnLayoutChangeListener layoutListener = new View.OnLayoutChangeListener() {
-            private int lastW;
-            private int lastH;
-
-            @Override
-            public void onLayoutChange(
-                    View v, int l, int t, int r, int b, int ol, int ot, int or2, int ob) {
-                int w = r - l;
-                int h = b - t;
-                if (w <= 0 || h <= 0) return;
-                if (!popup.isShowing() || !anchor.isAttachedToWindow()) return;
-                if (w == lastW && h == lastH && v.getAlpha() >= 1f) return;
-                lastW = w;
-                lastH = h;
-
-                int[] loc = new int[2];
-                anchor.getLocationInWindow(loc);
-                Rect vis = new Rect();
-                anchor.getWindowVisibleDisplayFrame(vis);
-
-                int desiredX = rtl ? (loc[0] + anchor.getWidth() - w) : loc[0];
-                int minX = vis.left + gap;
-                int maxX = Math.max(minX, vis.right - w - gap);
-                int x = Math.max(minX, Math.min(desiredX, maxX));
-                int y = Math.max(vis.top + gap, loc[1] - h - gap);
-
-                popup.update(x, y, -1, -1);
-                if (v.getAlpha() < 1f) {
-                    v.setAlpha(1f);
-                }
-            }
-        };
-        content.addOnLayoutChangeListener(layoutListener);
-        content.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
-            @Override
-            public void onViewAttachedToWindow(View v) {}
-
-            @Override
-            public void onViewDetachedFromWindow(View v) {
-                v.removeOnLayoutChangeListener(layoutListener);
-                v.removeOnAttachStateChangeListener(this);
-            }
-        });
-        content.postDelayed(() -> {
-            if (content.getAlpha() < 1f) {
-                content.setAlpha(1f);
-            }
-        }, 80L);
-
-        int initX = Math.max(visible.left + gap, anchorLoc[0]);
-        int initY = Math.max(visible.top + gap, anchorLoc[1] - dp(anchor, 240f));
-        popup.showAtLocation(anchor, Gravity.NO_GRAVITY, initX, initY);
+        // Anchor the menu's bottom edge so deferred text binding can change its wrap-content
+        // height without moving it away from the button or revealing a provisional position.
+        View root = anchor.getRootView();
+        int[] rootLocation = new int[2];
+        root.getLocationOnScreen(rootLocation);
+        boolean rtl = anchor.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+        int x = rtl ? rootLocation[0] + root.getWidth() - location[0] - anchor.getWidth()
+                : location[0] - rootLocation[0];
+        int y = rootLocation[1] + root.getHeight() - location[1] + dp(anchor, 8f);
+        popup.showAtLocation(anchor, Gravity.BOTTOM | (rtl ? Gravity.RIGHT : Gravity.LEFT), x, y);
     }
 
     private static void openTranslationsMenu(View anchor) {
