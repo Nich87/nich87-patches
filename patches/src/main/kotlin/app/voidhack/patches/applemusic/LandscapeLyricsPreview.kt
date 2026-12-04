@@ -1109,6 +1109,72 @@ private fun MutableMethod.replaceVmGetter(getterName: String, helper: MethodRefe
     replaceInstruction(match.index, "invoke-direct/range {p0 .. p0}, $helper")
 }
 
+// A song can offer pronunciation while individual lead or backing lines have no reading.
+// Give the native binders matching text and word timings. They already hide identical
+// primary and secondary lines, including when the user prefers the original.
+internal fun BytecodePatchContext.useOriginalForMissingPronunciation() {
+    val line = mutableClassDefBy("Lcom/apple/android/music/ttml/javanative/model/LyricsLine\$LyricsLineNative;")
+    val replacements = listOf(
+        Triple("getHtmlPronunciationLineText", "getHtmlLineText", "getHtmlPronunciationLineText"),
+        Triple("getPronunciationWords", "getWords", "getHtmlPronunciationLineText"),
+        Triple("getHtmlPronunciationBackgroundVocalsLineText", "getHtmlBackgroundVocalsLineText", "getHtmlPronunciationBackgroundVocalsLineText"),
+        Triple("getPronunciationBackgroundWords", "getBackgroundWords", "getHtmlPronunciationBackgroundVocalsLineText"),
+    ).associate { (readingName, originalName, textName) ->
+        val reading = line.methods.single { it.name == readingName && AccessFlags.NATIVE.isSet(it.accessFlags) }
+        val original = line.methods.single {
+            it.name == originalName && it.parameterTypes == reading.parameterTypes && it.returnType == reading.returnType
+        }
+        val text = line.methods.single { it.name == textName }
+        val args = if (reading.parameterTypes.isEmpty()) "{p0}" else "{p0, p1}"
+        val readWords = if (reading == text) "" else "invoke-virtual $args, $reading\nmove-result-object v0"
+        reading to line.addHelper(
+            name = "voidhack${readingName.removePrefix("get")}OrOriginal",
+            parameters = reading.parameterTypes.map(CharSequence::toString),
+            returnType = reading.returnType,
+            registers = 3 + reading.parameterTypes.size,
+            accessFlags = AccessFlags.PUBLIC.value or AccessFlags.FINAL.value,
+            body = """
+                invoke-virtual {p0}, $text
+                move-result-object v0
+                if-eqz v0, :original
+                invoke-static {v0}, Landroid/text/TextUtils;->getTrimmedLength(Ljava/lang/CharSequence;)I
+                move-result v1
+                if-eqz v1, :original
+                $readWords
+                return-object v0
+                :original
+                invoke-virtual $args, $original
+                move-result-object v0
+                return-object v0
+            """,
+        )
+    }
+    val base = InlinePronunciation.classDef.superclass
+    var patchedBinders = 0
+    classDefForEach { clazz ->
+        if (clazz.superclass != base) return@classDefForEach
+        val bind = mutableClassDefBy(clazz.type).methods.singleOrNull { method ->
+            method.parameterTypes == listOf("Landroidx/recyclerview/widget/RecyclerView\$D;", "I") &&
+                method.instructions.any { ((it as? ReferenceInstruction)?.reference as? MethodReference) in replacements }
+        } ?: return@classDefForEach
+        for ((index, insn) in bind.instructions.withIndex()) {
+            val ref = (insn as? ReferenceInstruction)?.reference as? MethodReference ?: continue
+            val replacement = replacements[ref] ?: continue
+            val call = when (insn) {
+                is RegisterRangeInstruction -> "invoke-virtual/range {v${insn.startRegister} .. v${insn.startRegister + insn.registerCount - 1}}"
+                is FiveRegisterInstruction -> {
+                    val args = if (insn.registerCount == 1) "v${insn.registerC}" else "v${insn.registerC}, v${insn.registerD}"
+                    "invoke-virtual {$args}"
+                }
+                else -> error("Unexpected lyric getter instruction $insn")
+            }
+            bind.replaceInstruction(index, "$call, $replacement")
+        }
+        patchedBinders++
+    }
+    check(patchedBinders == 2) { "Expected line-synced and word-synced lyrics binders" }
+}
+
 private fun MutableClass.addHelper(
     name: String,
     parameters: List<String>,

@@ -473,6 +473,16 @@ private val tabletNowPlayingResources = resourcePatch {
                     app:layout_constraintHorizontal_bias="$bias" />
             """.trimIndent())
         }
+        // Stock pronunciation and translation views inherit a fixed 20sp title style.
+        val secondarySize = "@dimen/lyrics_line_secondary_text_size"
+        for (layout in listOf("lyrics_word_pronunciation", "lyrics_translation_line_karaoke")) {
+            variant(layout, "$SPLIT_LAYOUT/$layout") { android("textSize", secondarySize) }
+        }
+        variant("lyrics_line", "$SPLIT_LAYOUT/lyrics_line") {
+            for (id in listOf("lyrics_pronunciation_line", "lyrics_translation_line")) {
+                children().single { it.id() == id }.android("textSize", secondarySize)
+            }
+        }
         val phoneText = get("res/values-w480dp-land/dimens.xml", false)
         phoneText.parentFile.mkdirs()
         phoneText.writeText("""
@@ -486,7 +496,7 @@ private val tabletNowPlayingResources = resourcePatch {
         compactTabletText.parentFile.mkdirs()
         compactTabletText.writeText("""
             <resources>
-                <dimen name="lyrics_line_text_size">36sp</dimen>
+                <dimen name="lyrics_line_text_size">40sp</dimen>
                 <dimen name="lyrics_line_secondary_text_size">24sp</dimen>
                 <dimen name="lyrics_line_between_line_spacing">36dp</dimen>
             </resources>
@@ -495,7 +505,7 @@ private val tabletNowPlayingResources = resourcePatch {
         largeTabletText.parentFile.mkdirs()
         largeTabletText.writeText("""
             <resources>
-                <dimen name="lyrics_line_text_size">44sp</dimen>
+                <dimen name="lyrics_line_text_size">48sp</dimen>
                 <dimen name="lyrics_line_secondary_text_size">28sp</dimen>
                 <dimen name="lyrics_line_between_line_spacing">42dp</dimen>
                 <dimen name="lyrics_line_margin_horiz">32dp</dimen>
@@ -552,6 +562,7 @@ val tabletNowPlayingPatch = bytecodePatch(
         """, ExternalLabel("apply_inset", spacing.getInstruction(inset.index + 1)))
 
         bindLandscapeLyricsPreview(spacing)
+        useOriginalForMissingPronunciation()
 
         val base = mutableClassDefBy(checkNotNull(lyrics.superclass))
         val create = base.methods.single { it.name == "onCreate" && it.parameterTypes == listOf("Landroid/os/Bundle;") }
