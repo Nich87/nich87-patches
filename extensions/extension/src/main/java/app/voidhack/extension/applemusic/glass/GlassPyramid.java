@@ -38,14 +38,16 @@ final class GlassPyramid {
     }
 
     boolean record(RenderNode atlas, int captureWidth, int captureHeight, float x, float y, int color,
-                   float maxRadius) {
+                   float maxRadius, boolean crossWindow) {
         int alignedWidth = (captureWidth + ALIGN - 1) / ALIGN * ALIGN;
         int alignedHeight = (captureHeight + ALIGN - 1) / ALIGN * ALIGN;
         double lod = Math.log(maxRadius < 2f ? 1f + 0.5f * maxRadius : maxRadius) / Math.log(2);
         int needed = Math.max(2, Math.min(MAX_LEVELS, (int) Math.ceil(lod) + 1));
         boolean resize = width != alignedWidth || height != alignedHeight || count != needed
                 || !atlas.hasDisplayList();
-        if (!resize && sourceX == x && sourceY == y && background == color) {
+        // A different window's renderer can consume source damage before the popup draws.
+        // Recording the crop again marks its filtered output dirty even at a fixed position.
+        if (!crossWindow && !resize && sourceX == x && sourceY == y && background == color) {
             return false;
         }
         count = needed;

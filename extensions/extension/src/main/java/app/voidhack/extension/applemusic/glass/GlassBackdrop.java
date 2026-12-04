@@ -120,7 +120,8 @@ final class GlassBackdrop implements LiquidGlass.Backdrop {
         boolean resized = pyramid.record(surface, (int) Math.ceil(width) + padding * 2, (int) Math.ceil(height) + padding * 2,
                 padding - bounds.left - navigationLocation[0] + targetLocation[0],
                 padding - bounds.top - navigationLocation[1] + targetLocation[1],
-                dark ? Color.BLACK : Color.WHITE, maxRadius);
+                dark ? Color.BLACK : Color.WHITE, maxRadius,
+                target.getWindowToken() != navigation.getWindowToken());
         if (!resized && surfaceWidth == width && surfaceHeight == height && surfaceCornerRadius == cornerRadius
                 && surfaceParallax == parallax && surfaceEngagement == engagement && surfaceDark == dark
                 && surfaceSelX == selX && surfaceSelY == selY && surfaceSelW == selW

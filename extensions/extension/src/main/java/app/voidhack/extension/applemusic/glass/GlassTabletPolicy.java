@@ -21,4 +21,13 @@ final class GlassTabletPolicy {
     static boolean shouldSkipSwipeDraw(float swipeDelta) {
         return !Float.isFinite(swipeDelta) || Math.abs(swipeDelta) < SWIPE_EPSILON;
     }
+
+    /**
+     * Returns {@code true} when the glass surface and its blur target belong to different Android
+     * windows (e.g. a Compose {@code DropdownMenu} {@code PopupLayout} floating over the activity
+     * {@code BlurTarget}).
+     */
+    static boolean isCrossWindowHost(Object surfaceRoot, Object targetRoot) {
+        return surfaceRoot != null && targetRoot != null && surfaceRoot != targetRoot;
+    }
 }

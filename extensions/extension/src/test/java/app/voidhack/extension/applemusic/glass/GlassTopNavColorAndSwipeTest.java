@@ -33,4 +33,14 @@ public class GlassTopNavColorAndSwipeTest {
         assertFalse(GlassTabletPolicy.shouldSkipSwipeDraw(0.5f));
         assertFalse(GlassTabletPolicy.shouldSkipSwipeDraw(-1f));
     }
+
+    @Test public void detectsCrossWindowHost() {
+        Object activityRoot = new Object();
+        Object popupRoot = new Object();
+
+        assertTrue(GlassTabletPolicy.isCrossWindowHost(popupRoot, activityRoot));
+        assertFalse(GlassTabletPolicy.isCrossWindowHost(activityRoot, activityRoot));
+        assertFalse(GlassTabletPolicy.isCrossWindowHost(null, activityRoot));
+        assertFalse(GlassTabletPolicy.isCrossWindowHost(popupRoot, null));
+    }
 }

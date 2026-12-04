@@ -1,5 +1,6 @@
 package app.voidhack.extension.applemusic.glass;
 
+import android.app.Activity;
 import android.content.res.Configuration;
 import android.graphics.Canvas;
 import android.graphics.RectF;
@@ -26,6 +27,9 @@ public final class TabletGlass implements View.OnAttachStateChangeListener,
     private final boolean isOptionSurface;
     private final boolean isSearchBar;
     private ViewTreeObserver observer;
+    private ViewTreeObserver targetObserver;
+    private final Runnable targetFrameCommitted = this::onTargetFrameCommitted;
+    private final ViewTreeObserver.OnPreDrawListener targetPreDraw = this::onTargetPreDraw;
     private int lastDx = Integer.MIN_VALUE;
     private int lastDy = Integer.MIN_VALUE;
     private boolean hostBackgroundCleared;
@@ -40,6 +44,12 @@ public final class TabletGlass implements View.OnAttachStateChangeListener,
         this.isDrawer = isDrawer;
         this.isOptionSurface = isOptionSurface;
         this.isSearchBar = isSearchBar;
+    }
+
+    @SuppressWarnings("unused")
+    public static View findDropdownBlurTarget(Activity activity) {
+        if (Build.VERSION.SDK_INT < 33 || activity == null) return null;
+        return LiquidGlass.find(activity.getWindow().getDecorView(), "blur_target");
     }
 
     @SuppressWarnings("unused")
@@ -167,6 +177,11 @@ public final class TabletGlass implements View.OnAttachStateChangeListener,
         if (observer != null) return;
         observer = surface.getViewTreeObserver();
         observer.addOnPreDrawListener(this);
+        if (target.isHardwareAccelerated()
+                && GlassTabletPolicy.isCrossWindowHost(surface.getRootView(), target.getRootView())) {
+            targetObserver = target.getViewTreeObserver();
+            targetObserver.addOnPreDrawListener(targetPreDraw);
+        }
         lastDx = Integer.MIN_VALUE;
         lastDy = Integer.MIN_VALUE;
         surface.setClipToOutline(false);
@@ -177,8 +192,29 @@ public final class TabletGlass implements View.OnAttachStateChangeListener,
     private void detach() {
         if (observer != null && observer.isAlive()) observer.removeOnPreDrawListener(this);
         observer = null;
+        if (targetObserver != null && targetObserver.isAlive()) {
+            targetObserver.removeOnPreDrawListener(targetPreDraw);
+            targetObserver.unregisterFrameCommitCallback(targetFrameCommitted);
+        }
+        targetObserver = null;
         lastDx = Integer.MIN_VALUE;
         lastDy = Integer.MIN_VALUE;
+    }
+
+    private boolean onTargetPreDraw() {
+        if (targetObserver != null && surface.isShown()) {
+            // A cancelled traversal can leave this one-shot callback queued for the next draw.
+            targetObserver.unregisterFrameCommitCallback(targetFrameCommitted);
+            targetObserver.registerFrameCommitCallback(targetFrameCommitted);
+        }
+        return true;
+    }
+
+    private void onTargetFrameCommitted() {
+        // The popup has its own renderer. Sample after the activity submits its new backdrop.
+        if (targetObserver != null && surface.isShown()) {
+            surface.invalidate();
+        }
     }
 
     private void clearHostBackground() {

@@ -20,6 +20,7 @@ import com.android.tools.smali.dexlib2.iface.instruction.Instruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.ThreeRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
@@ -117,6 +118,18 @@ private object LayoutNodeInsertError : Fingerprint(
     strings = listOf(" because it already has a parent or an owner. This tree: "),
 )
 
+private object PopupLayoutVisibleBounds : Fingerprint(
+    name = "getVisibleDisplayBounds",
+    parameters = emptyList(),
+    custom = { method, classDef ->
+        classDef.methods.any { it.name == "getParentLayoutCoordinates" && it.parameterTypes.isEmpty() } &&
+            method.implementation?.instructions?.any { insn ->
+                val ref = (insn as? ReferenceInstruction)?.reference as? MethodReference
+                ref?.definingClass == VIEW && ref.name == "getWindowVisibleDisplayFrame"
+            } == true
+    },
+)
+
 private object PlayerSheetSlide : Fingerprint(
     definingClass = "Lcom/apple/android/music/player/fragment/PlayerMainFragment\$i;",
     name = "b",
@@ -193,6 +206,7 @@ val liquidGlassBottomBarPatch = bytecodePatch(
         )
         val materialRefs = patchTabletTopNav()
         patchOptionBlurMaterial(materialRefs)
+        patchPopupMultiWindowPosition(materialRefs)
         patchTabletSwipeDecorations()
         patchPlayerSlide()
         patchControlDrag()
@@ -218,6 +232,8 @@ private data class MaterialComposeRefs(
     val shadowRef: MethodReference,
     val bgRef: MethodReference,
     val borderRef: MethodReference,
+    val layoutCoordsType: String,
+    val nodeCoordType: String,
 )
 
 private fun BytecodePatchContext.patchTabletTopNav(): MaterialComposeRefs {
@@ -524,7 +540,7 @@ private fun BytecodePatchContext.patchTabletTopNav(): MaterialComposeRefs {
         """,
     )
 
-    return MaterialComposeRefs(modifierType, shadowRef, bgRef, borderRef)
+    return MaterialComposeRefs(modifierType, shadowRef, bgRef, borderRef, layoutCoordsType, resolvedNodeCoordType)
 }
 
 private fun BytecodePatchContext.patchOptionBlurMaterial(refs: MaterialComposeRefs) {
@@ -571,6 +587,27 @@ private fun BytecodePatchContext.patchOptionBlurMaterial(refs: MaterialComposeRe
     dropdown.addInstruction(
         androidViewIdx + 1,
         "invoke-static {}, $TABLET_GLASS->markOptionBlur()V",
+    )
+
+    // Compose feeds such as New supply Haze instead of a local BlurTarget. Their menus
+    // can still use the activity's live backdrop across the popup window.
+    fun localCast(type: String) = (0 until androidViewIdx).single { i ->
+        val insn = dropInsns[i]
+        insn.opcode == Opcode.CHECK_CAST && ((insn as ReferenceInstruction).reference as TypeReference).type == type
+    }
+    val activityCast = localCast("Landroid/app/Activity;")
+    val targetCast = localCast(BLUR_TARGET)
+    check(activityCast < targetCast)
+    val activityReg = (dropInsns[activityCast] as OneRegisterInstruction).registerA
+    val targetReg = (dropInsns[targetCast] as OneRegisterInstruction).registerA
+    dropdown.addInstructionsWithLabels(
+        targetCast,
+        """
+            if-nez v$targetReg, :check_target
+            invoke-static/range {v$activityReg .. v$activityReg}, $TABLET_GLASS->findDropdownBlurTarget(Landroid/app/Activity;)$VIEW
+            move-result-object v$targetReg
+        """,
+        ExternalLabel("check_target", dropdown.getInstruction(targetCast)),
     )
 
     // 2. Floating circular/pill option buttons over option_button_blur (Ba/C.e).
@@ -630,6 +667,147 @@ private fun BytecodePatchContext.patchOptionBlurMaterial(refs: MaterialComposeRe
     optMethod.addInstruction(
         optAndroidViewIdx + 1,
         "invoke-static {}, $TABLET_GLASS->markOptionBlur()V",
+    )
+}
+
+/**
+ * Fixes Compose PopupLayout misplacement in multi-window / freeform (e.g. Samsung Pop-up View and
+ * split-screen). Apple Music's bundled PopupLayout computes anchor bounds via localToScreen() but
+ * passes 0-based visible window dimensions to PopupPositionProvider and then subtracts
+ * composeView.getLocationOnScreen(), causing right-aligned DropdownMenus to fail bounds checks,
+ * fall back to windowWidth - popupWidth, become negative after subtracting window X, and clamp to
+ * the top-left of the freeform window. Using localToWindow() for top-level popups and writing the
+ * resulting window-relative coordinates directly to TYPE_APPLICATION_SUB_PANEL keeps fullscreen
+ * identical while fixing freeform and split-screen placement on both axes.
+ */
+private fun BytecodePatchContext.patchPopupMultiWindowPosition(refs: MaterialComposeRefs) {
+    val layoutCoordsType = refs.layoutCoordsType
+    val layoutCoordsJMethods = classDefBy(layoutCoordsType).methods
+        .filter { it.parameterTypes == listOf("J") && it.returnType == "J" }
+        .map { it.name }
+        .toSet()
+    val localToWindowMethod = classDefBy(refs.nodeCoordType).methods.single { method ->
+        if (method.parameterTypes != listOf("J") || method.returnType != "J") return@single false
+        if (method.name !in layoutCoordsJMethods) return@single false
+        val body = method.implementation?.instructions ?: return@single false
+        var callsSelfLocalToRoot = false
+        var readsComposeMatrix = false
+        var mapsMatrixOffset = false
+        for (insn in body) {
+            if (insn.opcode == Opcode.INVOKE_VIRTUAL) {
+                val m = (insn as ReferenceInstruction).reference as MethodReference
+                if (m.definingClass == refs.nodeCoordType &&
+                    m.parameterTypes == listOf("J") &&
+                    m.returnType == "J"
+                ) {
+                    callsSelfLocalToRoot = true
+                }
+            } else if (insn.opcode == Opcode.IGET_OBJECT) {
+                val f = (insn as ReferenceInstruction).reference as FieldReference
+                if (f.definingClass.startsWith("Landroidx/compose/ui/platform/") && f.type == "[F") {
+                    readsComposeMatrix = true
+                }
+            } else if (insn.opcode == Opcode.INVOKE_STATIC) {
+                val m = (insn as ReferenceInstruction).reference as MethodReference
+                if (m.parameterTypes == listOf("J", "[F") && m.returnType == "J") {
+                    mapsMatrixOffset = true
+                }
+            }
+        }
+        callsSelfLocalToRoot && readsComposeMatrix && mapsMatrixOffset
+    }
+
+    val popupClass = mutableClassDefBy(PopupLayoutVisibleBounds.classDef.type)
+
+    // 1. In PopupLayout.updatePosition(), keep window-relative popup coordinates directly without
+    //    subtracting composeView.getLocationOnScreen().
+    val updatePosition = popupClass.methods.single { method ->
+        if (method.parameterTypes.isNotEmpty() || method.returnType != "V") return@single false
+        val body = method.implementation?.instructions ?: return@single false
+        var hasLocOnScreen = false
+        var hasUpdateViewLayout = false
+        for (insn in body) {
+            val ref = (insn as? ReferenceInstruction)?.reference as? MethodReference ?: continue
+            if (ref.definingClass == VIEW && ref.name == "getLocationOnScreen") hasLocOnScreen = true
+            else if (ref.definingClass == "Landroid/view/ViewManager;" && ref.name == "updateViewLayout") {
+                hasUpdateViewLayout = true
+            }
+        }
+        hasLocOnScreen && hasUpdateViewLayout
+    }
+    val posInsns = updatePosition.instructions.toList()
+    val locOnScreenIdx = posInsns.indexOfFirst { insn ->
+        val ref = (insn as? ReferenceInstruction)?.reference as? MethodReference
+        ref?.definingClass == VIEW && ref.name == "getLocationOnScreen"
+    }
+    val isInPopupIdx = (locOnScreenIdx + 1 until posInsns.size - 1).first { i ->
+        val insn = posInsns[i]
+        insn.opcode == Opcode.IGET_BOOLEAN &&
+            ((insn as ReferenceInstruction).reference as FieldReference).definingClass == popupClass.type &&
+            posInsns[i + 1].opcode == Opcode.IF_EQZ
+    }
+    val isInPopupField = (posInsns[isInPopupIdx] as ReferenceInstruction).reference as FieldReference
+    val flagReg = (posInsns[isInPopupIdx] as TwoRegisterInstruction).registerA
+    check(flagReg < 16) { "PopupLayout.updatePosition: flag register out of 4-bit range ($flagReg)" }
+    updatePosition.replaceInstruction(isInPopupIdx, "const/4 v$flagReg, 0x1")
+
+    // 2. In PopupLayout.updateParentBounds(), use localToWindow() for top-level popups (!isInPopup)
+    //    so anchorBounds shares the 0-based coordinate space of visible windowSize.
+    val updateParentBounds = popupClass.methods.single { method ->
+        if (method.parameterTypes.isNotEmpty() || method.returnType != "V") return@single false
+        val body = method.implementation?.instructions ?: return@single false
+        var hasParentCoords = false
+        var hasCoordsPos = false
+        for (insn in body) {
+            val ref = (insn as? ReferenceInstruction)?.reference as? MethodReference ?: continue
+            if (ref.definingClass == popupClass.type && ref.name == "getParentLayoutCoordinates") {
+                hasParentCoords = true
+            } else if (ref.definingClass == layoutCoordsType &&
+                ref.parameterTypes == listOf("J") &&
+                ref.returnType == "J"
+            ) {
+                hasCoordsPos = true
+            }
+        }
+        hasParentCoords && hasCoordsPos
+    }
+    val parentInsns = updateParentBounds.instructions.toList()
+    val screenPosIdx = parentInsns.indexOfFirst { insn ->
+        if (insn.opcode != Opcode.INVOKE_INTERFACE) return@indexOfFirst false
+        val ref = (insn as ReferenceInstruction).reference as MethodReference
+        ref.definingClass == layoutCoordsType && ref.parameterTypes == listOf("J") && ref.returnType == "J"
+    }
+    check(screenPosIdx >= 0 && parentInsns[screenPosIdx + 1].opcode == Opcode.MOVE_RESULT_WIDE) {
+        "PopupLayout.updateParentBounds: localToScreen call or move-result-wide not found"
+    }
+    val screenCall = parentInsns[screenPosIdx] as FiveRegisterInstruction
+    val coordsReg = screenCall.registerC
+    val zeroLo = screenCall.registerD
+    val zeroHi = screenCall.registerE
+    val resReg = (parentInsns[screenPosIdx + 1] as OneRegisterInstruction).registerA
+    val thisReg = checkNotNull(updateParentBounds.implementation).registerCount - 1
+    val shrInsn = parentInsns[screenPosIdx + 3]
+    check(shrInsn.opcode == Opcode.SHR_LONG) {
+        "PopupLayout.updateParentBounds: expected shr-long at +3, got ${shrInsn.opcode}"
+    }
+    val tempReg = (shrInsn as ThreeRegisterInstruction).registerA
+    check(
+        tempReg < 16 && thisReg < 16 &&
+            tempReg !in setOf(coordsReg, zeroLo, zeroHi, resReg, resReg + 1, thisReg),
+    ) {
+        "PopupLayout.updateParentBounds: unsafe temp register $tempReg (this=$thisReg)"
+    }
+    updateParentBounds.addInstructionsWithLabels(
+        screenPosIdx,
+        """
+            iget-boolean v$tempReg, v$thisReg, ${isInPopupField.definingClass}->${isInPopupField.name}:Z
+            if-nez v$tempReg, :use_screen
+            invoke-interface {v$coordsReg, v$zeroLo, v$zeroHi}, $layoutCoordsType->${localToWindowMethod.name}(J)J
+            move-result-wide v$resReg
+            goto :after_pos
+        """,
+        ExternalLabel("use_screen", updateParentBounds.getInstruction(screenPosIdx)),
+        ExternalLabel("after_pos", updateParentBounds.getInstruction(screenPosIdx + 2)),
     )
 }
 
