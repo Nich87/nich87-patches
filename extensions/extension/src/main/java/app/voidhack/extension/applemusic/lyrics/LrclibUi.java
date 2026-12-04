@@ -39,6 +39,8 @@ import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import app.voidhack.extension.applemusic.tablet.TabletLyricTextView;
+
 import java.io.IOException;
 import java.util.List;
 import java.util.Locale;
@@ -999,9 +1001,10 @@ final class LrclibUi {
         final boolean hasPron = LyricsFeatures.pronunciation();
         final boolean hasEditor = LyricsFeatures.editor();
         final boolean hasBlur = LyricsFeatures.blur() && LyricsBlur.isSupported();
+        final boolean hasSizeSlider = LyricsFeatures.landscapeLyricSize();
         int enabledCount = (hasLrclib ? 1 : 0) + (hasPron ? 1 : 0) + (hasEditor ? 1 : 0);
         String titleKey;
-        if (hasBlur || enabledCount > 1) {
+        if (hasBlur || hasSizeSlider || enabledCount > 1) {
             titleKey = "settings_title_lyrics";
         } else if (hasLrclib) {
             titleKey = "settings_title";
@@ -1017,6 +1020,12 @@ final class LrclibUi {
         final Runnable[] rebuild = new Runnable[1];
         rebuild[0] = () -> {
             content.removeAllViews();
+
+            if (hasSizeSlider) {
+                LinearLayout sizeCard = page.card();
+                TabletLyricTextView.addSizeSlider(sizeCard, page.accent);
+                content.addView(sizeCard, page.cardParams());
+            }
 
             if (hasBlur) {
                 LinearLayout blurCard = page.card();

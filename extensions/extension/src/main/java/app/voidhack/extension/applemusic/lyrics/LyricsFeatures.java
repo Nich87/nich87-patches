@@ -21,4 +21,8 @@ public final class LyricsFeatures {
     public static boolean blur() {
         return false;
     }
+
+    public static boolean landscapeLyricSize() {
+        return false;
+    }
 }

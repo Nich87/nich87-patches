@@ -10,6 +10,7 @@ import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.patch.resourcePatch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableClass
 import app.morphe.patcher.util.smali.ExternalLabel
+import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
@@ -22,6 +23,8 @@ private const val DIVIDER = "@id/artwork_guideline_end"
 private const val LYRICS_FOOTER = "voidhack_split_lyrics_footer"
 private const val TABLET_CONTROLS = "app.voidhack.extension.applemusic.tablet.SplitControls"
 private const val SPLIT_LAYOUT = "layout-sw600dp-w720dp-land"
+private const val NATIVE_LYRIC_TEXT = "com.apple.android.music.common.views.CustomTextView"
+private const val TABLET_LYRIC_TEXT = "app.voidhack.extension.applemusic.tablet.TabletLyricTextView"
 private const val PHONE_LAYOUT = "layout-sw320dp-w480dp-land"
 private const val PHONE_LYRICS_CONTROLS = "@layout/voidhack_compact_lyrics_controls"
 private const val TABLET_SONG_CONTROLS = "@layout/voidhack_tablet_song_controls"
@@ -431,6 +434,11 @@ private fun Element.splitControls() {
     }
 }
 
+private fun Element.resizableLyricText() {
+    check(tagName == NATIVE_LYRIC_TEXT) { "Unexpected lyric text view: $tagName" }
+    ownerDocument.renameNode(this, null, TABLET_LYRIC_TEXT)
+}
+
 private val tabletNowPlayingResources = resourcePatch {
     execute {
         fun variant(source: String, destination: String, transform: Element.() -> Unit) {
@@ -475,12 +483,37 @@ private val tabletNowPlayingResources = resourcePatch {
         }
         // Stock pronunciation and translation views inherit a fixed 20sp title style.
         val secondarySize = "@dimen/lyrics_line_secondary_text_size"
-        for (layout in listOf("lyrics_word_pronunciation", "lyrics_translation_line_karaoke")) {
-            variant(layout, "$SPLIT_LAYOUT/$layout") { android("textSize", secondarySize) }
+        for (layout in listOf(
+            "lyrics_word_karaoke", "lyrics_word_karaoke_bg", "lyrics_word_pronunciation",
+            "lyrics_word_pronunciation_bg", "lyrics_translation_line_karaoke",
+            "lyrics_bg_translation_line_karaoke", "lyrics_line_static",
+        )) {
+            variant(layout, "layout-land/$layout", Element::resizableLyricText)
         }
-        variant("lyrics_line", "$SPLIT_LAYOUT/lyrics_line") {
-            for (id in listOf("lyrics_pronunciation_line", "lyrics_translation_line")) {
-                children().single { it.id() == id }.android("textSize", secondarySize)
+        for (layout in listOf("lyrics_word_pronunciation", "lyrics_translation_line_karaoke")) {
+            variant(layout, "$SPLIT_LAYOUT/$layout") {
+                android("textSize", secondarySize)
+                resizableLyricText()
+            }
+        }
+        for (directory in listOf("layout-land", SPLIT_LAYOUT)) {
+            variant("lyrics_line", "$directory/lyrics_line") {
+                for (id in listOf("song_lyrics_line", "lyrics_pronunciation_line", "lyrics_translation_line")) {
+                    val text = children().single { it.id() == id }
+                    if (directory == SPLIT_LAYOUT && id != "song_lyrics_line") text.android("textSize", secondarySize)
+                    text.resizableLyricText()
+                }
+            }
+        }
+        for ((directory, title) in mapOf(
+            "values" to "Landscape lyric size",
+            "values-ja" to "横向きの歌詞サイズ",
+        )) {
+            document("res/$directory/strings.xml").use { strings ->
+                val label = strings.createElement("string")
+                label.setAttribute("name", "voidhack_tablet_lyric_size")
+                label.textContent = title
+                strings.documentElement.appendChild(label)
             }
         }
         val phoneText = get("res/values-w480dp-land/dimens.xml", false)
@@ -525,10 +558,10 @@ val tabletNowPlayingPatch = bytecodePatch(
     name = "Tablet split-view Now Playing",
     description = "Arranges Now Playing, lyrics and Up Next in two columns on landscape phones, tablets and unfolded devices.",
 ) {
-    dependsOn(tabletNowPlayingResources)
+    dependsOn(tabletNowPlayingResources, lyricsSettingsPatch)
     compatibleWith(appleMusicCompatibility)
-    extendWith("extensions/extension.mpe")
     execute {
+        enableLyricsFeature("landscapeLyricSize")
         val activityCreate = mutableClassDefBy("Lcom/apple/android/music/common/MainActivity;").methods.single {
             it.name == "onCreate" && it.parameterTypes == listOf("Landroid/os/Bundle;")
         }
@@ -563,6 +596,7 @@ val tabletNowPlayingPatch = bytecodePatch(
 
         bindLandscapeLyricsPreview(spacing)
         useOriginalForMissingPronunciation()
+        bindTabletLyricSize()
 
         val base = mutableClassDefBy(checkNotNull(lyrics.superclass))
         val create = base.methods.single { it.name == "onCreate" && it.parameterTypes == listOf("Landroid/os/Bundle;") }
@@ -743,4 +777,38 @@ private fun BytecodePatchContext.patchSplitMotionArtwork(
         move-result v1
         invoke-static {v0, v1}, Lapp/voidhack/extension/applemusic/tablet/SplitArtwork;->onEnrichedTrack(Ljava/lang/Object;Z)V
     """, ExternalLabel("voidhack_enriched_skip", publishMetadata.getInstruction(0)))
+}
+
+private fun BytecodePatchContext.bindTabletLyricSize() {
+    val nativeText = "L${NATIVE_LYRIC_TEXT.replace('.', '/')};"
+    val tabletText = mutableClassDefBy("L${TABLET_LYRIC_TEXT.replace('.', '/')};")
+    val constructor = tabletText.methods.single { it.name == "<init>" }
+    val superCall = constructor.instructions.indexOfFirst { instruction ->
+        val call = (instruction as? ReferenceInstruction)?.reference as? MethodReference
+        call?.definingClass == "Landroid/widget/TextView;" && call.name == "<init>"
+    }
+    check(superCall >= 0)
+    tabletText.setSuperClass(nativeText)
+    constructor.replaceInstruction(superCall, "invoke-direct {p0, p1, p2}, $nativeText-><init>(Landroid/content/Context;Landroid/util/AttributeSet;)V")
+
+    val settings = mutableClassDefBy("Lcom/apple/android/music/settings2/fragment/ListPreferenceFragment;")
+    val parent = mutableClassDefBy(checkNotNull(settings.superclass))
+    val create = parent.methods.single { it.name == "onCreateView" }
+    check(settings.methods.none { it.name == create.name })
+    settings.addHelper(
+        name = create.name,
+        parameters = create.parameterTypes.map(CharSequence::toString),
+        returnType = create.returnType,
+        registers = 6,
+        accessFlags = AccessFlags.PUBLIC.value,
+        body = """
+            invoke-super {p0, p1, p2, p3}, $create
+            move-result-object v0
+            invoke-virtual {p0}, ${settings.type}->getArguments()Landroid/os/Bundle;
+            move-result-object v1
+            invoke-static {v0, v1}, ${tabletText.type}->withSizeSlider(Landroid/view/View;Landroid/os/Bundle;)Landroid/view/View;
+            move-result-object v0
+            return-object v0
+        """,
+    )
 }

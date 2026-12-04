@@ -1175,7 +1175,7 @@ internal fun BytecodePatchContext.useOriginalForMissingPronunciation() {
     check(patchedBinders == 2) { "Expected line-synced and word-synced lyrics binders" }
 }
 
-private fun MutableClass.addHelper(
+internal fun MutableClass.addHelper(
     name: String,
     parameters: List<String>,
     returnType: String,
