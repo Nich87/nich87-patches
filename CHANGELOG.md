@@ -1,3 +1,10 @@
+## [1.11.0-dev.14](https://github.com/Nich87/nich87-patches/compare/v1.11.0-dev.13...v1.11.0-dev.14) (2026-12-04)
+
+### 🐛 Bug Fixes
+
+* Anchor the Apple Music pronunciation menu above the player controls ([95fd8fe](https://github.com/Nich87/nich87-patches/commit/95fd8fe612f205210718eae24240ef137a511749)), closes [#27](https://github.com/Nich87/nich87-patches/issues/27)
+* Enlarge tablet lyrics and honor the preferred pronunciation display ([1965a33](https://github.com/Nich87/nich87-patches/commit/1965a3356648660037755e339183b2490c0e4c9f)), closes [#27](https://github.com/Nich87/nich87-patches/issues/27)
+
 ## [1.11.0-dev.13](https://github.com/Nich87/nich87-patches/compare/v1.11.0-dev.12...v1.11.0-dev.13) (2026-12-04)
 
 ### 🐛 Bug Fixes
