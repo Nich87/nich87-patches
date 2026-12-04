@@ -1,3 +1,10 @@
+## [1.11.0-dev.13](https://github.com/Nich87/nich87-patches/compare/v1.11.0-dev.12...v1.11.0-dev.13) (2026-12-04)
+
+### 🐛 Bug Fixes
+
+* Correct Apple Music popup placement and refresh the glass backdrop ([d64bbce](https://github.com/Nich87/nich87-patches/commit/d64bbcec43dd18f95d28647e9c224e210998e36a)), closes [#26](https://github.com/Nich87/nich87-patches/issues/26)
+* Show the library download action in Apple Music tablet navigation ([fd30d1e](https://github.com/Nich87/nich87-patches/commit/fd30d1ec00e86c7b7c653271c0483eec16823d5e))
+
 ## [1.11.0-dev.12](https://github.com/Nich87/nich87-patches/compare/v1.11.0-dev.11...v1.11.0-dev.12) (2026-12-03)
 
 ### 🐛 Bug Fixes
