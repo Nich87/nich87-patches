@@ -1,3 +1,9 @@
+## [1.11.0-dev.19](https://github.com/Nich87/nich87-patches/compare/v1.11.0-dev.18...v1.11.0-dev.19) (2026-12-05)
+
+### 🐛 Bug Fixes
+
+* Refresh split-view artwork size when the window changes ([6321103](https://github.com/Nich87/nich87-patches/commit/63211033d412ee477ad134a7a06920a3c95231d9)), closes [#27](https://github.com/Nich87/nich87-patches/issues/27)
+
 ## [1.11.0-dev.18](https://github.com/Nich87/nich87-patches/compare/v1.11.0-dev.17...v1.11.0-dev.18) (2026-12-05)
 
 ### 🐛 Bug Fixes
