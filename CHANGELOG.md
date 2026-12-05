@@ -1,3 +1,9 @@
+## [1.11.0-dev.17](https://github.com/Nich87/nich87-patches/compare/v1.11.0-dev.16...v1.11.0-dev.17) (2026-12-05)
+
+### 🐛 Bug Fixes
+
+* Keep tablet lyrics in position in pop-up windows ([56678f9](https://github.com/Nich87/nich87-patches/commit/56678f9a715a53254623a081208a1326df04932d)), closes [#27](https://github.com/Nich87/nich87-patches/issues/27)
+
 ## [1.11.0-dev.16](https://github.com/Nich87/nich87-patches/compare/v1.11.0-dev.15...v1.11.0-dev.16) (2026-12-05)
 
 ### 🐛 Bug Fixes
