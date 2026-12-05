@@ -1,9 +1,11 @@
 package app.voidhack.extension.applemusic.tablet;
 
 import android.content.Context;
+import android.graphics.Rect;
 import android.os.Bundle;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowManager;
 
 import java.lang.reflect.Method;
 
@@ -41,6 +43,14 @@ public final class LandscapeLyricsPreview {
     }
 
     private LandscapeLyricsPreview() {}
+
+    public static boolean isPhonePreview(View container) {
+        // A tablet's pop-up can inflate the compact phone layout.
+        WindowManager windows = container.getContext().getSystemService(WindowManager.class);
+        Rect display = windows.getMaximumWindowMetrics().getBounds();
+        float density = container.getResources().getDisplayMetrics().density;
+        return Math.min(display.width(), display.height()) / density < 600;
+    }
 
     public static Bundle previewArgs() {
         Bundle args = new Bundle();

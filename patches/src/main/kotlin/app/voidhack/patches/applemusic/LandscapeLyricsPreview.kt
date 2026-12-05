@@ -214,6 +214,9 @@ private fun patchSongFragmentHost(
             invoke-virtual {v3, v1}, $VIEW->findViewWithTag(Ljava/lang/Object;)$VIEW
             move-result-object v3
             if-eqz v3, :remove_preview
+            invoke-static {v3}, $PREVIEW_HELPER->isPhonePreview($VIEW)Z
+            move-result v4
+            if-eqz v4, :remove_preview
             if-eqz v2, :attach_preview
             invoke-virtual {v2}, $fragmentType->isRemoving()Z
             move-result v4
