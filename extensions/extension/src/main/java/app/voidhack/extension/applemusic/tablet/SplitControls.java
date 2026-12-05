@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.ContextWrapper;
 import android.content.res.Configuration;
+import android.graphics.Rect;
 import android.util.AttributeSet;
 import android.view.MotionEvent;
 import android.view.View;
@@ -80,6 +81,15 @@ public final class SplitControls extends FrameLayout {
     public static float lyricsTopInsetFraction(View page) {
         if (!isInstalled(page)) return SplitControlsPolicy.NATIVE_TOP_INSET;
         Configuration config = page.getResources().getConfiguration();
+        Activity activity = findActivity(page.getContext());
+        if (activity != null && activity.isInMultiWindowMode()) {
+            // The window's smallestScreenWidthDp can describe a phone even on a large tablet.
+            Rect display = activity.getWindowManager().getMaximumWindowMetrics().getBounds();
+            float density = page.getResources().getDisplayMetrics().density;
+            return SplitControlsPolicy.lyricsTopInsetFraction(true,
+                    Math.round(Math.min(display.width(), display.height()) / density),
+                    Math.round(Math.max(display.width(), display.height()) / density));
+        }
         return SplitControlsPolicy.lyricsTopInsetFraction(
                 true, config.smallestScreenWidthDp, config.screenWidthDp);
     }
@@ -129,15 +139,20 @@ public final class SplitControls extends FrameLayout {
         hidSystemNav = hide;
     }
 
+    private static Activity findActivity(Context ctx) {
+        while (ctx instanceof ContextWrapper wrapper) {
+            if (ctx instanceof Activity activity) return activity;
+            ctx = wrapper.getBaseContext();
+        }
+        return null;
+    }
+
     private static View findDecorView(View view) {
         if (view == null) return null;
-        Context ctx = view.getContext();
-        while (ctx instanceof ContextWrapper wrapper) {
-            if (ctx instanceof Activity activity) {
-                Window window = activity.getWindow();
-                return window == null ? null : window.getDecorView();
-            }
-            ctx = wrapper.getBaseContext();
+        Activity activity = findActivity(view.getContext());
+        if (activity != null) {
+            Window window = activity.getWindow();
+            return window == null ? null : window.getDecorView();
         }
         View root = view.getRootView();
         return root != null && root.isAttachedToWindow() ? root : null;
