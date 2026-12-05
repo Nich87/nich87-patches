@@ -1,3 +1,9 @@
+## [1.11.0-dev.18](https://github.com/Nich87/nich87-patches/compare/v1.11.0-dev.17...v1.11.0-dev.18) (2026-12-05)
+
+### 🐛 Bug Fixes
+
+* Keep landscape lyrics fading at the bottom during interludes ([3da370c](https://github.com/Nich87/nich87-patches/commit/3da370c743dd5566d4e589ff729513031a64ef55))
+
 ## [1.11.0-dev.17](https://github.com/Nich87/nich87-patches/compare/v1.11.0-dev.16...v1.11.0-dev.17) (2026-12-05)
 
 ### 🐛 Bug Fixes
