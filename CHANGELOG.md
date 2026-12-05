@@ -1,3 +1,9 @@
+## [1.11.0-dev.21](https://github.com/Nich87/nich87-patches/compare/v1.11.0-dev.20...v1.11.0-dev.21) (2026-12-05)
+
+### ✨ New Features
+
+* Customize Discord presence text and pause visibility ([ed08af4](https://github.com/Nich87/nich87-patches/commit/ed08af4853e620bf6db03f1264edcfb38995ba77)), closes [#32](https://github.com/Nich87/nich87-patches/issues/32)
+
 ## [1.11.0-dev.20](https://github.com/Nich87/nich87-patches/compare/v1.11.0-dev.19...v1.11.0-dev.20) (2026-12-05)
 
 ### ✨ New Features
