@@ -142,6 +142,23 @@ phone. This takes effect when selecting the next stream. An explicit playback
 quality selection takes priority. Choose **Use automatic quality** in this
 menu to clear a manual selection. Automatic selection preserves downloaded audio. A manual selection can stream an alternate rendition when online.
 
+### Discord Rich Presence
+
+Enable the `Discord Rich Presence` patch, then turn on **Share playback on Discord**
+in Apple Music settings. IPC connects to the signed-in Discord Android app on
+the same device. To share through OAuth, turn on **Use OAuth** and select
+**Link Discord account**. The song and project buttons can be toggled separately.
+The song button appears when the track has an Apple Music catalog ID.
+
+For OAuth, open **Discord Social SDK → Getting Started** for the selected
+application in the Developer Portal and submit the setup form to enable
+the `sdk.social_layer_presence` permission. Under **OAuth2**, enable
+**Public Client** and register `discord-YOUR_APP_ID:/authorize/callback` as its mobile
+redirect URI. The default ID is `1578746577605103749`. If you change the ID
+in Apple Music after patching, OAuth requires a browser that supports Android
+Auth Tab. You can also set the ID when applying the patch to register its
+callback in the APK manifest. [Discord mobile account linking](https://docs.discord.com/developers/discord-social-sdk/development-guides/account-linking-on-mobile)
+
 ### LRCLIB lyrics
 
 `LRCLIB lyrics` loads synced and unsynced lyrics from LRCLIB, per-song local

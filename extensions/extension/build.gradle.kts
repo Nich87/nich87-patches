@@ -4,6 +4,7 @@ extension {
 
 android {
     namespace = "app.voidhack.extension"
+    buildFeatures { aidl = true }
 }
 
 dependencies {

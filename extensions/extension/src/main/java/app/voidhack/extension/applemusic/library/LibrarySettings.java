@@ -24,6 +24,8 @@ public final class LibrarySettings {
                 title, null, false, null, null, MusicReflection.action(onClick::run), 382);
     }
 
+    static Activity activity() { return owner.get(); }
+
     public static List<?> withTools(List<?> items) {
         WeakReference<Activity> reference = owner;
         Activity activity = reference.get();
