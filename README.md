@@ -24,15 +24,14 @@
 <p align="center">
   <strong>Custom patches by Nich87 for use with <a href="https://morphe.software">Morphe</a>.</strong><br>
   This is an independent project based on the <a href="https://github.com/MorpheApp/morphe-patches-template">Morphe patches template</a>.<br>
-  Provides Apple Music patches (Liquid Glass bottom bar, custom fonts, LRCLIB &amp; local lyrics, on-device pronunciation guides, a full-song lyrics editor, on-device stereo &amp; Dolby Atmos vocal separation, library backup/downloads, and Japanese metadata repair) and Twitter/X Spaces local mute. Each patch can be selected independently.
+  Customize playback quality, lyrics, Now Playing and your library in Apple Music for Android, or share what you're listening to on Discord. For Twitter/X, mute individual speakers on your device during live Spaces and replays.
 </p>
 
 </div>
 
 ## Using the patches
 
-Add this source in Morphe Manager:
-<https://github.com/Nich87/nich87-patches>.
+Add the source to Morphe Manager with the button below, or enter `https://github.com/Nich87/nich87-patches` manually.
 
 <a href="https://morphe.software/add-source?github=Nich87/nich87-patches">
   <img src=".github/assets/add-to-morphe.svg" alt="Add to Morphe" height="48">
@@ -106,8 +105,8 @@ https://github.com/user-attachments/assets/85db8424-fd96-4523-a3c8-d5f4a4a7e504
 
 ## Development
 
-Use JDK 21 and Android SDK Platform 36. Authenticate GitHub CLI with the
-`read:packages` scope, then build on `dev`:
+Use JDK 21, Android SDK Platform 36, Build Tools 36.0.0 and the Android NDK.
+Authenticate GitHub CLI with the `read:packages` scope, then build on `dev`.
 
 ```sh
 gh auth refresh --hostname github.com --scopes read:packages
@@ -118,9 +117,13 @@ The Android bundle is written to `patches/build/libs/patches-*.mpp`.
 The local launcher reads credentials from GitHub CLI and uses a separate
 temporary Gradle cache. It does not store the token in this repository.
 
-See [DEVELOPMENT.md](DEVELOPMENT.md) for setup, validation and release rules,
-and [CONTRIBUTING.md](CONTRIBUTING.md) for contributions. Coding agents must
-also read [AGENTS.md](AGENTS.md) and the repository's development skill.
+For setup, validation and release rules, see [DEVELOPMENT.md](DEVELOPMENT.md). Coding agents should also read [AGENTS.md](AGENTS.md) and the repository's development skill.
+
+## Contributors
+
+[![Contributors to Nich87 Patches](https://contrib.rocks/image?repo=Nich87/nich87-patches)](https://github.com/Nich87/nich87-patches/graphs/contributors)
+
+For bug reports and patch contributions, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
