@@ -615,11 +615,35 @@ val tabletNowPlayingPatch = bytecodePatch(
             method?.definingClass == "Landroid/content/res/Resources;" && method.name == "getDimensionPixelSize"
         }
         val regs = sizeRead.value as FiveRegisterInstruction
+        val nativeDimension = create.getInstruction<NarrowLiteralInstruction>(sizeRead.index - 1).narrowLiteral
+        val splitSize = "Lapp/voidhack/extension/applemusic/tablet/SplitArtwork;->size(Landroid/content/res/Resources;I)I"
         create.replaceInstruction(sizeRead.index,
-            "invoke-static {v${regs.registerC}, v${regs.registerD}}, " +
-                "Lapp/voidhack/extension/applemusic/tablet/SplitArtwork;->size(Landroid/content/res/Resources;I)I",
+            "invoke-static {v${regs.registerC}, v${regs.registerD}}, $splitSize",
         )
         val grandBase = mutableClassDefBy(checkNotNull(base.superclass))
+        // A later track bind can reapply the fragment's cached dimensions to both native artwork views.
+        val sizeField = base.fields.single { it.type == "Landroid/util/Size;" }
+        val configType = "Landroid/content/res/Configuration;"
+        check(base.methods.none { it.name == "onConfigurationChanged" && it.parameterTypes == listOf(configType) })
+        base.addHelper(
+            name = "onConfigurationChanged",
+            parameters = listOf(configType),
+            returnType = "V",
+            registers = 4,
+            accessFlags = AccessFlags.PUBLIC.value,
+            body = """
+                invoke-super {p0, p1}, ${grandBase.type}->onConfigurationChanged($configType)V
+                invoke-virtual {p0}, ${base.type}->getResources()Landroid/content/res/Resources;
+                move-result-object v0
+                const v1, $nativeDimension
+                invoke-static {v0, v1}, $splitSize
+                move-result v0
+                new-instance v1, Landroid/util/Size;
+                invoke-direct {v1, v0, v0}, Landroid/util/Size;-><init>(II)V
+                iput-object v1, p0, $sizeField
+                return-void
+            """,
+        )
         // Locate AbstractC3918m.h1(int state) -> boolean (BottomSheetBehavior state check).
         val isSheetStateMethod = grandBase.methods.single {
             it.parameterTypes == listOf("I") && it.returnType == "Z"

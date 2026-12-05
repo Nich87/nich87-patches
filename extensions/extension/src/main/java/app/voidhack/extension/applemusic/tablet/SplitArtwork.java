@@ -63,7 +63,7 @@ public final class SplitArtwork extends FrameLayout implements TextureView.Surfa
     private static Method releaseMethod;
     private static Method isPlayingMethod;
 
-    private final int side;
+    private int side;
     private TextureView motionSurface;
     private View thumbnail;
     private Object controller;
@@ -80,7 +80,6 @@ public final class SplitArtwork extends FrameLayout implements TextureView.Surfa
 
     public SplitArtwork(Context context, AttributeSet attrs) {
         super(context, attrs);
-        side = splitSize(getResources());
     }
 
     public static int size(Resources resources, int nativeDimension) {
@@ -98,7 +97,7 @@ public final class SplitArtwork extends FrameLayout implements TextureView.Surfa
         if (config.smallestScreenWidthDp < 600 || config.screenWidthDp < 720) {
             // Request enough pixels before the timeline and metadata have been measured.
             // onMeasure fits the cover to the space those controls actually leave.
-            return Math.round(Math.min(config.screenWidthDp * 0.5f, config.screenHeightDp) * density);
+            return Math.max(1, Math.round(Math.min(config.screenWidthDp * 0.5f, config.screenHeightDp) * density));
         }
         // Music 26 regularExtended reserves 60pt above, 267pt for controls,
         // 38/50pt between regions and 56pt below. Android supplies window dp.
@@ -202,8 +201,7 @@ public final class SplitArtwork extends FrameLayout implements TextureView.Surfa
         // Glide can request the artwork before the first layout. The card and
         // both of its native image targets must already advertise the full size.
         ViewGroup card = (ViewGroup) getChildAt(0);
-        setSquare(card);
-        for (int i = 0; i < card.getChildCount(); i++) setSquare(card.getChildAt(i));
+        updateArtworkSize(card);
         int thumbId = getResources().getIdentifier("thumbnail", "id", getContext().getPackageName());
         thumbnail = thumbId != 0 ? card.findViewById(thumbId) : null;
         attachMotionSurface(card);
@@ -239,6 +237,15 @@ public final class SplitArtwork extends FrameLayout implements TextureView.Surfa
         return dimenId != 0 ? getResources().getDimension(dimenId) : 0f;
     }
 
+    private void updateArtworkSize(ViewGroup card) {
+        int newSide = splitSize(getResources());
+        if (newSide == side) return;
+        side = newSide;
+        setSquare(card);
+        for (int i = 0; i < card.getChildCount(); i++) setSquare(card.getChildAt(i));
+        if (controller != null) invokeQuietly(setMaxVideoSizeMethod, controller, side, side);
+    }
+
     private void setSquare(View view) {
         ViewGroup.LayoutParams params = view.getLayoutParams();
         params.width = side;
@@ -246,9 +253,15 @@ public final class SplitArtwork extends FrameLayout implements TextureView.Surfa
         view.setLayoutParams(params);
     }
 
+    @Override protected void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        updateArtworkSize((ViewGroup) getChildAt(0));
+    }
+
     @Override protected void onMeasure(int widthSpec, int heightSpec) {
+        ViewGroup card = (ViewGroup) getChildAt(0);
+        updateArtworkSize(card);
         super.onMeasure(widthSpec, heightSpec);
-        View card = getChildAt(0);
         float scale = Math.min(1f, (float) Math.min(getMeasuredWidth(), getMeasuredHeight()) / side);
         card.setScaleX(scale);
         card.setScaleY(scale);
