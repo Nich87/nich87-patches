@@ -1,3 +1,9 @@
+## [1.11.0-dev.16](https://github.com/Nich87/nich87-patches/compare/v1.11.0-dev.15...v1.11.0-dev.16) (2026-12-05)
+
+### 🐛 Bug Fixes
+
+* Preserve lyric highlights and scroll position when resizing landscape lyrics ([04971ff](https://github.com/Nich87/nich87-patches/commit/04971ffac33114635bceaf6f5450a441c8013773)), closes [#27](https://github.com/Nich87/nich87-patches/issues/27)
+
 ## [1.11.0-dev.15](https://github.com/Nich87/nich87-patches/compare/v1.11.0-dev.14...v1.11.0-dev.15) (2026-12-04)
 
 ### ✨ New Features
