@@ -16,6 +16,7 @@ import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import org.w3c.dom.Element
 
@@ -621,29 +622,34 @@ val tabletNowPlayingPatch = bytecodePatch(
             "invoke-static {v${regs.registerC}, v${regs.registerD}}, $splitSize",
         )
         val grandBase = mutableClassDefBy(checkNotNull(base.superclass))
-        // A later track bind can reapply the fragment's cached dimensions to both native artwork views.
+        // Both the still image and the native video aspect calculation read this cached square.
         val sizeField = base.fields.single { it.type == "Landroid/util/Size;" }
-        val configType = "Landroid/content/res/Configuration;"
-        check(base.methods.none { it.name == "onConfigurationChanged" && it.parameterTypes == listOf(configType) })
-        base.addHelper(
-            name = "onConfigurationChanged",
-            parameters = listOf(configType),
-            returnType = "V",
+        val sizeReaders = listOf(emptyList(), listOf("F")).map { parameters ->
+            base.methods.single { it.returnType == "Landroid/util/Size;" && it.parameterTypes == parameters }
+        }
+        val fittedSize = base.addHelper(
+            name = "voidhackCurrentArtworkSize",
+            parameters = emptyList(),
+            returnType = "Landroid/util/Size;",
             registers = 4,
-            accessFlags = AccessFlags.PUBLIC.value,
             body = """
-                invoke-super {p0, p1}, ${grandBase.type}->onConfigurationChanged($configType)V
-                invoke-virtual {p0}, ${base.type}->getResources()Landroid/content/res/Resources;
+                invoke-virtual {p0}, ${base.type}->getView()Landroid/view/View;
                 move-result-object v0
-                const v1, $nativeDimension
-                invoke-static {v0, v1}, $splitSize
-                move-result v0
-                new-instance v1, Landroid/util/Size;
-                invoke-direct {v1, v0, v0}, Landroid/util/Size;-><init>(II)V
-                iput-object v1, p0, $sizeField
-                return-void
+                iget-object v1, p0, $sizeField
+                const v2, $nativeDimension
+                invoke-static {v0, v1, v2}, Lapp/voidhack/extension/applemusic/tablet/SplitArtwork;->currentSize(Landroid/view/View;Landroid/util/Size;I)Landroid/util/Size;
+                move-result-object v0
+                return-object v0
             """,
         )
+        for (method in sizeReaders) {
+            val (index, read) = method.instructions.withIndex().single { (_, insn) ->
+                insn.opcode == Opcode.IGET_OBJECT && (insn as ReferenceInstruction).reference == sizeField
+            }
+            val fieldRead = read as TwoRegisterInstruction
+            method.replaceInstruction(index, "invoke-direct {v${fieldRead.registerB}}, $fittedSize")
+            method.addInstruction(index + 1, "move-result-object v${fieldRead.registerA}")
+        }
         // Locate AbstractC3918m.h1(int state) -> boolean (BottomSheetBehavior state check).
         val isSheetStateMethod = grandBase.methods.single {
             it.parameterTypes == listOf("I") && it.returnType == "Z"

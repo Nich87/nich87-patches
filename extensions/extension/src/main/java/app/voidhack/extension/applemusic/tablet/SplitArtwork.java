@@ -9,6 +9,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.AttributeSet;
 import android.util.Log;
+import android.util.Size;
 import android.view.Gravity;
 import android.view.Surface;
 import android.view.TextureView;
@@ -63,7 +64,7 @@ public final class SplitArtwork extends FrameLayout implements TextureView.Surfa
     private static Method releaseMethod;
     private static Method isPlayingMethod;
 
-    private int side;
+    private Size artworkSize;
     private TextureView motionSurface;
     private View thumbnail;
     private Object controller;
@@ -178,6 +179,18 @@ public final class SplitArtwork extends FrameLayout implements TextureView.Surfa
     private static SplitArtwork find(View root) {
         if (root == null) return null;
         if (root instanceof SplitArtwork artwork) return artwork;
+        SplitArtwork header = inTrackHeader(root);
+        if (header != null) return header;
+        if (root instanceof ViewGroup group) {
+            for (int i = 0; i < group.getChildCount(); i++) {
+                SplitArtwork found = find(group.getChildAt(i));
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
+    private static SplitArtwork inTrackHeader(View root) {
         int headerId = root.getResources().getIdentifier(
                 "current_player_item", "id", root.getContext().getPackageName());
         if (headerId != 0) {
@@ -185,12 +198,6 @@ public final class SplitArtwork extends FrameLayout implements TextureView.Surfa
             if (header instanceof ViewGroup group && group.getChildCount() > 0
                     && group.getChildAt(0) instanceof SplitArtwork artwork) {
                 return artwork;
-            }
-        }
-        if (root instanceof ViewGroup group) {
-            for (int i = 0; i < group.getChildCount(); i++) {
-                SplitArtwork found = find(group.getChildAt(i));
-                if (found != null) return found;
             }
         }
         return null;
@@ -201,7 +208,7 @@ public final class SplitArtwork extends FrameLayout implements TextureView.Surfa
         // Glide can request the artwork before the first layout. The card and
         // both of its native image targets must already advertise the full size.
         ViewGroup card = (ViewGroup) getChildAt(0);
-        updateArtworkSize(card);
+        updateArtworkSize(card, splitSize(getResources()));
         int thumbId = getResources().getIdentifier("thumbnail", "id", getContext().getPackageName());
         thumbnail = thumbId != 0 ? card.findViewById(thumbId) : null;
         attachMotionSurface(card);
@@ -209,7 +216,7 @@ public final class SplitArtwork extends FrameLayout implements TextureView.Surfa
 
     private void attachMotionSurface(ViewGroup card) {
         TextureView surface = new TextureView(getContext());
-        surface.setLayoutParams(new FrameLayout.LayoutParams(side, side, Gravity.CENTER));
+        surface.setLayoutParams(new FrameLayout.LayoutParams(artworkSize.getWidth(), artworkSize.getHeight(), Gravity.CENTER));
         surface.setVisibility(View.GONE);
         surface.setAlpha(0f);
         surface.setSurfaceTextureListener(this);
@@ -237,34 +244,42 @@ public final class SplitArtwork extends FrameLayout implements TextureView.Surfa
         return dimenId != 0 ? getResources().getDimension(dimenId) : 0f;
     }
 
-    private void updateArtworkSize(ViewGroup card) {
-        int newSide = splitSize(getResources());
-        if (newSide == side) return;
-        side = newSide;
-        setSquare(card);
-        for (int i = 0; i < card.getChildCount(); i++) setSquare(card.getChildAt(i));
-        if (controller != null) invokeQuietly(setMaxVideoSizeMethod, controller, side, side);
+    public static Size currentSize(View page, Size initialSize, int nativeDimension) {
+        if (page == null) return initialSize;
+        SplitArtwork artwork = inTrackHeader(page);
+        if (artwork != null && artwork.artworkSize != null) return artwork.artworkSize;
+        int side = size(page.getResources(), nativeDimension);
+        return initialSize.getWidth() == side && initialSize.getHeight() == side
+                ? initialSize : new Size(side, side);
     }
 
-    private void setSquare(View view) {
-        ViewGroup.LayoutParams params = view.getLayoutParams();
-        params.width = side;
-        params.height = side;
-        view.setLayoutParams(params);
-    }
-
-    @Override protected void onConfigurationChanged(Configuration newConfig) {
-        super.onConfigurationChanged(newConfig);
-        updateArtworkSize((ViewGroup) getChildAt(0));
+    private void updateArtworkSize(ViewGroup card, int side) {
+        if (artworkSize == null || side != artworkSize.getWidth()) {
+            artworkSize = new Size(side, side);
+            ViewGroup.LayoutParams bounds = card.getLayoutParams();
+            bounds.width = bounds.height = side;
+            if (controller != null) invokeQuietly(setMaxVideoSizeMethod, controller, side, side);
+        }
+        // Native media transitions can write their old target again after a resize.
+        // Keep their aspect ratio while fitting the current card.
+        for (int i = 0; i < card.getChildCount(); i++) {
+            View child = card.getChildAt(i);
+            ViewGroup.LayoutParams bounds = child.getLayoutParams();
+            if (bounds.height == side) continue;
+            bounds.width = bounds.height > 0 && bounds.width > 0
+                    ? Math.round(side * ((float) bounds.width / bounds.height)) : side;
+            bounds.height = side;
+            child.forceLayout();
+            card.forceLayout();
+        }
     }
 
     @Override protected void onMeasure(int widthSpec, int heightSpec) {
-        ViewGroup card = (ViewGroup) getChildAt(0);
-        updateArtworkSize(card);
+        int preferred = splitSize(getResources());
+        // Apple Music owns the card's scale during player transitions. Fit its layout bounds instead.
+        int side = Math.min(preferred, Math.min(resolveSize(preferred, widthSpec), resolveSize(preferred, heightSpec)));
+        if (side > 0) updateArtworkSize((ViewGroup) getChildAt(0), side);
         super.onMeasure(widthSpec, heightSpec);
-        float scale = Math.min(1f, (float) Math.min(getMeasuredWidth(), getMeasuredHeight()) / side);
-        card.setScaleX(scale);
-        card.setScaleY(scale);
     }
 
     @Override protected void onAttachedToWindow() {
@@ -373,7 +388,7 @@ public final class SplitArtwork extends FrameLayout implements TextureView.Surfa
             enableAudioMethod.invoke(player, Boolean.FALSE);
             enableVideoMethod.invoke(player, Boolean.TRUE);
             setRepeatModeMethod.invoke(player, 2);
-            if (side > 0) setMaxVideoSizeMethod.invoke(player, side, side);
+            setMaxVideoSizeMethod.invoke(player, artworkSize.getWidth(), artworkSize.getHeight());
             controller = player;
             return true;
         } catch (Throwable t) {
