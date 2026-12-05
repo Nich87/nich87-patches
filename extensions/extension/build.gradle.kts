@@ -7,5 +7,6 @@ android {
 }
 
 dependencies {
+    compileOnly(libs.androidx.recyclerview)
     implementation(libs.kuromoji.ipadic)
 }

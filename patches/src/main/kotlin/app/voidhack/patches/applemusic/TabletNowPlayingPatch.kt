@@ -197,6 +197,8 @@ private fun Element.splitSheet(lyrics: Boolean, compact: Boolean) {
                     if (view.id() == "recycler_view_gradients") {
                         view.setAttribute("app:gradient_edge", "0")
                         val list = view.children().single { it.id() == "lyrics_main_content" }
+                        check(list.tagName == "androidx.recyclerview.widget.RecyclerView")
+                        ownerDocument.renameNode(list, null, "app.voidhack.extension.applemusic.tablet.SplitLyricsRecyclerView")
                         list.android("requiresFadingEdge", "vertical")
                         list.android("fadingEdgeLength", if (compact) "12dp" else "48dp")
                         if (!compact) {
