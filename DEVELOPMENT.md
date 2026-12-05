@@ -150,6 +150,16 @@ the same device. To share through OAuth, turn on **Use OAuth** and select
 **Link Discord account**. The song and project buttons can be toggled separately.
 The song button appears when the track has an Apple Music catalog ID.
 
+In **Playback text**, choose the heading, either detail line, artwork text
+or icon text. Enter a fixed label or tap placeholders to build a format such
+as `{title} / {artist}`. Available fields are `{title}`, `{artist}`, `{album}`,
+`{duration}`, `{status}` and `{applemusic}` (the catalog song link). Clearing
+the heading restores **Apple Music**. Clearing another field hides its text.
+Discord localizes “Listening to” for each viewer.
+
+With **Hide when paused** enabled, pausing clears the shared activity and
+resuming restores it. This works with both IPC and OAuth.
+
 For OAuth, open **Discord Social SDK → Getting Started** for the selected
 application in the Developer Portal and submit the setup form to enable
 the `sdk.social_layer_presence` permission. Under **OAuth2**, enable

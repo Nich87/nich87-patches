@@ -85,7 +85,7 @@ public final class DiscordPresence {
                     publish(id, playing);
                     return;
                 }
-            } else if (state == PlaybackState.STATE_PAUSED && paused == null) {
+            } else if (state == PlaybackState.STATE_PAUSED && paused == null && !DiscordSettings.hidePaused(preferences)) {
                 paused = activity(controller.getMetadata(), playback);
             }
         }
@@ -112,7 +112,8 @@ public final class DiscordPresence {
                     playback.getState() == PlaybackState.STATE_PLAYING, playback.getPosition(),
                     metadata.getLong(MediaMetadata.METADATA_KEY_DURATION), playback.getPlaybackSpeed(),
                     playback.getLastPositionUpdateTime(), SystemClock.elapsedRealtime(), System.currentTimeMillis(),
-                    DiscordSettings.listenButton(context, preferences), DiscordSettings.projectButton(preferences));
+                    preferences, DiscordSettings.listenButton(context, preferences),
+                    DiscordSettings.projectButton(preferences));
         } catch (JSONException error) {
             Log.w(TAG, "Could not encode playback metadata", error);
             return null;

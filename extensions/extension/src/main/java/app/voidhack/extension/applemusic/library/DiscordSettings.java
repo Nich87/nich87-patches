@@ -13,6 +13,7 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import app.voidhack.extension.applemusic.discord.DiscordLine;
 import app.voidhack.extension.applemusic.discord.DiscordPresence;
 import app.voidhack.extension.applemusic.discord.DiscordOAuth;
 import app.voidhack.extension.applemusic.discord.DiscordLoginActivity;
@@ -23,6 +24,7 @@ import java.util.List;
 public final class DiscordSettings {
     private static final String ID = "application_id";
     private static final String ENABLED = "enabled";
+    private static final String HIDE_PAUSED = "hide_paused";
     private static final String OAUTH = "use_oauth";
     private static final String LISTEN = "listen_button";
     private static final String PROJECT = "project_button";
@@ -47,6 +49,7 @@ public final class DiscordSettings {
     }
 
     public static boolean sharing(SharedPreferences prefs) { return prefs.getBoolean(ENABLED, false); }
+    public static boolean hidePaused(SharedPreferences prefs) { return prefs.getBoolean(HIDE_PAUSED, false); }
     public static boolean usesOAuth(SharedPreferences prefs) { return prefs.getBoolean(OAUTH, false); }
     public static boolean projectButton(SharedPreferences prefs) { return prefs.getBoolean(PROJECT, true); }
     public static String listenButton(Context context, SharedPreferences prefs) {
@@ -83,6 +86,9 @@ public final class DiscordSettings {
                         }));
             }
             rows.add(action(text(activity, "id_title"), id, () -> editId(activity)));
+            rows.add(toggle(activity, prefs, HIDE_PAUSED, "hide_paused", false, null));
+            rows.add(action(text(activity, "display_text"), DiscordLine.NAME.read(prefs),
+                    () -> DiscordTextEditor.show(activity, prefs)));
             rows.add(toggle(activity, prefs, LISTEN, "listen_toggle", true, null));
             rows.add(toggle(activity, prefs, PROJECT, "project_toggle", true, null));
             Object group = MusicReflection.create("com.apple.android.music.settings2.model.b$a",
@@ -110,7 +116,7 @@ public final class DiscordSettings {
                 }));
     }
 
-    private static void changed(Activity activity) {
+    static void changed(Activity activity) {
         DiscordPresence.refreshSharing(activity);
         invalidate();
     }
