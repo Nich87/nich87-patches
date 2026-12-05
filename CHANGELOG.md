@@ -1,3 +1,9 @@
+## [1.11.0-dev.20](https://github.com/Nich87/nich87-patches/compare/v1.11.0-dev.19...v1.11.0-dev.20) (2026-12-05)
+
+### ✨ New Features
+
+* Add Discord Rich Presence for Apple Music ([196937c](https://github.com/Nich87/nich87-patches/commit/196937c9e40c93630fa753bed4b9c2fbf4b8ccb0)), closes [#32](https://github.com/Nich87/nich87-patches/issues/32)
+
 ## [1.11.0-dev.19](https://github.com/Nich87/nich87-patches/compare/v1.11.0-dev.18...v1.11.0-dev.19) (2026-12-05)
 
 ### 🐛 Bug Fixes
