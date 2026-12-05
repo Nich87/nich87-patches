@@ -1,3 +1,10 @@
+## [1.11.0-dev.22](https://github.com/Nich87/nich87-patches/compare/v1.11.0-dev.21...v1.11.0-dev.22) (2026-12-05)
+
+### 🐛 Bug Fixes
+
+* Hide the phone lyrics preview in tablet pop-up windows ([070d08f](https://github.com/Nich87/nich87-patches/commit/070d08ff6f63fded6ea1a103b4adf7a85130bcfe))
+* Preserve split-view artwork size through player transitions ([0337206](https://github.com/Nich87/nich87-patches/commit/03372069515d2d381cca9804128ff64b5aa3d1d9))
+
 ## [1.11.0-dev.21](https://github.com/Nich87/nich87-patches/compare/v1.11.0-dev.20...v1.11.0-dev.21) (2026-12-05)
 
 ### ✨ New Features
