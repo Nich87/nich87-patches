@@ -3,6 +3,7 @@ package app.voidhack.extension.applemusic.tablet;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
+import android.content.res.Configuration;
 import android.os.Bundle;
 import android.util.AttributeSet;
 import android.util.TypedValue;
@@ -26,7 +27,17 @@ public final class TabletLyricTextView extends TextView {
     private static final int MAX = 150;
     private static final int STEP = 5;
     private static final Set<TabletLyricTextView> views = Collections.newSetFromMap(new WeakHashMap<>());
+    private static final Set<Host> hosts = Collections.newSetFromMap(new WeakHashMap<>());
     private final float baseSizePx;
+
+    public interface Host {
+        View getView();
+        void voidhackRebuildLyrics();
+    }
+
+    public static void registerHost(Host host) {
+        hosts.add(host);
+    }
 
     public TabletLyricTextView(Context context, AttributeSet attrs) {
         super(context, attrs);
@@ -44,7 +55,7 @@ public final class TabletLyricTextView extends TextView {
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
-    private static int percent(Context context) {
+    static int percent(Context context) {
         return Math.max(MIN, Math.min(MAX, preferences(context).getInt(SIZE, 100)));
     }
 
@@ -106,6 +117,14 @@ public final class TabletLyricTextView extends TextView {
                 if (fromUser) {
                     preferences(context).edit().putInt(SIZE, selected).apply();
                     for (TabletLyricTextView view : views) view.resize(selected);
+                    // Native word masks and animation geometry are computed when a row is bound.
+                    for (Host host : hosts) {
+                        View root = host.getView();
+                        if (root != null && root.getResources().getConfiguration().orientation
+                                == Configuration.ORIENTATION_LANDSCAPE) {
+                            host.voidhackRebuildLyrics();
+                        }
+                    }
                 }
             }
 

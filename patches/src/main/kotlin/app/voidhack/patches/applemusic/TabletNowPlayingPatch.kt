@@ -483,6 +483,13 @@ private val tabletNowPlayingResources = resourcePatch {
         }
         // Stock pronunciation and translation views inherit a fixed 20sp title style.
         val secondarySize = "@dimen/lyrics_line_secondary_text_size"
+        variant("lyrics_line_instrumental", "layout-land/lyrics_line_instrumental") {
+            for (id in listOf("dot1", "dot2", "dot3")) {
+                val dot = children().single { it.id() == id }
+                dot.android("scaleType", "fitXY")
+                ownerDocument.renameNode(dot, null, "app.voidhack.extension.applemusic.tablet.TabletInterludeDot")
+            }
+        }
         for (layout in listOf(
             "lyrics_word_karaoke", "lyrics_word_karaoke_bg", "lyrics_word_pronunciation",
             "lyrics_word_pronunciation_bg", "lyrics_translation_line_karaoke",
@@ -597,6 +604,7 @@ val tabletNowPlayingPatch = bytecodePatch(
         bindLandscapeLyricsPreview(spacing)
         useOriginalForMissingPronunciation()
         bindTabletLyricSize()
+        bindTabletLyricReflow()
 
         val base = mutableClassDefBy(checkNotNull(lyrics.superclass))
         val create = base.methods.single { it.name == "onCreate" && it.parameterTypes == listOf("Landroid/os/Bundle;") }
