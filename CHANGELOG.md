@@ -1,3 +1,9 @@
+## [1.12.0-dev.3](https://github.com/Nich87/nich87-patches/compare/v1.12.0-dev.2...v1.12.0-dev.3) (2026-12-06)
+
+### 🐛 Bug Fixes
+
+* Preserve the selected larger lyrics text after restart ([7eb4e66](https://github.com/Nich87/nich87-patches/commit/7eb4e6624692b232b356f5e8de0851886bead2bd)), closes [#38](https://github.com/Nich87/nich87-patches/issues/38)
+
 ## [1.12.0-dev.2](https://github.com/Nich87/nich87-patches/compare/v1.12.0-dev.1...v1.12.0-dev.2) (2026-12-06)
 
 ### ✨ New Features
