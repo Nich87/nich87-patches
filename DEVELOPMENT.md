@@ -302,9 +302,13 @@ stripe), top navigation (`top_nav_blur`) and mini-player (`mini_player_blur`),
 while `floating_search_bar_blur` and `option_button_blur` bind across both
 phones and tablets.
 
-### Material You accent
+### Material You accent and launcher icon
 
-**Material You accent** uses the Android 12+ system palette for Apple Music's accent in light and dark mode. Change the palette in the device's wallpaper and style settings. Android 11 keeps the original colors.
+The two appearance patches can be selected independently in Morphe.
+
+- **Material You accent** uses the Android 12+ system palette for Apple Music's accent in light and dark mode. Change the palette in the device's wallpaper and style settings. Android 11 keeps the original colors.
+- **Custom launcher icon** uses a classic-style white music note on a pink-to-red gradient by default. To use your own artwork, choose a square PNG in the patch's **Custom icon** option before applying it. Keep important details near the center so different launcher masks can crop the edges.
+- On Android 13+, enable **Themed icons** in a compatible launcher's settings to use its palette. To change the shape of that icon, choose a square PNG with a transparent background in **Themed icon** when applying the patch. Leaving this option empty uses a music note.
 
 ### Tablet split-view Now Playing
 
