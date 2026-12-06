@@ -1,3 +1,9 @@
+## [1.12.0-dev.1](https://github.com/Nich87/nich87-patches/compare/v1.11.0...v1.12.0-dev.1) (2026-12-06)
+
+### ✨ New Features
+
+* Add native Discord message translation ([6504728](https://github.com/Nich87/nich87-patches/commit/6504728374706cb0b879f763eeba5ce6d3d2f0fc))
+
 ## [1.11.0](https://github.com/Nich87/nich87-patches/compare/v1.10.1...v1.11.0) (2026-12-05)
 
 ### ✨ New Features
