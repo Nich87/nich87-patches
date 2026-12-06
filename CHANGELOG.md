@@ -1,3 +1,10 @@
+## [1.12.0-dev.2](https://github.com/Nich87/nich87-patches/compare/v1.12.0-dev.1...v1.12.0-dev.2) (2026-12-06)
+
+### ✨ New Features
+
+* Add native Discord message translation ([1825db1](https://github.com/Nich87/nich87-patches/commit/1825db19974fd8a27f078092c3ed7dfd6fd22d77))
+* Separate LRCLIB lyrics and Local LRC into independent patches and settings ([0a21625](https://github.com/Nich87/nich87-patches/commit/0a21625a3b030371d837e3383058574f0a5f96c2)), closes [#37](https://github.com/Nich87/nich87-patches/issues/37)
+
 ## [1.12.0-dev.1](https://github.com/Nich87/nich87-patches/compare/v1.11.0...v1.12.0-dev.1) (2026-12-06)
 
 ### ✨ New Features
