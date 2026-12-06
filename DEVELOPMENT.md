@@ -467,6 +467,27 @@ Per-user listener-side muting is exposed in two native surfaces using the app's
   and a real-time active-speaker `AudioTrack` volume gate (400ms word-gap
   hangover and smooth volume ramp) in HLS listener and Replay modes.
 
+### Discord message translation
+
+`Message translation` is an optional patch for Discord `356.11 - Stable`
+(`versionCode = 356011`, arm64-v8a). Merge the extracted base and configuration
+splits into one APK before applying the patch.
+
+Tap the language icon beside a message and open **Settings** in the translation
+sheet. Choose a provider, source language, and default target
+language. The source defaults to automatic detection and the target defaults
+to the device language when available. **Change target language** applies to
+the current message. **Test connection** uses a built-in sample sentence.
+
+- **DeepL** requires an API key and the matching Free or Pro plan.
+- **Google Cloud Translation** requires an API key for Cloud Translation Basic (v2).
+- **LibreTranslate** requires an HTTPS instance URL. Enter an API key if the
+  instance requires one. Language availability depends on the instance.
+
+Message text is sent to the selected provider when a translation is requested.
+Spoiler text is omitted. API keys are encrypted with Android Keystore and stored
+in the app's private preferences.
+
 Build the bundle and run the tests with:
 
 ```sh
