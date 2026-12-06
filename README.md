@@ -48,7 +48,7 @@ https://github.com/user-attachments/assets/85db8424-fd96-4523-a3c8-d5f4a4a7e504
 ## Patches
 
 <!-- PATCHES_START EXPANDED -->
-> **[v1.11.0-dev.21](https://github.com/Nich87/nich87-patches/releases/tag/v1.11.0-dev.21)**&nbsp;&nbsp;•&nbsp;&nbsp;`dev`&nbsp;&nbsp;•&nbsp;&nbsp;20 patches total
+> **[v1.12.0-dev.1](https://github.com/Nich87/nich87-patches/releases/tag/v1.12.0-dev.1)**&nbsp;&nbsp;•&nbsp;&nbsp;`dev`&nbsp;&nbsp;•&nbsp;&nbsp;21 patches total
 <details open>
 <summary>📦 Apple Music&nbsp;&nbsp;•&nbsp;&nbsp;19 patches</summary>
 <br>
@@ -81,6 +81,23 @@ https://github.com/user-attachments/assets/85db8424-fd96-4523-a3c8-d5f4a4a7e504
 | [Samsung Modes and Routines support](#samsung-modes-and-routines-support) | Adds Apple Music to Samsung Modes and Routines' Play music action so a routine can resume the current playback queue. |  |
 | [Tablet split-view Now Playing](#tablet-split-view-now-playing) | Arranges Now Playing, lyrics and Up Next in two columns on landscape phones, tablets and unfolded devices. |  |
 | [USB DAC bit-perfect output](#usb-dac-bit-perfect-output) | Adds bit-perfect USB DAC output to bypass Android resampling and mixing via Android 14+ USB exclusive/native-rate mixer modes or an experimental userspace USB Direct driver with DAC hardware volume. Configured from the Now Playing audio quality sheet. |  |
+
+</details>
+
+<details open>
+<summary>📦 Discord&nbsp;&nbsp;•&nbsp;&nbsp;1 patch</summary>
+<br>
+
+**Package name:** `com.discord`
+
+**🎯 Supported versions:**
+
+| 356.11 - Stable |
+| :---: |
+
+| 💊&nbsp;Patch | 📜&nbsp;Description | ⚙️&nbsp;Options |
+|----------|----------------|-----------|
+| [Message translation](#message-translation) | Adds a button beside Discord messages to translate text with DeepL, Google Cloud Translation, or LibreTranslate. |  |
 
 </details>
 
