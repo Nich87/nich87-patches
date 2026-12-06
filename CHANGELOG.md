@@ -1,3 +1,10 @@
+## [1.12.0-dev.4](https://github.com/Nich87/nich87-patches/compare/v1.12.0-dev.3...v1.12.0-dev.4) (2026-12-06)
+
+### ✨ New Features
+
+* Add classic and custom launcher icons for Apple Music ([66ab57d](https://github.com/Nich87/nich87-patches/commit/66ab57de74fd1b546fd3238001b073639a290f5b))
+* Add Material You accent colors to Apple Music ([a710def](https://github.com/Nich87/nich87-patches/commit/a710deffbe4656dc75988d3f034e4b2a9d608858))
+
 ## [1.12.0-dev.3](https://github.com/Nich87/nich87-patches/compare/v1.12.0-dev.2...v1.12.0-dev.3) (2026-12-06)
 
 ### 🐛 Bug Fixes
