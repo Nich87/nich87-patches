@@ -1,5 +1,7 @@
 package app.voidhack.extension.applemusic.font;
 
+import app.voidhack.extension.applemusic.appearance.MaterialYouAccent;
+
 import android.app.Activity;
 import android.app.Dialog;
 import android.content.Intent;
@@ -410,7 +412,7 @@ final class FontUi {
             LinearLayout footer = new LinearLayout(activity);
             footer.setOrientation(LinearLayout.VERTICAL);
             footer.addView(separator(), new LinearLayout.LayoutParams(-1, 1));
-            TextView btn = text(label, 15, true, Color.WHITE);
+            TextView btn = text(label, 15, true, MaterialYouAccent.foregroundOnAccent(activity, accent));
             btn.setGravity(Gravity.CENTER);
             btn.setBackground(ripple(round(accent, 10)));
             btn.setClickable(true);
@@ -523,7 +525,7 @@ final class FontUi {
             for (int i = 0; i < values.length; i++) {
                 final int v = values[i];
                 boolean active = (v == current);
-                TextView btn = text(labels[i], 13, true, active ? Color.WHITE : primary);
+                TextView btn = text(labels[i], 13, true, active ? MaterialYouAccent.foregroundOnAccent(activity, accent) : primary);
                 btn.setGravity(Gravity.CENTER);
                 btn.setBackground(ripple(round(active ? accent : ((primary & 0x00FFFFFF) | 0x1A000000), 8)));
                 btn.setClickable(true);
@@ -537,7 +539,7 @@ final class FontUi {
         }
 
         TextView chipButton(String label, boolean filled, Runnable onClick) {
-            TextView tv = text(label, 13, true, filled ? Color.WHITE : accent);
+            TextView tv = text(label, 13, true, filled ? MaterialYouAccent.foregroundOnAccent(activity, accent) : accent);
             tv.setGravity(Gravity.CENTER);
             tv.setPadding(dp(14), 0, dp(14), 0);
             tv.setBackground(ripple(round(filled ? accent : ((primary & 0x00FFFFFF) | 0x1A000000), 8)));

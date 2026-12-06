@@ -44,6 +44,8 @@ import android.widget.RadioGroup;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import app.voidhack.extension.applemusic.appearance.MaterialYouAccent;
+
 import java.lang.ref.WeakReference;
 import java.util.List;
 
@@ -172,6 +174,7 @@ final class AudioQualitySheet {
             String uiCodec,
             int uiCapabilities) {
         this.activity = activity;
+        int accent = MaterialYouAccent.forSurface(activity, true, APPLE_MUSIC_RED);
         this.badgeViewRef = new WeakReference<>(badgeView);
         this.uiVariant = uiVariant;
         this.uiBitDepth = uiBitDepth;
@@ -533,7 +536,7 @@ final class AudioQualitySheet {
         btTextParams.setMarginEnd(dp(12));
         btPermCard.addView(btPermTextCol, btTextParams);
 
-        TextView btPermAction = label(AudioQualityStrings.text(activity, "bt_perm_allow"), 13.5f, fontSemibold, APPLE_MUSIC_RED);
+        TextView btPermAction = label(AudioQualityStrings.text(activity, "bt_perm_allow"), 13.5f, fontSemibold, accent);
         btPermCard.addView(btPermAction, new LinearLayout.LayoutParams(-2, -2));
 
         LinearLayout.LayoutParams btPermParams = new LinearLayout.LayoutParams(-1, -2);
@@ -576,7 +579,7 @@ final class AudioQualitySheet {
         });
 
         ImageView settingsIcon = new ImageView(activity);
-        settingsIcon.setImageDrawable(AudioQualityIcons.create(AudioQualityIcons.Glyph.SETTINGS, APPLE_MUSIC_RED, dp(18)));
+        settingsIcon.setImageDrawable(AudioQualityIcons.create(AudioQualityIcons.Glyph.SETTINGS, accent, dp(18)));
         LinearLayout.LayoutParams siParams = new LinearLayout.LayoutParams(dp(20), dp(20));
         siParams.setMarginEnd(dp(10));
         footerBtn.addView(settingsIcon, siParams);
@@ -1854,13 +1857,16 @@ final class AudioQualitySheet {
     private static final class AppleSwitchView extends View {
         private final Paint trackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint thumbPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final int checkedTrack;
+        private final int checkedThumb;
         private boolean checked;
 
         AppleSwitchView(Context context) {
             super(context);
+            checkedTrack = MaterialYouAccent.forSurface(context, true, ACTIVE_DOT_GREEN);
+            checkedThumb = MaterialYouAccent.foregroundOnAccent(context, checkedTrack);
             trackPaint.setStyle(Paint.Style.FILL);
             thumbPaint.setStyle(Paint.Style.FILL);
-            thumbPaint.setColor(0xFFFFFFFF);
         }
 
         void setChecked(boolean checked) {
@@ -1876,7 +1882,8 @@ final class AudioQualitySheet {
             float h = getHeight();
             if (w <= 0 || h <= 0) return;
             float r = h * 0.5f;
-            trackPaint.setColor(checked ? ACTIVE_DOT_GREEN : 0xFF3A3A3C);
+            trackPaint.setColor(checked ? checkedTrack : 0xFF3A3A3C);
+            thumbPaint.setColor(checked ? checkedThumb : Color.WHITE);
             canvas.drawRoundRect(0f, 0f, w, h, r, r, trackPaint);
 
             float pad = h * 0.08f;

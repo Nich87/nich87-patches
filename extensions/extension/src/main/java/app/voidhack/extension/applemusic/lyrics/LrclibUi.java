@@ -41,6 +41,8 @@ import android.widget.Toast;
 
 import app.voidhack.extension.applemusic.tablet.TabletLyricTextView;
 
+import app.voidhack.extension.applemusic.appearance.MaterialYouAccent;
+
 import java.io.IOException;
 import java.lang.ref.WeakReference;
 import java.util.List;
@@ -545,7 +547,7 @@ final class LrclibUi {
             chips.addView(page.chip(LrclibStrings.text(activity, "tag_instrumental"), 0x26FF9F0A, 0xFFFF9F0A));
         } else {
             if (item.hasWordSync) {
-                chips.addView(page.chip(LrclibStrings.text(activity, "tag_word"), 0x26FA2D48, page.accent));
+                chips.addView(page.chip(LrclibStrings.text(activity, "tag_word"), page.accentTint, page.accent));
             } else if (item.hasSyncedLyrics) {
                 chips.addView(page.chip(LrclibStrings.text(activity, "tag_synced"), 0x2634C759, 0xFF30B050));
             } else if (item.hasPlainLyrics) {
@@ -731,7 +733,7 @@ final class LrclibUi {
             chips.setPadding(0, page.dp(8), 0, 0);
 
             if (prepared.sourceType == LrclibModels.LyricsSource.LOCAL_WORD) {
-                chips.addView(page.chip(LrclibStrings.text(activity, "tag_word"), 0x26FA2D48, page.accent));
+                chips.addView(page.chip(LrclibStrings.text(activity, "tag_word"), page.accentTint, page.accent));
             } else if (prepared.sourceType == LrclibModels.LyricsSource.LOCAL_LINE) {
                 chips.addView(page.chip(LrclibStrings.text(activity, "tag_synced"), 0x260A84FF, 0xFF0A84FF));
             } else {
@@ -2302,6 +2304,7 @@ final class LrclibUi {
         final int primary;
         final int secondary;
         final int accent;
+        final int accentTint;
         final int cardFill;
         final int elevatedSurface;
         final int separator;
@@ -2315,6 +2318,7 @@ final class LrclibUi {
             this.primary = resolveColor("label_color", Color.WHITE);
             this.secondary = resolveColor("secondary_label_color", 0xFFAEAEB2);
             this.accent = resolveColor("key_color", 0xFFFA2D48);
+            this.accentTint = MaterialYouAccent.forSurface(activity, Color.luminance(background) < 0.5f, 0x26FA2D48);
             this.cardFill = resolveColor("tertiary_fill_color", 0xFF2C2C2E);
             this.elevatedSurface = resolveColor("secondary_background_color",
                     Color.luminance(background) > 0.5 ? 0xFFF2F2F7 : 0xFF1C1C1E);
@@ -2650,7 +2654,7 @@ final class LrclibUi {
         }
 
         TextView button(String label, boolean filled) {
-            TextView tv = text(label, 15, true, filled ? Color.WHITE : accent);
+            TextView tv = text(label, 15, true, filled ? MaterialYouAccent.foregroundOnAccent(activity, accent) : accent);
             tv.setGravity(Gravity.CENTER);
             tv.setBackground(ripple(filled ? round(accent, 10) : null));
             tv.setClickable(true);

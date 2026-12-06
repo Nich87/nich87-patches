@@ -302,6 +302,10 @@ stripe), top navigation (`top_nav_blur`) and mini-player (`mini_player_blur`),
 while `floating_search_bar_blur` and `option_button_blur` bind across both
 phones and tablets.
 
+### Material You accent
+
+**Material You accent** uses the Android 12+ system palette for Apple Music's accent in light and dark mode. Change the palette in the device's wallpaper and style settings. Android 11 keeps the original colors.
+
 ### Tablet split-view Now Playing
 
 Select `Tablet split-view Now Playing` to let Apple Music follow the device's

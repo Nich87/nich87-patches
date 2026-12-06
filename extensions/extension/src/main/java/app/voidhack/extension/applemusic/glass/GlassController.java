@@ -1,6 +1,7 @@
 package app.voidhack.extension.applemusic.glass;
 
 import android.animation.ValueAnimator;
+import android.content.res.AssetManager;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.util.Log;
@@ -9,6 +10,8 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 import android.widget.TextView;
+
+import app.voidhack.extension.applemusic.appearance.MaterialYouAccent;
 
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -32,6 +35,9 @@ final class GlassController implements View.OnAttachStateChangeListener,
     private float selectedWidth;
     private boolean colorsApplied;
     private int appliedActiveColor;
+    private AssetManager accentAssets;
+    private boolean accentDark;
+    private int accent;
     private boolean tintAvailable = true;
     private boolean framePosted;
     private long previousFrame;
@@ -48,6 +54,7 @@ final class GlassController implements View.OnAttachStateChangeListener,
     @Override public View surface() { return navigation; }
     @Override public GlassDrawable material() { return material; }
     @Override public ViewGroup inkView() { return menu; }
+    @Override public int activeColor() { return selectionAccent(material.dark); }
 
     void attach() {
         if (observer != null) return;
@@ -162,7 +169,18 @@ final class GlassController implements View.OnAttachStateChangeListener,
         if (material.backdrop != null && touch.active() && !lensCoversSelected(selected)) {
             return dark ? 0xfff5f5f7 : 0xff161618;
         }
-        return dark ? LiquidGlass.ACTIVE_DARK : LiquidGlass.ACTIVE_LIGHT;
+        return selectionAccent(dark);
+    }
+
+    private int selectionAccent(boolean dark) {
+        AssetManager assets = navigation.getResources().getAssets();
+        if (assets != accentAssets || dark != accentDark) {
+            accentAssets = assets;
+            accentDark = dark;
+            accent = MaterialYouAccent.forSurface(navigation.getContext(), dark,
+                    dark ? LiquidGlass.ACTIVE_DARK : LiquidGlass.ACTIVE_LIGHT);
+        }
+        return accent;
     }
 
     private boolean lensCoversSelected(View selected) {
