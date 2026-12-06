@@ -62,8 +62,13 @@ final class LrclibModels {
         LOCAL_WORD,
         LOCAL_LINE,
         LOCAL_PLAIN,
+        LOADING_LOCAL,
         LOADING_LRCLIB,
         NONE;
+
+        boolean isLoading() {
+            return this == LOADING_LOCAL || this == LOADING_LRCLIB;
+        }
 
         boolean isLrclib() {
             return this == LRCLIB_WORD || this == LRCLIB_LINE

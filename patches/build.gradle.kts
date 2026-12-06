@@ -172,7 +172,7 @@ tasks.named<JavaCompile>("compileTestJava") {
         include("LrclibModels.java", "LrclibMatcher.java", "LrclibParser.java", "LrclibApiClient.java",
             "LocalLrcParser.java", "LocalLrcMatcher.java", "LyricsLrcExporter.java",
             "OfficialLyricsTtml.java", "LyricsEditTtml.java", "LyricsEditorModel.java", "LyricsInterludes.java",
-            "LyricsFeatures.java", "LyricsBlurPolicy.java", "TimedPronunciation.java", "LyricsScrollHost.java",
+            "LyricsFeatures.java", "ExternalLyricsPolicy.java", "LyricsBlurPolicy.java", "TimedPronunciation.java", "LyricsScrollHost.java",
             "LyricsScrollSyncPolicy.java", "LyricsPillVisibilityPolicy.java")
     })
     source(project(":extensions:extension").fileTree("src/main/java/app/voidhack/extension/applemusic/tablet") {

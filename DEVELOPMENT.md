@@ -169,20 +169,32 @@ in Apple Music after patching, OAuth requires a browser that supports Android
 Auth Tab. You can also set the ID when applying the patch to register its
 callback in the APK manifest. [Discord mobile account linking](https://docs.discord.com/developers/discord-social-sdk/development-guides/account-linking-on-mobile)
 
-### LRCLIB lyrics
+### LRCLIB lyrics & Local LRC lyrics
 
-`LRCLIB lyrics` loads synced and unsynced lyrics from LRCLIB, per-song local
-LRC files, an auto-matched local LRC folder, or directly pasted plain-text/LRC
-lyrics (even for tracks without official or LRCLIB lyrics). It provides a
-source indicator pill (`Official` / `LRCLIB` / `Local`) and Lyrics Source sheet
-for per-song manual search/overrides, millisecond timing offsets, and LRC
-export, and bundles internal scroll-sync recovery after manual scrolling.
+External lyrics providers are split into two independently selectable patches
+sharing an internal bytecode hook base (`ExternalLyricsBasePatch`) and
+`LyricsBasePatch` / `LyricsScrollSyncPatch`:
+
+- **`Local LRC lyrics`** (`default = true`) loads synced and unsynced per-song
+  `.lrc` files, an auto-matched local `.lrc` folder, or directly pasted
+  plain-text/LRC lyrics completely offline with zero network requests. It
+  provides a source indicator pill (`Official` / `Local LRC`), per-song
+  overrides, millisecond timing offsets, and LRC export.
+- **`LRCLIB lyrics`** (`default = true`) loads synced and unsynced lyrics from
+  LRCLIB (`lrclib.net`) with automatic matching, manual search, per-song
+  overrides, millisecond timing offsets, LRC export, and a source indicator pill
+  (`Official` / `LRCLIB`).
+
+Either patch can be installed standalone or together. When both are installed,
+**Lyrics settings** provides separate independent toggles and dedicated
+sub-menus for **Local LRC** and **LRCLIB**; turning LRCLIB off stops all
+LRCLIB lookups and prefetches while keeping Local LRC fully operational offline.
 
 ### On-device pronunciation guides
 
 `On-device pronunciation guides` is an opt-in patch (`default = false`) that
 works standalone on Apple Music official/custom lyrics or together with
-`LRCLIB lyrics` and `Lyrics editor`. Enable **Generate pronunciation guide**
+`LRCLIB lyrics`, `Local LRC lyrics`, and `Lyrics editor`. Enable **Generate pronunciation guide**
 in Settings, then select **Show Pronunciation** in Apple Music's playback
 lyrics controls. Apple Music's existing pronunciation guides take precedence.
 Missing readings are generated on-device using Kuromoji IPADIC for Japanese and
@@ -201,8 +213,9 @@ menu shows the source of the guide.
 
 `Lyrics editor` is a standalone Apple Music patch (`default = true`) that can
 be used alone on Apple Music official/custom lyrics or alongside `LRCLIB
-lyrics` and `On-device pronunciation guides`. Long-press any lyric line (or
-open the Lyrics Source sheet when `LRCLIB lyrics` is also enabled) to launch
+lyrics`, `Local LRC lyrics`, and `On-device pronunciation guides`. Long-press
+any lyric line (or open the Lyrics Source sheet when `LRCLIB lyrics` or
+`Local LRC lyrics` is also enabled) to launch
 the full-screen Apple Music-native Lyrics Editor. It supports batch editing, a
 docked live playback bar with tap-to-sync, unsynced-to-synced conversion,
 per-line and cascade/batch timing shifts, automatic detection and manual

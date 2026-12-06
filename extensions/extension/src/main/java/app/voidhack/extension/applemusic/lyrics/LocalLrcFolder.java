@@ -109,6 +109,11 @@ final class LocalLrcFolder {
         return Boolean.TRUE.equals(trackHasFolderMatch.get(trackKey));
     }
 
+    static boolean isKnownMiss(String trackKey) {
+        if (trackKey == null || trackKey.isEmpty()) return false;
+        return Boolean.FALSE.equals(trackHasFolderMatch.get(trackKey));
+    }
+
     static String describeTreeUri(Uri treeUri) {
         if (treeUri == null) return "";
         try {
@@ -133,15 +138,26 @@ final class LocalLrcFolder {
 
     static ScanResult rescanNow(Context ctx) {
         if (ctx == null) return new ScanResult(0, false);
-        String uriStr = LrclibPrefs.getLocalFolderUri(ctx);
+        return rescanNow(ctx, LrclibPrefs.getLocalFolderUri(ctx));
+    }
+
+    static ScanResult rescanNow(Context ctx, String expectedTreeUri) {
+        if (ctx == null) return new ScanResult(0, false);
+        String uriStr = expectedTreeUri == null ? "" : expectedTreeUri.trim();
         if (uriStr.isEmpty()) {
-            LrclibPrefs.setLocalFolderCount(ctx, 0);
-            invalidateCache();
+            if (LrclibPrefs.getLocalFolderUri(ctx).isEmpty()) {
+                LrclibPrefs.setLocalFolderCount(ctx, 0);
+                invalidateCache();
+            }
             return new ScanResult(0, false);
         }
         Uri treeUri = Uri.parse(uriStr);
         List<LocalLrcMatcher.FolderEntry> entries = scanTree(ctx, treeUri);
         if (entries == null) {
+            return new ScanResult(0, false);
+        }
+        // Abort committing if the user switched or cleared the folder while scanning.
+        if (!uriStr.equals(LrclibPrefs.getLocalFolderUri(ctx))) {
             return new ScanResult(0, false);
         }
         synchronized (LOCK) {
@@ -153,7 +169,9 @@ final class LocalLrcFolder {
         LrclibPrefs.setLocalFolderCount(ctx, entries.size());
 
         // Pre-warm metadata tag cache for newly discovered files.
-        warmTagIndex(ctx, treeUri, entries, MAX_UNCACHED_TAG_READS_ON_SCAN);
+        if (uriStr.equals(LrclibPrefs.getLocalFolderUri(ctx))) {
+            warmTagIndex(ctx, treeUri, entries, MAX_UNCACHED_TAG_READS_ON_SCAN);
+        }
         return new ScanResult(entries.size(), true);
     }
 
@@ -277,6 +295,9 @@ final class LocalLrcFolder {
             synchronized (LOCK) {
                 return uriStr.equals(cachedTreeUri) ? cachedEntries : Collections.emptyList();
             }
+        }
+        if (!uriStr.equals(LrclibPrefs.getLocalFolderUri(ctx))) {
+            return Collections.emptyList();
         }
         synchronized (LOCK) {
             cachedTreeUri = uriStr;
@@ -419,7 +440,7 @@ final class LocalLrcFolder {
             }
         }
         Map<String, CachedMeta> loaded = new HashMap<>();
-        File file = new File(LrclibPrefs.cacheDir(ctx), INDEX_FILE_NAME);
+        File file = new File(LrclibPrefs.localLrcCacheDir(ctx), INDEX_FILE_NAME);
         if (file.isFile()) {
             try (FileInputStream in = new FileInputStream(file)) {
                 byte[] bytes = readLimitedBytes(in, LocalLrcParser.MAX_LRC_BYTES);
@@ -460,7 +481,7 @@ final class LocalLrcFolder {
     }
 
     private static void saveMetaIndex(Context ctx, String uriStr, Map<String, CachedMeta> index) {
-        File file = new File(LrclibPrefs.cacheDir(ctx), INDEX_FILE_NAME);
+        File file = new File(LrclibPrefs.localLrcCacheDir(ctx), INDEX_FILE_NAME);
         File tmp = new File(file.getParentFile(), file.getName() + ".tmp");
         try {
             JSONObject items = new JSONObject();

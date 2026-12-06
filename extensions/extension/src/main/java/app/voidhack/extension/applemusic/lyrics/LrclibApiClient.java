@@ -29,6 +29,39 @@ final class LrclibApiClient {
     private static long lastRequestFinishedAtMs = 0L;
     private static volatile long retryNotBeforeMs = 0L;
     private static final Random RANDOM = new Random();
+    private static volatile RequestGate requestGate;
+    private static volatile HttpURLConnection activeConnection;
+
+    interface RequestGate {
+        boolean isAllowed();
+    }
+
+    static final class DisabledException extends IOException {
+        DisabledException() {
+            super("LRCLIB requests are disabled");
+        }
+    }
+
+    static void setRequestGate(RequestGate gate) {
+        requestGate = gate;
+    }
+
+    static void cancelActiveRequest() {
+        HttpURLConnection conn = activeConnection;
+        if (conn != null) {
+            try {
+                conn.disconnect();
+            } catch (RuntimeException ignored) {
+            }
+        }
+    }
+
+    private static void checkAllowed() throws DisabledException {
+        RequestGate gate = requestGate;
+        if (gate != null && !gate.isAllowed()) {
+            throw new DisabledException();
+        }
+    }
 
     static final class RateLimitException extends IOException {
         final long retryAfterMs;
@@ -112,7 +145,7 @@ final class LrclibApiClient {
             if (v2.statusCode == 200 && v2.isJson()) {
                 return parseV2Array(v2.body);
             }
-        } catch (RateLimitException e) {
+        } catch (DisabledException | RateLimitException e) {
             throw e;
         } catch (IOException ignored) {
             // Fall back to v1 /api/search
@@ -139,7 +172,7 @@ final class LrclibApiClient {
         if (!isBlank(query.artist)) {
             try {
                 exact = getExact(query.title, query.artist, query.album, query.durationSec);
-            } catch (RateLimitException e) {
+            } catch (DisabledException | RateLimitException e) {
                 throw e;
             } catch (IOException ignored) {
                 exact = null;
@@ -238,7 +271,9 @@ final class LrclibApiClient {
     }
 
     private static HttpResult executeGet(String urlString) throws IOException {
+        checkAllowed();
         synchronized (THROTTLE_LOCK) {
+            checkAllowed();
             long now = System.currentTimeMillis();
             if (now < retryNotBeforeMs) {
                 throw new RateLimitException(retryNotBeforeMs - now);
@@ -252,6 +287,7 @@ final class LrclibApiClient {
                     throw new IOException("Interrupted while waiting for LRCLIB request slot", e);
                 }
             }
+            checkAllowed();
             HttpURLConnection conn = null;
             try {
                 conn = (HttpURLConnection) new URL(urlString).openConnection();
@@ -262,7 +298,10 @@ final class LrclibApiClient {
                 conn.setRequestProperty("Lrclib-Client", USER_AGENT);
                 conn.setRequestProperty("Accept", "application/json");
 
+                checkAllowed();
+                activeConnection = conn;
                 int code = conn.getResponseCode();
+                checkAllowed();
                 String contentType = conn.getContentType();
                 String retryAfter = conn.getHeaderField("Retry-After");
 
@@ -274,8 +313,12 @@ final class LrclibApiClient {
 
                 InputStream stream = code >= 200 && code < 300 ? conn.getInputStream() : conn.getErrorStream();
                 String body = readStream(stream);
+                checkAllowed();
                 return new HttpResult(code, contentType, retryAfter, body);
             } finally {
+                if (activeConnection == conn) {
+                    activeConnection = null;
+                }
                 lastRequestFinishedAtMs = System.currentTimeMillis();
                 if (conn != null) conn.disconnect();
             }
