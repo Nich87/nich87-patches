@@ -1,3 +1,9 @@
+## [1.12.0-dev.5](https://github.com/Nich87/nich87-patches/compare/v1.12.0-dev.4...v1.12.0-dev.5) (2026-12-06)
+
+### ✨ New Features
+
+* Add local TTML lyrics support for Apple Music ([c41ff12](https://github.com/Nich87/nich87-patches/commit/c41ff1275232df7937d3125009551a19f69dd510)), closes [#39](https://github.com/Nich87/nich87-patches/issues/39)
+
 ## [1.12.0-dev.4](https://github.com/Nich87/nich87-patches/compare/v1.12.0-dev.3...v1.12.0-dev.4) (2026-12-06)
 
 ### ✨ New Features
