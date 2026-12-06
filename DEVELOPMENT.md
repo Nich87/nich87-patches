@@ -175,11 +175,12 @@ External lyrics providers are split into two independently selectable patches
 sharing an internal bytecode hook base (`ExternalLyricsBasePatch`) and
 `LyricsBasePatch` / `LyricsScrollSyncPatch`:
 
-- **`Local LRC lyrics`** (`default = true`) loads synced and unsynced per-song
-  `.lrc` files, an auto-matched local `.lrc` folder, or directly pasted
-  plain-text/LRC lyrics completely offline with zero network requests. It
-  provides a source indicator pill (`Official` / `Local LRC`), per-song
-  overrides, millisecond timing offsets, and LRC export.
+- **`Local LRC lyrics`** (`default = true`) loads LRC and Apple TTML files
+  offline. Long-press the lyrics button to load a file for the current song
+  or paste plain text, LRC, or raw Apple TTML. In **Local lyrics settings**,
+  choose a folder to automatically match its files to songs. The
+  source indicator shows **Official** or **Local lyrics**. Per-song
+  overrides, millisecond timing offsets, and LRC export are also available.
 - **`LRCLIB lyrics`** (`default = true`) loads synced and unsynced lyrics from
   LRCLIB (`lrclib.net`) with automatic matching, manual search, per-song
   overrides, millisecond timing offsets, LRC export, and a source indicator pill
@@ -187,8 +188,8 @@ sharing an internal bytecode hook base (`ExternalLyricsBasePatch`) and
 
 Either patch can be installed standalone or together. When both are installed,
 **Lyrics settings** provides separate independent toggles and dedicated
-sub-menus for **Local LRC** and **LRCLIB**; turning LRCLIB off stops all
-LRCLIB lookups and prefetches while keeping Local LRC fully operational offline.
+sub-menus for **Local lyrics** and **LRCLIB**. Turning LRCLIB off stops its
+lookups and prefetches. Local lyrics work offline.
 
 ### On-device pronunciation guides
 

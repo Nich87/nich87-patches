@@ -5,7 +5,7 @@ import app.morphe.patcher.patch.bytecodePatch
 @Suppress("unused")
 val localLrcLyricsPatch = bytecodePatch(
     name = "Local LRC lyrics",
-    description = "Loads synced and unsynced local .lrc files (per-song or auto-matched folder) and pasted plain-text/LRC lyrics completely offline, with per-song overrides, timing offsets, LRC export, and a source indicator. Can be used standalone without LRCLIB or alongside LRCLIB lyrics.",
+    description = "Loads local LRC and Apple TTML files for individual songs or from an auto-matched folder, and accepts pasted plain text, LRC, or Apple TTML. Works offline with per-song overrides, timing offsets, LRC export, and a source indicator. Works standalone or alongside LRCLIB lyrics.",
 ) {
     dependsOn(externalLyricsBasePatch)
     compatibleWith(appleMusicCompatibility)

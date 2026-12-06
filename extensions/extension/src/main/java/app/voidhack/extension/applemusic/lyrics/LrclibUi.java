@@ -84,6 +84,10 @@ final class LrclibUi {
         }
     }
 
+    static void rescanPickedFolder(Activity activity) {
+        rescanLocalFolder(activity, null, null, true);
+    }
+
     private static void rescanLocalFolder(
             final Activity activity, final Page page, final Runnable rebuild, final boolean showToast) {
         final Context context = activity.getApplicationContext();
@@ -288,17 +292,13 @@ final class LrclibUi {
                     content.addView(pasteBtn, pasteCtaParams);
 
                     TextView localBtn = page.secondaryButton(LrclibStrings.text(activity, "local_pick_action"));
-                    localBtn.setOnClickListener(v -> LrcPickerFragment.pickFile(activity, (fileName, decoded) -> {
-                        openLocalLrcPreview(activity, fragment, query, fileName, decoded, () -> page.dismiss());
-                    }));
+                    localBtn.setOnClickListener(v -> LrcPickerFragment.pickFile(activity, fragment, query, page::dismiss));
                     LinearLayout.LayoutParams localCtaParams = new LinearLayout.LayoutParams(-1, page.dp(46));
                     localCtaParams.setMargins(0, page.dp(6), 0, page.dp(4));
                     content.addView(localBtn, localCtaParams);
                 } else {
                     TextView localBtn = page.button(LrclibStrings.text(activity, "local_pick_action"), true);
-                    localBtn.setOnClickListener(v -> LrcPickerFragment.pickFile(activity, (fileName, decoded) -> {
-                        openLocalLrcPreview(activity, fragment, query, fileName, decoded, () -> page.dismiss());
-                    }));
+                    localBtn.setOnClickListener(v -> LrcPickerFragment.pickFile(activity, fragment, query, page::dismiss));
                     LinearLayout.LayoutParams localCtaParams = new LinearLayout.LayoutParams(-1, page.dp(48));
                     localCtaParams.setMargins(0, page.dp(12), 0, page.dp(4));
                     content.addView(localBtn, localCtaParams);
@@ -672,16 +672,39 @@ final class LrclibUi {
     // 2b. Local LRC File Preview & Import Page
     // =========================================================================
 
-    private static void openLocalLrcPreview(
+    static void openLocalLrcPreview(
             final Activity activity,
             final Object fragment,
             final LrclibModels.TrackQuery query,
             final String fileName,
             final LocalLrcParser.DecodedText decoded,
-            final Runnable onApplied) {
+            final Runnable onApplied,
+            final Runnable onClosed) {
+        UI_EXECUTOR.execute(() -> {
+            boolean allowWord = LrclibPrefs.isWordSyncEnabled(activity);
+            LrclibParser.PreparedRecord prepared = LocalLrcParser.prepare(
+                    fileName, decoded.text, query.durationSec, allowWord, false);
+            MAIN.post(() -> {
+                if (activity.isFinishing() || activity.isDestroyed()) return;
+                if (prepared.lineCount() == 0) {
+                    String error = LocalTtmlLyrics.isCandidate(fileName, decoded.text)
+                            ? "local_invalid_ttml" : "local_invalid_file";
+                    Toast.makeText(activity, LrclibStrings.text(activity, error), Toast.LENGTH_LONG).show();
+                    onClosed.run();
+                    return;
+                }
+                showLocalLyricsPreview(activity, fragment, query, fileName, decoded, prepared, onApplied, onClosed);
+            });
+        });
+    }
+
+    private static void showLocalLyricsPreview(
+            Activity activity, Object fragment, LrclibModels.TrackQuery query, String fileName,
+            LocalLrcParser.DecodedText decoded, LrclibParser.PreparedRecord original, Runnable onApplied, Runnable onClosed) {
         final Page page = new Page(activity, LrclibStrings.text(activity, "local_preview_title"));
+        page.dialog.setOnDismissListener(dialog -> onClosed.run());
         final LinearLayout content = page.createScrollBody();
-        final LocalLrcParser.LrcMetadata meta = LocalLrcParser.parseMetadata(decoded.text);
+        final LocalLrcParser.LrcMetadata meta = original.localTtml == null ? LocalLrcParser.parseMetadata(decoded.text) : null;
         final boolean[] forceUnsynced = new boolean[]{false};
 
         page.addFooterButton(LrclibStrings.text(activity, "apply_lyrics"), true, () -> {
@@ -698,10 +721,8 @@ final class LrclibUi {
         final Runnable[] render = new Runnable[1];
         render[0] = () -> {
             content.removeAllViews();
-            boolean allowWord = LrclibPrefs.isWordSyncEnabled(activity);
-            LrclibParser.PreparedRecord prepared = LocalLrcParser.prepareLocalLrc(
-                    decoded.text, query.durationSec, allowWord, forceUnsynced[0]);
-            int lineCount = (prepared.parsed != null) ? prepared.parsed.lines.size() : 0;
+            LrclibParser.PreparedRecord prepared = forceUnsynced[0]
+                    ? LocalLrcParser.prepareLocalLrc(decoded.text, query.durationSec, false, true) : original;
 
             LinearLayout header = page.card();
             TextView nameTv = page.text(fileName, 17, true, page.primary);
@@ -709,7 +730,7 @@ final class LrclibUi {
             nameTv.setEllipsize(TextUtils.TruncateAt.END);
             header.addView(nameTv);
 
-            if (meta.hasAnyTag()) {
+            if (meta != null && meta.hasAnyTag()) {
                 StringBuilder tagLine = new StringBuilder();
                 if (!meta.title.isEmpty()) tagLine.append(meta.title);
                 if (!meta.artist.isEmpty()) {
@@ -741,14 +762,14 @@ final class LrclibUi {
             }
 
             TextView metaTv = page.text(
-                    LrclibStrings.text(activity, "local_preview_meta", lineCount, decoded.charsetName),
+                    LrclibStrings.text(activity, "local_preview_meta", prepared.lineCount(), decoded.charsetName),
                     12, false, page.secondary);
             metaTv.setPadding(page.dp(8), 0, 0, 0);
             chips.addView(metaTv);
             header.addView(chips);
             content.addView(header, page.cardParams());
 
-            if (meta.hasSyncedTimestamps) {
+            if (meta != null && meta.hasSyncedTimestamps) {
                 LinearLayout modeCard = page.card();
                 page.addSwitchRow(
                         modeCard,
@@ -763,7 +784,8 @@ final class LrclibUi {
                 content.addView(modeCard, page.cardParams());
             }
 
-            String previewBody = LocalLrcParser.formatPreviewText(decoded.text, forceUnsynced[0]);
+            String previewBody = prepared.localTtml != null ? prepared.localTtml.previewText
+                    : LocalLrcParser.formatPreviewText(decoded.text, forceUnsynced[0]);
             if (previewBody.isEmpty()) previewBody = LrclibStrings.text(activity, "preview_empty");
             TextView lyricsTv = page.text(previewBody, 15, false, page.primary);
             lyricsTv.setLineSpacing(page.dp(4), 1f);
@@ -864,16 +886,14 @@ final class LrclibUi {
 
         page.setBody(body);
 
-        final boolean[] validLyrics = new boolean[]{false};
+        final AtomicInteger validationSeq = new AtomicInteger();
+        final LrclibParser.PreparedRecord[] validated = new LrclibParser.PreparedRecord[1];
         final TextView applyBtn = page.addFooterButton(LrclibStrings.text(activity, "apply_lyrics"), false, () -> {
             String raw = input.getText().toString();
-            if (!validLyrics[0] || raw.trim().isEmpty()) {
-                Toast.makeText(activity, LrclibStrings.text(activity, "paste_lyrics_invalid"), Toast.LENGTH_SHORT).show();
-                return;
-            }
+            if (validated[0] == null) return;
             String label = LrclibStrings.text(activity, "paste_lyrics_label");
             boolean saved = LrclibController.applyLocalLrcFile(
-                    activity, fragment, query, label, raw, forceUnsynced[0]);
+                    activity, fragment, query, label, raw, validated[0].localTtml == null && forceUnsynced[0]);
             if (!saved) {
                 Toast.makeText(activity, LrclibStrings.text(activity, "local_save_error"), Toast.LENGTH_LONG).show();
                 return;
@@ -883,37 +903,44 @@ final class LrclibUi {
         });
 
         refreshState[0] = () -> {
+            int sequence = validationSeq.incrementAndGet();
             String raw = input.getText() == null ? "" : input.getText().toString();
             boolean hasText = !raw.trim().isEmpty();
             clearBtn.setVisibility(hasText ? View.VISIBLE : View.GONE);
+            validated[0] = null;
+            applyBtn.setEnabled(false);
+            applyBtn.setAlpha(0.45f);
             if (!hasText) {
-                validLyrics[0] = false;
                 unsyncedCard.setVisibility(View.GONE);
                 statusTv.setText(LrclibStrings.text(activity, "paste_lyrics_status_empty"));
                 statusTv.setTextColor(page.secondary);
-                applyBtn.setEnabled(false);
-                applyBtn.setAlpha(0.45f);
                 return;
             }
-            LocalLrcParser.LrcMetadata meta = LocalLrcParser.parseMetadata(raw);
-            unsyncedCard.setVisibility(meta.hasSyncedTimestamps ? View.VISIBLE : View.GONE);
-            boolean allowWord = LrclibPrefs.isWordSyncEnabled(activity);
-            LrclibParser.PreparedRecord prep = LocalLrcParser.prepareLocalLrc(
-                    raw, query.durationSec, allowWord, forceUnsynced[0]);
-            int lines = (prep.parsed != null) ? prep.parsed.lines.size() : 0;
-            validLyrics[0] = lines > 0;
-            if (!validLyrics[0]) {
-                statusTv.setText(LrclibStrings.text(activity, "paste_lyrics_invalid"));
-                statusTv.setTextColor(page.secondary);
-            } else if (prep.sourceType == LrclibModels.LyricsSource.LOCAL_PLAIN) {
-                statusTv.setText(LrclibStrings.text(activity, "paste_lyrics_status_plain", lines));
-                statusTv.setTextColor(page.secondary);
-            } else {
-                statusTv.setText(LrclibStrings.text(activity, "paste_lyrics_status_synced", lines));
-                statusTv.setTextColor(page.accent);
-            }
-            applyBtn.setEnabled(validLyrics[0]);
-            applyBtn.setAlpha(validLyrics[0] ? 1f : 0.45f);
+            boolean unsynced = forceUnsynced[0];
+            UI_EXECUTOR.execute(() -> {
+                if (sequence != validationSeq.get()) return;
+                LrclibParser.PreparedRecord prepared = LocalLrcParser.prepare(
+                        null, raw, query.durationSec, LrclibPrefs.isWordSyncEnabled(activity), unsynced);
+                boolean isTtml = LocalTtmlLyrics.isCandidate(null, raw);
+                boolean canForceUnsynced = !isTtml && LocalLrcParser.parseMetadata(raw).hasSyncedTimestamps;
+                MAIN.post(() -> {
+                    if (sequence != validationSeq.get() || !page.isShowing()) return;
+                    unsyncedCard.setVisibility(canForceUnsynced ? View.VISIBLE : View.GONE);
+                    int lines = prepared.lineCount();
+                    boolean synced = lines > 0 && prepared.sourceType != LrclibModels.LyricsSource.LOCAL_PLAIN;
+                    statusTv.setTextColor(synced ? page.accent : page.secondary);
+                    if (lines == 0) {
+                        statusTv.setText(LrclibStrings.text(activity, isTtml ? "local_invalid_ttml" : "paste_lyrics_invalid"));
+                        return;
+                    }
+                    String key = isTtml ? "paste_lyrics_status_ttml"
+                            : synced ? "paste_lyrics_status_synced" : "paste_lyrics_status_plain";
+                    statusTv.setText(LrclibStrings.text(activity, key, lines));
+                    validated[0] = prepared;
+                    applyBtn.setEnabled(true);
+                    applyBtn.setAlpha(1f);
+                });
+            });
         };
 
         input.addTextChangedListener(new TextWatcher() {
@@ -929,10 +956,7 @@ final class LrclibUi {
             }
         });
 
-        clearBtn.setOnClickListener(v -> {
-            input.setText("");
-            refreshState[0].run();
-        });
+        clearBtn.setOnClickListener(v -> input.setText(""));
 
         pasteClipboardBtn.setOnClickListener(v -> {
             ClipboardManager cm = (ClipboardManager) activity.getSystemService(Context.CLIPBOARD_SERVICE);
@@ -949,7 +973,6 @@ final class LrclibUi {
             }
             input.setText(pasted.toString());
             input.setSelection(input.getText().length());
-            refreshState[0].run();
         });
 
         refreshState[0].run();
@@ -1506,10 +1529,7 @@ final class LrclibUi {
                 LrclibStrings.text(activity, hasFolder ? "local_folder_change" : "local_folder_choose"),
                 page.accent,
                 localEnabled,
-                () -> LrcPickerFragment.pickFolder(activity, (treeUri, displayLabel) -> {
-                    LrclibPrefs.setLocalFolder(activity, treeUri.toString(), displayLabel);
-                    rescanLocalFolder(activity, page, notifyBoth, true);
-                })
+                () -> LrcPickerFragment.pickFolder(activity, () -> rescanLocalFolder(activity, page, notifyBoth, true))
         );
         if (hasFolder) {
             localFolderCard.addView(page.separator(), page.sepParams());
