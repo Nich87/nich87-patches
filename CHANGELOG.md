@@ -1,3 +1,9 @@
+## [1.12.0-dev.7](https://github.com/Nich87/nich87-patches/compare/v1.12.0-dev.6...v1.12.0-dev.7) (2026-12-07)
+
+### 🐛 Bug Fixes
+
+* Refresh Liquid Glass when the bottom bar moves ([2394ee3](https://github.com/Nich87/nich87-patches/commit/2394ee3549b916778c272865c152130aad7d508a)), closes [#42](https://github.com/Nich87/nich87-patches/issues/42)
+
 ## [1.12.0-dev.6](https://github.com/Nich87/nich87-patches/compare/v1.12.0-dev.5...v1.12.0-dev.6) (2026-12-07)
 
 ### ✨ New Features
