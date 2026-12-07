@@ -11,10 +11,13 @@ public final class MaterialYouAccent {
     private MaterialYouAccent() {}
 
     private static int resourceId(Context context) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return 0;
         if (accentId == -1) {
             accentId = context.getResources().getIdentifier(
-                    "voidhack_material_you_accent", "color", context.getPackageName());
+                    "voidhack_custom_accent", "color", context.getPackageName());
+            if (accentId == 0 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                accentId = context.getResources().getIdentifier(
+                        "voidhack_material_you_accent", "color", context.getPackageName());
+            }
         }
         return accentId;
     }

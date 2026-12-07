@@ -6,10 +6,13 @@ import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
+import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.opcode
+import app.morphe.patcher.patch.ResourcePatchContext
 import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.patch.resourcePatch
+import app.morphe.patcher.patch.stringOption
 import app.morphe.patcher.resource.ResourceType.COLOR
 import app.morphe.patcher.resourceLiteral
 import app.morphe.patcher.string
@@ -27,6 +30,7 @@ import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethodParameter
 import org.w3c.dom.Element
+import kotlin.math.pow
 
 private const val RESOURCES = "Landroid/content/res/Resources;"
 private const val ACCENT_METHOD = "voidhackWithMaterialYouAccent"
@@ -35,22 +39,70 @@ private const val ACCENT_FILL = "@color/voidhack_material_you_accent_fill"
 private const val SYSTEM_ACCENT_LIGHT = "0x106003f" // android.R.color.system_accent1_600
 private const val SYSTEM_ACCENT_DARK = "0x106003b" // android.R.color.system_accent1_200
 
-private val materialYouAccentResources = resourcePatch {
-    execute {
-        for (directory in listOf("values", "values-v31", "values-night-v31")) {
-            val path = "$directory/voidhack_material_you_accent.xml"
-            val source = checkNotNull(AppleColors::class.java.getResourceAsStream("/applemusic/accent/$path"))
-            source.use { input ->
-                document(input).use { overlay ->
-                    document("res/$directory/colors.xml").use { colors ->
-                        val entries = overlay.getElementsByTagName("color")
-                        for (index in 0 until entries.length) {
-                            colors.documentElement.appendChild(colors.importNode(entries.item(index), true))
-                        }
+private val hexColor = Regex("#?[0-9a-fA-F]{6}")
+
+private fun ResourcePatchContext.applySystemAccentColors() {
+    for (directory in listOf("values", "values-v31", "values-night-v31")) {
+        val path = "$directory/voidhack_material_you_accent.xml"
+        val source = checkNotNull(AppleColors::class.java.getResourceAsStream("/applemusic/accent/$path"))
+        source.use { input ->
+            document(input).use { overlay ->
+                document("res/$directory/colors.xml").use { colors ->
+                    val entries = overlay.getElementsByTagName("color")
+                    for (index in 0 until entries.length) {
+                        colors.documentElement.appendChild(colors.importNode(entries.item(index), true))
                     }
                 }
             }
         }
+    }
+}
+
+private fun ResourcePatchContext.applyCustomAccentColors(accent: String) {
+    val fill = whiteTextFill(accent)
+    val colorsByDirectory = mapOf(
+        "values" to mapOf(
+            "key_color_light" to accent,
+            "key_color_dark" to accent,
+            "voidhack_custom_accent" to accent,
+            "voidhack_material_you_accent_fill" to fill,
+            "entitled_live_bg" to "#0088ff",
+        ),
+        "values-night" to mapOf("entitled_live_bg" to "#0091ff"),
+    )
+    for ((directory, replacements) in colorsByDirectory) {
+        document("res/$directory/colors.xml").use { colors ->
+            val entries = colors.getElementsByTagName("color")
+            val byName = (0 until entries.length).map { entries.item(it) as Element }
+                .associateBy { it.getAttribute("name") }
+            for ((name, value) in replacements) {
+                val color = byName[name] ?: colors.createElement("color").apply {
+                    setAttribute("name", name)
+                    colors.documentElement.appendChild(this)
+                }
+                color.textContent = value
+            }
+        }
+    }
+}
+
+// Keep the selected hue on filled buttons while maintaining 4.5:1 contrast with white labels.
+private fun whiteTextFill(accent: String): String {
+    val rgb = accent.drop(1).chunked(2).map { it.toInt(16) }.toIntArray()
+    fun linear(channel: Int): Double {
+        val value = channel / 255.0
+        return if (value <= 0.04045) value / 12.92 else ((value + 0.055) / 1.055).pow(2.4)
+    }
+    while (0.2126 * linear(rgb[0]) + 0.7152 * linear(rgb[1]) + 0.0722 * linear(rgb[2]) > 1.05 / 4.5 - 0.05) {
+        for (i in rgb.indices) rgb[i] = rgb[i] * 95 / 100
+    }
+    return "#%02x%02x%02x".format(rgb[0], rgb[1], rgb[2])
+}
+
+private fun materialYouAccentResources(customColor: () -> String?) = resourcePatch {
+    execute {
+        val accent = customColor()
+        if (accent == null) applySystemAccentColors() else applyCustomAccentColors(accent)
 
         // These selectors use white text, including in the dark theme.
         for (name in listOf(
@@ -133,19 +185,37 @@ private object AnthemTheme : Fingerprint(
 @Suppress("unused")
 val materialYouAccentPatch = bytecodePatch(
     name = "Material You accent",
-    description = "Uses the Android system color palette for Apple Music's accent on Android 12 and later.",
+    description = "Sets Apple Music's accent to a custom HEX color or the Android 12+ system palette.",
     default = false,
 ) {
     compatibleWith(appleMusicCompatibility)
-    dependsOn(materialYouAccentResources)
+    val customAccentColor by stringOption(
+        key = "customAccentColor",
+        default = "",
+        title = "Custom accent color",
+        description = "Enter a six-digit HEX color, such as #12AB67. Leave empty to use Material You.",
+        required = false,
+        validator = { it.isNullOrBlank() || hexColor.matches(it.trim()) },
+    )
+    fun accent(): String? = customAccentColor?.trim()?.takeIf { it.isNotEmpty() }
+        ?.let { "#" + it.removePrefix("#") }
+    dependsOn(materialYouAccentResources(::accent))
 
     execute {
         val colors = AppleColors.classDef
-        colors.addAccentCopy()
+        val customColor = accent()
+        colors.addAccentCopy(customColor)
         AnthemTheme.method.applyMaterialYouAccent(colors.type)
         for (button in LibraryButtonColors.matchAll()) {
             val index = button.instructionMatches.first().index
             val code = button.method.instructions
+            if (customColor != null) {
+                // A Compose sRGB color stores ARGB in the high 32 bits of a long.
+                val result = (code[index + 2] as OneRegisterInstruction).registerA
+                val fill = whiteTextFill(customColor).drop(1)
+                button.method.replaceInstruction(index + 2, "const-wide v$result, 0xff${fill}00000000L")
+                continue
+            }
             val register = (code[index] as OneRegisterInstruction).registerA
             // These Compose buttons pair color_primary with white text in both themes.
             button.method.addInstructionsWithLabels(
@@ -190,7 +260,7 @@ private fun MutableMethod.applyMaterialYouAccent(palette: String) {
     addInstruction(resourcesCast + 1, "move-object v5, v1")
 }
 
-private fun MutableClass.addAccentCopy() {
+private fun MutableClass.addAccentCopy(customColor: String?) {
     val constructor = methods.single {
         it.name == "<init>" && it.parameterTypes.size == 56 && it.parameterTypes.all { type -> type == "J" }
     }
@@ -225,10 +295,10 @@ private fun MutableClass.addAccentCopy() {
         null,
         MutableMethodImplementation(lastArgument + 4),
     ).toMutable()
-    copy.addInstructionsWithLabels(
-        0,
+    val resolveColor = if (customColor != null) {
+        "const v0, 0xff${customColor.drop(1)}"
+    } else {
         """
-            move-object/from16 v3, p0
             sget v0, Landroid/os/Build${'$'}VERSION;->SDK_INT:I
             const/16 v1, 0x1f
             if-lt v0, v1, :stock
@@ -243,6 +313,13 @@ private fun MutableClass.addAccentCopy() {
             const/4 v2, 0x0
             invoke-virtual {v1, v0, v2}, $RESOURCES->getColor(ILandroid/content/res/Resources${'$'}Theme;)I
             move-result v0
+        """
+    }
+    copy.addInstructionsWithLabels(
+        0,
+        """
+            move-object/from16 v3, p0
+            $resolveColor
             int-to-long v0, v0
             const/16 v2, 0x20
             shl-long/2addr v0, v2
