@@ -143,7 +143,7 @@ internal val playbackQualityEntryResources = resourcePatch {
     }
 }
 
-private object AppleMusicAppOnCreate : Fingerprint(
+internal object AppleMusicAppOnCreate : Fingerprint(
     definingClass = APPLE_MUSIC_APP,
     name = "onCreate",
     parameters = emptyList(),
