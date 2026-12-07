@@ -11,9 +11,11 @@ import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethodParameter
 
@@ -27,9 +29,6 @@ private const val NAV_LIST = "Ljava/util/List;"
 private const val NAV_BINDING = "Lq8/Q4;"
 private const val BOTTOM_BAR = "Lcom/google/android/material/bottomnavigation/BottomNavigationView;"
 private const val BOTTOM_BAR_WIDTH = "Lapp/voidhack/extension/applemusic/menus/BottomBarWidth;"
-private const val FRAGMENT = "Landroidx/fragment/app/o;"
-private const val RESOURCES = "Landroid/content/res/Resources;"
-private const val USE_NAVIGATION_DRAWER = "0x7f050020" // R.bool.useNavigationDrawer in 7.0.3
 
 internal val navigationMenuPatch = bytecodePatch {
     execute {
@@ -51,14 +50,7 @@ internal val navigationMenuPatch = bytecodePatch {
 
         // k1 selects the native menu item. m1 builds the actual tab fragment transaction.
         for (name in listOf("k1", "m1")) {
-            val method = fragment.methods.single { it.name == name }
-            method.addInstructionsWithLabels(0, """
-                invoke-virtual {p0}, $FRAGMENT->getResources()$RESOURCES
-                move-result-object v0
-                const v1, $USE_NAVIGATION_DRAWER
-                invoke-virtual {v0, v1}, $RESOURCES->getBoolean(I)Z
-                move-result v0
-                if-nez v0, :select_tab
+            fragment.methods.single { it.name == name }.addInstructions(0, """
                 invoke-virtual {p0}, $NAV_FRAGMENT->s1()$NAV_MODEL
                 move-result-object v0
                 invoke-virtual {v0}, $NAV_MODEL->getGetBottomTabsLiveData()Landroidx/lifecycle/H;
@@ -69,12 +61,10 @@ internal val navigationMenuPatch = bytecodePatch {
                 invoke-static {p1, v0}, $NAV_MENUS;->route(Ljava/lang/Enum;$NAV_LIST)Ljava/lang/Enum;
                 move-result-object p1
                 check-cast p1, $NAV_DESTINATION
-            """, ExternalLabel("select_tab", method.instructions.first()))
+            """)
         }
 
-        val observerClass = mutableClassDefBy("${NAV_PACKAGE}fragment/i;")
-        val observer = observerClass.methods.single { it.name == "invoke" }
-        val drawerFlag = observerClass.fields.single { it.type == "Z" }
+        val observer = mutableClassDefBy("${NAV_PACKAGE}fragment/i;").methods.single { it.name == "invoke" }
         val code = observer.instructions
         val compare = code.indexOfFirst {
             ((it as? ReferenceInstruction)?.reference as? MethodReference)?.name == "getPreviousTopLevelNavDestinations"
@@ -100,9 +90,9 @@ internal val navigationMenuPatch = bytecodePatch {
         // Keep the original list in v4 for Apple's change detection across layout changes.
         // v6 is Apple's drawer flag and v9 is the list used to build menu items.
         observer.addInstructionsWithLabels(menuIterator, """
-            if-nez v6, :draw_items
             invoke-static {v4}, $NAV_MENUS;->visibleTabs($NAV_LIST)$NAV_LIST
             move-result-object v9
+            if-nez v6, :draw_items
             invoke-virtual {v13}, Ljava/lang/Integer;->intValue()I
             move-result v3
             invoke-interface {v4}, $NAV_LIST->size()I
@@ -118,15 +108,26 @@ internal val navigationMenuPatch = bytecodePatch {
             invoke-static {v3, v7, v8}, $BOTTOM_BAR_WIDTH->update(Landroid/view/View;II)V
         """, ExternalLabel("draw_items", code[menuIterator]))
         observer.addInstructionsWithLabels(compare, """
-            const/16 p0, 0x0
-            iget-boolean v7, v0, $drawerFlag
-            if-nez v7, :compare_lists
             invoke-static {v5, v4}, $NAV_MENUS;->hasHiddenHistory($NAV_HISTORY$NAV_LIST)Z
             move-result p0
             if-eqz p0, :compare_lists
             invoke-static {}, Ljava/util/Collections;->emptyList()Ljava/util/List;
             move-result-object v6
         """, ExternalLabel("compare_lists", code[compare]))
+
+        // The tablet Compose bar reads the shared LiveData independently of the drawer.
+        val topBar = mutableClassDefBy("${NAV_PACKAGE}fragment/o;").methods.single {
+            it.name == "invoke" && it.parameterTypes == listOf("Ljava/lang/Object;", "Ljava/lang/Object;")
+        }
+        val (castIndex, cast) = topBar.instructions.withIndex().single { (_, instruction) ->
+            instruction.opcode == Opcode.CHECK_CAST &&
+                ((instruction as ReferenceInstruction).reference as TypeReference).type == NAV_LIST
+        }
+        val tabs = (cast as OneRegisterInstruction).registerA
+        topBar.addInstructions(castIndex + 1, """
+            invoke-static/range {v$tabs .. v$tabs}, $NAV_MENUS;->visibleTabs($NAV_LIST)$NAV_LIST
+            move-result-object v$tabs
+        """)
     }
 }
 

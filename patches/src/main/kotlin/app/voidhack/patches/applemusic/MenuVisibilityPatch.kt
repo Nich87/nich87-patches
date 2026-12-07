@@ -32,7 +32,7 @@ private val menuStrings = resourcePatch {
 @Suppress("unused")
 val bottomBarVisibilityPatch = bytecodePatch(
     name = "Hide bottom bar tabs",
-    description = "Choose which tabs appear in the bottom navigation bar in Apple Music settings.",
+    description = "Choose which tabs appear in the phone bottom bar and tablet navigation in Apple Music settings.",
     default = false,
 ) {
     compatibleWith(Compatibility(

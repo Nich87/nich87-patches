@@ -23,6 +23,8 @@ public final class NavigationMenus {
     }
 
     public static List<Tab> visibleTabs(List<Tab> tabs) {
+        if (tabs == null) return null;
+
         ArrayList<Tab> visible = null;
         Tab firstDestination = null;
         boolean hasVisibleDestination = false;
