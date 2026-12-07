@@ -236,8 +236,10 @@ Enable `On-device vocal separation` for a merged arm64 Apple Music 7.0.0
 (1614), 7.0.1 (1622), 7.0.2 (1624), or 7.0.3 (1626) APK. Tap the microphone
 above the lyrics screen's playback controls.
 Select `Prepare model` to download the approximately 30 MB UVR-MDX-NET 3 model.
-After preparation, drag the vertical slider between accompaniment, the
-original mix and isolated vocals.
+After preparation, tap the microphone to turn Sing on. The button grows into
+a vertical slider. Drag up toward isolated vocals or down toward accompaniment.
+The midpoint is the original mix. Tap again to turn Sing off. The next tap
+restores the last nonzero level. Tablets use a larger button and slider.
 
 Ultimate Vocal Remover and its core developers Anjok07 and aufr33 provide the
 model under MIT terms. The downloaded file is verified against the SHA-256 of
