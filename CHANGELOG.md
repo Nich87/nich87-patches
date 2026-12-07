@@ -1,3 +1,9 @@
+## [1.12.0-dev.10](https://github.com/Nich87/nich87-patches/compare/v1.12.0-dev.9...v1.12.0-dev.10) (2026-12-07)
+
+### 🐛 Bug Fixes
+
+* Restore tab hiding in Apple Music tablet navigation ([1dcd51e](https://github.com/Nich87/nich87-patches/commit/1dcd51e04e001598e07b5a5c58565a2ca201f9df))
+
 ## [1.12.0-dev.9](https://github.com/Nich87/nich87-patches/compare/v1.12.0-dev.8...v1.12.0-dev.9) (2026-12-07)
 
 ### ✨ New Features
