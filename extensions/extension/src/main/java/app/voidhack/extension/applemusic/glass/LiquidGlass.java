@@ -61,7 +61,7 @@ public final class LiquidGlass {
         if (navigation instanceof ViewGroup && originalBlur != null
                 && !(navigation.getBackground() instanceof GlassDrawable)) {
             Backdrop backdrop = backdrop(target, navigation);
-            GlassController controller = new GlassController((ViewGroup) navigation, backdrop);
+            GlassController controller = new GlassController((ViewGroup) navigation, target, backdrop);
             int depth = 0;
             for (ViewParent parent = navigation.getParent();
                     parent instanceof ViewGroup group && depth < 4;

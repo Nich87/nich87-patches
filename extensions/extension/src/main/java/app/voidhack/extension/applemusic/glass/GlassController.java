@@ -29,6 +29,11 @@ final class GlassController implements View.OnAttachStateChangeListener,
     final GlassSpring pressure = new GlassSpring(400f, 0.72f, 0.001f);
     final GlassSpring shape = new GlassSpring(360f, 0.38f, 0.001f);
     private final Set<View> boundItems = Collections.newSetFromMap(new IdentityHashMap<>());
+    private final View target;
+    private final int[] navigationLocation = new int[2];
+    private final int[] targetLocation = new int[2];
+    private int backdropX = Integer.MIN_VALUE;
+    private int backdropY = Integer.MIN_VALUE;
     private ViewTreeObserver observer;
     ViewGroup menu;
     private float selectedCenter = Float.NaN;
@@ -42,8 +47,9 @@ final class GlassController implements View.OnAttachStateChangeListener,
     private boolean framePosted;
     private long previousFrame;
 
-    GlassController(ViewGroup navigation, LiquidGlass.Backdrop backdrop) {
+    GlassController(ViewGroup navigation, View target, LiquidGlass.Backdrop backdrop) {
         this.navigation = navigation;
+        this.target = target;
         material = new GlassDrawable(navigation, backdrop);
         surfaceMotion = new GlassSurfaceMotion(navigation, material);
         lens = new GlassLensDrawable(this);
@@ -58,6 +64,7 @@ final class GlassController implements View.OnAttachStateChangeListener,
 
     void attach() {
         if (observer != null) return;
+        backdropX = backdropY = Integer.MIN_VALUE;
         observer = navigation.getViewTreeObserver();
         observer.addOnPreDrawListener(this);
         if (navigation.getParent() instanceof ViewGroup) {
@@ -95,6 +102,18 @@ final class GlassController implements View.OnAttachStateChangeListener,
     }
 
     @Override public boolean onPreDraw() {
+        if (material.backdrop != null && navigation.isShown()) {
+            // The player sheet translates the bar without re-recording its background.
+            navigation.getLocationOnScreen(navigationLocation);
+            target.getLocationOnScreen(targetLocation);
+            int dx = navigationLocation[0] - targetLocation[0];
+            int dy = navigationLocation[1] - targetLocation[1];
+            if (dx != backdropX || dy != backdropY) {
+                backdropX = dx;
+                backdropY = dy;
+                invalidate();
+            }
+        }
         if (navigation.getChildCount() == 0 || !(navigation.getChildAt(0) instanceof ViewGroup)) return true;
         ViewGroup currentMenu = (ViewGroup) navigation.getChildAt(0);
         if (menu != currentMenu) {
