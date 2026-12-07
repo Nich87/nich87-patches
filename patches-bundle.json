@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-07T06:53:06",
-  "description": "## [1.12.0-dev.8](https://github.com/Nich87/nich87-patches/compare/v1.12.0-dev.7...v1.12.0-dev.8) (2026-12-07)\n\n### ✨ New Features\n\n* Animate the Apple Music Sing button and mix slider ([63c812e](https://github.com/Nich87/nich87-patches/commit/63c812ec3ec461e8e0b99d7554ef3104da6d6c1c)), closes [#41](https://github.com/Nich87/nich87-patches/issues/41)",
-  "download_url": "https://github.com/Nich87/nich87-patches/releases/download/v1.12.0-dev.8/patches-1.12.0-dev.8.mpp",
+  "created_at": "2026-12-07T16:18:19",
+  "description": "## [1.12.0-dev.9](https://github.com/Nich87/nich87-patches/compare/v1.12.0-dev.8...v1.12.0-dev.9) (2026-12-07)\n\n### ✨ New Features\n\n* Hide Apple Music bottom bar tabs ([093f718](https://github.com/Nich87/nich87-patches/commit/093f718cd6ca069378b39439002dfb6848cc3fbd))",
+  "download_url": "https://github.com/Nich87/nich87-patches/releases/download/v1.12.0-dev.9/patches-1.12.0-dev.9.mpp",
   "signature_download_url": "",
-  "version": "1.12.0-dev.8"
+  "version": "1.12.0-dev.9"
 }
