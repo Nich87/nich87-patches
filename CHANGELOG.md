@@ -1,3 +1,9 @@
+## [1.12.0-dev.8](https://github.com/Nich87/nich87-patches/compare/v1.12.0-dev.7...v1.12.0-dev.8) (2026-12-07)
+
+### ✨ New Features
+
+* Animate the Apple Music Sing button and mix slider ([63c812e](https://github.com/Nich87/nich87-patches/commit/63c812ec3ec461e8e0b99d7554ef3104da6d6c1c)), closes [#41](https://github.com/Nich87/nich87-patches/issues/41)
+
 ## [1.12.0-dev.7](https://github.com/Nich87/nich87-patches/compare/v1.12.0-dev.6...v1.12.0-dev.7) (2026-12-07)
 
 ### 🐛 Bug Fixes
