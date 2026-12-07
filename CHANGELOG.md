@@ -1,3 +1,9 @@
+## [1.12.0-dev.6](https://github.com/Nich87/nich87-patches/compare/v1.12.0-dev.5...v1.12.0-dev.6) (2026-12-07)
+
+### ✨ New Features
+
+* Add custom HEX accent colors for Apple Music ([d2d5dd5](https://github.com/Nich87/nich87-patches/commit/d2d5dd587f52b2cc9f53238752cd78cbab31eb0a)), closes [#40](https://github.com/Nich87/nich87-patches/issues/40)
+
 ## [1.12.0-dev.5](https://github.com/Nich87/nich87-patches/compare/v1.12.0-dev.4...v1.12.0-dev.5) (2026-12-06)
 
 ### ✨ New Features
