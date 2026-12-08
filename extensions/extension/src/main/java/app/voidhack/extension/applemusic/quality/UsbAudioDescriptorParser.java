@@ -187,6 +187,8 @@ public final class UsbAudioDescriptorParser {
         public final int uacVersion;           // 1 = UAC 1.0, 2 = UAC 2.0, 0 = none
         public final int audioControlInterfaceId;
         private final Map<Integer, Uac2Clock> clocksByTerminal;
+        private final Map<Integer, FeatureUnitInfo> featureUnitsByTerminal;
+        private final FeatureUnitInfo playbackFeatureUnit;
         public final int featureUnitId;        // Playback FeatureUnit bUnitID or -1
         public final boolean featureUnitSupportsMute;
         public final boolean featureUnitSupportsVolume;
@@ -200,20 +202,19 @@ public final class UsbAudioDescriptorParser {
                 int uacVersion,
                 int audioControlInterfaceId,
                 Map<Integer, Uac2Clock> clocksByTerminal,
-                int featureUnitId,
-                boolean featureUnitMasterMute,
-                boolean featureUnitPerChannelMute,
-                boolean featureUnitMasterVolume,
-                boolean featureUnitPerChannelVolume,
+                Map<Integer, FeatureUnitInfo> featureUnitsByTerminal,
+                FeatureUnitInfo primary,
                 List<AltSettingInfo> playbackAltSettings) {
             this.uacVersion = uacVersion;
             this.audioControlInterfaceId = audioControlInterfaceId;
             this.clocksByTerminal = clocksByTerminal;
-            this.featureUnitId = featureUnitId;
-            this.featureUnitMasterMute = featureUnitMasterMute;
-            this.featureUnitPerChannelMute = featureUnitPerChannelMute;
-            this.featureUnitMasterVolume = featureUnitMasterVolume;
-            this.featureUnitPerChannelVolume = featureUnitPerChannelVolume;
+            this.featureUnitsByTerminal = featureUnitsByTerminal;
+            playbackFeatureUnit = primary;
+            featureUnitId = primary == null ? -1 : primary.unitId;
+            featureUnitMasterMute = primary != null && primary.masterMute;
+            featureUnitPerChannelMute = primary != null && primary.perChannelMute;
+            featureUnitMasterVolume = primary != null && primary.masterVolume;
+            featureUnitPerChannelVolume = primary != null && primary.perChannelVolume;
             this.featureUnitSupportsMute = featureUnitMasterMute || featureUnitPerChannelMute;
             this.featureUnitSupportsVolume = featureUnitMasterVolume || featureUnitPerChannelVolume;
             this.playbackAltSettings = playbackAltSettings == null
@@ -223,6 +224,11 @@ public final class UsbAudioDescriptorParser {
 
         public boolean isValidPlaybackDevice() {
             return uacVersion > 0 && !playbackAltSettings.isEmpty();
+        }
+
+        public FeatureUnitInfo featureUnitFor(AltSettingInfo alt) {
+            return alt == null ? playbackFeatureUnit
+                    : featureUnitsByTerminal.getOrDefault(alt.terminalLink, playbackFeatureUnit);
         }
 
         Uac2Clock clockFor(AltSettingInfo alt) {
@@ -260,8 +266,8 @@ public final class UsbAudioDescriptorParser {
 
     public static ParsedUsbAudioDevice parse(byte[] raw) {
         if (raw == null || raw.length < 9) {
-            return new ParsedUsbAudioDevice(0, -1, Collections.emptyMap(), -1,
-                    false, false, false, false, Collections.emptyList());
+            return new ParsedUsbAudioDevice(0, -1, Collections.emptyMap(), Collections.emptyMap(),
+                    null, Collections.emptyList());
         }
 
         int acInterfaceId = -1;
@@ -471,14 +477,15 @@ public final class UsbAudioDescriptorParser {
                 int syncType = (bmAttr >>> 2) & 0x03;
                 int usageType = (bmAttr >>> 4) & 0x03;
 
-                if (xferType == 1 && !isIn) {
+                if (xferType == 1 && !isIn && usageType != 1) {
                     // Isochronous OUT audio data endpoint
                     currentAs.endpointOut = epAddr;
                     currentAs.maxPacketSize = maxPkt;
-                    currentAs.bInterval = bInterval > 0 ? bInterval : 1;
+                    currentAs.bInterval = bInterval;
                     currentAs.syncType = syncType;
                     lastEndpointWasIsoOut = true;
-                } else if (xferType == 1 && isIn && (usageType == 1 || maxPkt <= 8)) {
+                } else if (xferType == 1 && isIn && (usageType == 1
+                        || (usageType == 0 && currentAs.endpointOut > 0 && maxPkt <= 8))) {
                     // Isochronous IN explicit feedback endpoint
                     currentAs.endpointFeedback = epAddr;
                     currentAs.feedbackMaxPacketSize = maxPkt;
@@ -524,29 +531,38 @@ public final class UsbAudioDescriptorParser {
             }
         }
 
-        // Resolve playback FeatureUnit by walking the AudioControl topology graph:
-        // 1. Prefer a FeatureUnit along a path between playbackTerminalId (USB Streaming IN)
-        //    and a non-USB OutputTerminal (Headphones / Speaker / Line Out, wTerminalType != 0x0101).
-        FeatureUnitInfo playbackFu = findPlaybackFeatureUnit(
-                playbackTerminalId, outputTerminalType, outputTerminalSource, unitSources, featureUnitsById, featureUnits);
+        Map<Integer, FeatureUnitInfo> unitsByTerminal = new HashMap<>();
+        for (AltSettingInfo alt : playbackAlts) {
+            if (alt.terminalLink > 0 && !unitsByTerminal.containsKey(alt.terminalLink)) {
+                FeatureUnitInfo unit = findPlaybackFeatureUnit(alt.terminalLink, outputTerminalType,
+                        outputTerminalSource, unitSources, featureUnitsById, featureUnits);
+                if (unit != null) unitsByTerminal.put(alt.terminalLink, unit);
+            }
+        }
+        FeatureUnitInfo playbackFu = unitsByTerminal.get(playbackTerminalId);
+        if (playbackFu == null) {
+            // Some devices omit the AS terminal link. Preserve the primary output fallback.
+            for (Map.Entry<Integer, Integer> out : outputTerminalSource.entrySet()) {
+                if (Integer.valueOf(0x0101).equals(outputTerminalType.get(out.getKey()))) continue;
+                FeatureUnitInfo unit = featureUnitsById.get(out.getValue());
+                if (unit != null && unit.supportsVolume()) {
+                    playbackFu = unit;
+                    break;
+                }
+            }
+        }
 
         int finalUacVersion = acUacVersion;
         if (finalUacVersion == 0 && !playbackAlts.isEmpty()) {
             finalUacVersion = playbackAlts.get(0).uacVersion;
-        }
-        if (acInterfaceId < 0 && !playbackAlts.isEmpty()) {
-            acInterfaceId = 0;
         }
 
         return new ParsedUsbAudioDevice(
                 finalUacVersion,
                 acInterfaceId,
                 clocksByTerminal,
-                playbackFu != null ? playbackFu.unitId : -1,
-                playbackFu != null && playbackFu.masterMute,
-                playbackFu != null && playbackFu.perChannelMute,
-                playbackFu != null && playbackFu.masterVolume,
-                playbackFu != null && playbackFu.perChannelVolume,
+                unitsByTerminal,
+                playbackFu,
                 playbackAlts
         );
     }
@@ -592,13 +608,6 @@ public final class UsbAudioDescriptorParser {
             }
         }
 
-        // 3. Any FeatureUnit feeding a non-USB OutputTerminal (even if terminalLink was omitted)
-        for (Map.Entry<Integer, Integer> outEntry : outputTerminalSource.entrySet()) {
-            Integer outType = outputTerminalType.get(outEntry.getKey());
-            if (outType != null && outType == 0x0101) continue;
-            FeatureUnitInfo fu = featureUnitsById.get(outEntry.getValue());
-            if (fu != null && fu.supportsVolume()) return fu;
-        }
         return null;
     }
 
@@ -682,37 +691,84 @@ public final class UsbAudioDescriptorParser {
      * supported sample rates (Hz), sorted and deduplicated.
      */
     public static int[] parseUac2SampleRateRange(byte[] response, int length) {
-        if (response == null || length < 2 || length > response.length) {
-            return new int[0];
-        }
-        int numSubRanges = le16(response, 0);
-        if (numSubRanges <= 0) return new int[0];
+        return parseUac2RateTable(response, length).discreteRates();
+    }
 
-        List<Integer> rates = new ArrayList<>();
-        int off = 2;
-        for (int s = 0; s < numSubRanges && off + 12 <= length; s++, off += 12) {
-            int minHz = le32(response, off);
-            int maxHz = le32(response, off + 4);
-            int resHz = le32(response, off + 8);
-            if (minHz <= 0 || maxHz < minHz) continue;
-            if (minHz == maxHz || resHz <= 0) {
-                rates.add(minHz);
-                if (maxHz != minHz) rates.add(maxHz);
-            } else {
-                for (int std : STANDARD_SAMPLE_RATES) {
-                    if (std >= minHz && std <= maxHz && ((std - minHz) % resHz == 0)) {
-                        rates.add(std);
+    static final class Uac2RateTable {
+        private final List<Subrange> ranges;
+        final boolean complete;
+
+        Uac2RateTable(List<Subrange> ranges, boolean complete) {
+            this.ranges = ranges;
+            this.complete = complete;
+        }
+
+        boolean supportsRate(int rate) {
+            for (Subrange range : ranges) {
+                if (range.contains(rate)) return true;
+            }
+            return false;
+        }
+
+        boolean rulesOut(int rate) {
+            return complete && !supportsRate(rate);
+        }
+
+        int maxRateHz() {
+            int max = 0;
+            for (Subrange range : ranges) max = Math.max(max, range.max);
+            return max;
+        }
+
+        int[] discreteRates() {
+            List<Integer> rates = new ArrayList<>();
+            for (Subrange range : ranges) {
+                int previousCount = rates.size();
+                if (range.min != range.max && range.resolution > 0) {
+                    for (int rate : STANDARD_SAMPLE_RATES) {
+                        if (range.contains(rate)) rates.add(rate);
                     }
                 }
-                if (rates.isEmpty()) {
-                    rates.add(minHz);
-                    rates.add(maxHz);
+                if (rates.size() == previousCount) {
+                    rates.add(range.min);
+                    if (range.min != range.max) rates.add(range.max);
                 }
             }
+            int[] out = new int[rates.size()];
+            for (int i = 0; i < rates.size(); i++) out[i] = rates.get(i);
+            return AudioQualityModels.sanitizeSampleRates(out);
         }
-        int[] out = new int[rates.size()];
-        for (int i = 0; i < rates.size(); i++) out[i] = rates.get(i);
-        return AudioQualityModels.sanitizeSampleRates(out);
+    }
+
+    private static final class Subrange {
+        final int min, max, resolution;
+
+        Subrange(int min, int max, int resolution) {
+            this.min = min;
+            this.max = max;
+            this.resolution = resolution;
+        }
+
+        boolean contains(int rate) {
+            return rate >= min && rate <= max && (resolution == 0 || (rate - min) % resolution == 0);
+        }
+    }
+
+    static Uac2RateTable parseUac2RateTable(byte[] response, int length) {
+        if (response == null || length < 2 || length > response.length) {
+            return new Uac2RateTable(Collections.emptyList(), false);
+        }
+        int declared = le16(response, 0);
+        boolean complete = declared > 0 && length >= 2 + declared * 12;
+        List<Subrange> ranges = new ArrayList<>();
+        for (int i = 0, off = 2; i < declared && off + 12 <= length; i++, off += 12) {
+            int min = le32(response, off);
+            int max = le32(response, off + 4);
+            int res = le32(response, off + 8);
+            if (min > 0 && max >= min && res >= 0) ranges.add(new Subrange(min, max, res));
+            else complete = false;
+        }
+        return new Uac2RateTable(ranges, complete);
     }
 
     /**

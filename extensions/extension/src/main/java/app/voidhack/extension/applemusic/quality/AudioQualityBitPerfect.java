@@ -11,12 +11,15 @@ import android.media.AudioTrack;
 import android.os.Build;
 import android.util.Log;
 
+import app.voidhack.extension.applemusic.quality.AudioQualityModels.MixerAttempt;
+
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Implements Android 14+ official USB Exclusive Bit-Perfect audio output
@@ -42,6 +45,39 @@ public final class AudioQualityBitPerfect {
     private static volatile AudioAttributes lastConfiguredAttrs;
     private static volatile AudioDeviceInfo lastConfiguredUsbDevice;
 
+    private static final AtomicLong configGeneration = new AtomicLong();
+    private static volatile MixerAttempt lastAttempt = MixerAttempt.NONE;
+
+    static MixerAttempt getLastAttemptForDevice(int deviceId) {
+        return lastAttempt.forConfiguration(deviceId, configGeneration.get());
+    }
+
+    static void onPlaybackConfigurationChanged() {
+        configGeneration.incrementAndGet();
+    }
+
+    static long currentConfigGeneration() {
+        return configGeneration.get();
+    }
+
+    static int getLastAttemptOutcomeForDevice(int deviceId) {
+        return getLastAttemptForDevice(deviceId).outcome;
+    }
+
+    static int getLastAttemptSampleRateHz() {
+        MixerAttempt attempt = lastAttempt;
+        return attempt.forConfiguration(attempt.deviceId, configGeneration.get()).sampleRateHz;
+    }
+
+    static int getLastAttemptBitDepth() {
+        MixerAttempt attempt = lastAttempt;
+        return attempt.forConfiguration(attempt.deviceId, configGeneration.get()).bitDepth;
+    }
+
+    static AudioAttributes getLastConfiguredAudioAttributes() {
+        return lastConfiguredAttrs;
+    }
+
     private AudioQualityBitPerfect() {}
 
     static void initialize(Context context) {
@@ -58,7 +94,7 @@ public final class AudioQualityBitPerfect {
         return exclusiveUsbEnabled;
     }
 
-    static void setExclusiveUsbEnabled(Context context, boolean enabled) {
+    static synchronized void setExclusiveUsbEnabled(Context context, boolean enabled) {
         if (context != null) {
             appContext = context.getApplicationContext();
         }
@@ -105,9 +141,10 @@ public final class AudioQualityBitPerfect {
         }
     }
 
-    static void onUsbDeviceRemoved(AudioDeviceInfo removed) {
+    static synchronized void onUsbDeviceRemoved(AudioDeviceInfo removed) {
         AudioDeviceInfo prev = lastConfiguredUsbDevice;
-        if (prev != null && (removed == null || prev.getId() == removed.getId())) {
+        if (removed == null || (prev != null && prev.getId() == removed.getId())
+                || lastAttempt.deviceId == removed.getId()) {
             clearPreferredMixerSafely();
             requestReconfigure();
         }
@@ -126,122 +163,112 @@ public final class AudioQualityBitPerfect {
             return Collections.emptyList();
         }
         try {
-            List<AudioMixerAttributes> attrsList = am.getSupportedMixerAttributes(device);
-            if (attrsList == null || attrsList.isEmpty()) {
-                return Collections.emptyList();
-            }
-            List<AudioQualityModels.UsbMixerOption> result = new ArrayList<>(attrsList.size());
-            for (AudioMixerAttributes attrs : attrsList) {
-                if (attrs == null) continue;
-                AudioFormat fmt = attrs.getFormat();
-                if (fmt == null) continue;
-                result.add(new AudioQualityModels.UsbMixerOption(
-                        attrs.getMixerBehavior() == AudioMixerAttributes.MIXER_BEHAVIOR_BIT_PERFECT,
-                        fmt.getEncoding(),
-                        fmt.getSampleRate(),
-                        fmt.getChannelMask()
-                ));
-            }
-            return result;
+            return toMixerOptions(am.getSupportedMixerAttributes(device));
         } catch (Throwable t) {
             Log.w(TAG, "Failed to query supported USB mixer attributes", t);
             return Collections.emptyList();
         }
     }
 
+    private static List<AudioQualityModels.UsbMixerOption> toMixerOptions(List<AudioMixerAttributes> attributes) {
+        if (attributes == null || attributes.isEmpty()) return Collections.emptyList();
+        List<AudioQualityModels.UsbMixerOption> options = new ArrayList<>(attributes.size());
+        for (AudioMixerAttributes attr : attributes) {
+            if (attr == null || attr.getFormat() == null) continue;
+            AudioFormat f = attr.getFormat();
+            options.add(new AudioQualityModels.UsbMixerOption(
+                    attr.getMixerBehavior() == AudioMixerAttributes.MIXER_BEHAVIOR_BIT_PERFECT,
+                    f.getEncoding(), f.getSampleRate(), f.getChannelMask()));
+        }
+        return options;
+    }
+
     /**
      * Hooked into DefaultAudioSink$Configuration.createAudioTrackV21().
      * Attempts to configure Android 14+ MIXER_BEHAVIOR_BIT_PERFECT (or high-res USB preferred mixer)
-     * on the active USB DAC and open an exact-matching integer PCM AudioTrack.
+     * on the active USB DAC and open an exact-matching PCM AudioTrack.
      * Returns null on any unsupported condition or error so Apple Music falls back cleanly.
      */
-    public static AudioTrack tryCreateBitPerfectAudioTrack(
+    public static synchronized AudioTrack tryCreateBitPerfectAudioTrack(
             AudioAttributes audioAttributes,
             int sampleRateHz,
             int channelMask,
             int exoOutputEncoding,
             int exoBufferSizeBytes,
             int audioSessionId) {
-        if (Build.VERSION.SDK_INT < 34) return null;
+        // The initialization hook reports this same sink format after the fallback track opens.
+        long generation = AudioQualityMonitor.onSinkConfiguration(true, sampleRateHz, exoOutputEncoding, channelMask);
+        int sourceBits = AudioQualityMonitor.getCurrentSourceBitDepth(exoOutputEncoding);
+        String request = "rate=" + sampleRateHz + " mask=0x" + Integer.toHexString(channelMask)
+                + " encoding=" + exoOutputEncoding + " bits=" + sourceBits;
+        if (Build.VERSION.SDK_INT < 34) {
+            Log.i(TAG, "Preferred mixer needs Android 14: " + request);
+            return null;
+        }
         Context ctx = appContext;
         if (ctx == null || !isExclusiveUsbEnabled(ctx) || UsbDirectAudioEngine.isEnabled(ctx)) {
             clearPreferredMixerSafely();
+            String reason = ctx == null ? "Missing application context"
+                    : (exclusiveUsbEnabled ? "USB Direct enabled" : "USB preferred mixer disabled");
+            Log.i(TAG, reason + ": " + request);
             return null;
         }
         if (audioAttributes == null || audioAttributes.getUsage() != AudioAttributes.USAGE_MEDIA) {
+            Log.i(TAG, "Missing media audio attributes: " + request);
             return null;
         }
-        if (sampleRateHz <= 0 || channelMask == 0) return null;
-
         AudioManager am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
-        if (am == null) return null;
-
+        if (am == null) {
+            clearPreferredMixerSafely();
+            Log.w(TAG, "AudioManager unavailable: " + request);
+            return null;
+        }
         AudioDeviceInfo usbDevice = findActiveUsbOutputDevice(am, audioAttributes);
         if (usbDevice == null) {
             clearPreferredMixerSafely();
+            Log.i(TAG, "No routed USB output: " + request);
             return null;
         }
 
+        int deviceId = usbDevice.getId();
+        MixerAttempt attempt = new MixerAttempt(deviceId, generation, false, AudioQualityModels.USB_MIXER_ATTEMPT_NONE,
+                sampleRateHz, sourceBits);
+        request += " device=" + deviceId;
         List<AudioMixerAttributes> rawSupported;
         try {
             rawSupported = am.getSupportedMixerAttributes(usbDevice);
-        } catch (Throwable t) {
-            Log.w(TAG, "getSupportedMixerAttributes failed", t);
-            return null;
+        } catch (Throwable e) {
+            return mixerFallback(attempt, AudioQualityModels.USB_MIXER_ATTEMPT_FORMAT_UNSUPPORTED,
+                    "getSupportedMixerAttributes threw: " + request, e);
         }
-        if (rawSupported == null || rawSupported.isEmpty()) {
-            clearPreferredMixerSafely();
-            return null;
-        }
-
-        List<AudioQualityModels.UsbMixerOption> options = new ArrayList<>(rawSupported.size());
-        for (AudioMixerAttributes attr : rawSupported) {
-            if (attr == null || attr.getFormat() == null) continue;
-            AudioFormat f = attr.getFormat();
-            options.add(new AudioQualityModels.UsbMixerOption(
-                    attr.getMixerBehavior() == AudioMixerAttributes.MIXER_BEHAVIOR_BIT_PERFECT,
-                    f.getEncoding(),
-                    f.getSampleRate(),
-                    f.getChannelMask()
-            ));
-        }
-
-        int sourceBits = AudioQualityMonitor.getCurrentSourceBitDepth(exoOutputEncoding);
+        request += " rawSupported=" + rawSupported;
         AudioQualityModels.UsbMixerOption chosenOpt = AudioQualityModels.selectBestUsbMixerOption(
-                options, sampleRateHz, channelMask, sourceBits, true);
-        if (chosenOpt == null) {
-            clearPreferredMixerSafely();
-            return null;
+                toMixerOptions(rawSupported), sampleRateHz, channelMask, sourceBits, exoOutputEncoding, true);
+        if (chosenOpt == null || channelMask == 0 || AudioQualityModels.bytesPerSample(exoOutputEncoding) <= 0) {
+            return mixerFallback(attempt, AudioQualityModels.USB_MIXER_ATTEMPT_FORMAT_UNSUPPORTED,
+                    "No matching USB mixer profile: " + request, null);
         }
 
-        if (!AudioQualityModels.canConvertPcmLosslessly(exoOutputEncoding, chosenOpt.encoding)) {
-            clearPreferredMixerSafely();
-            return null;
-        }
-
+        attempt = new MixerAttempt(deviceId, generation, chosenOpt.bitPerfect, AudioQualityModels.USB_MIXER_ATTEMPT_NONE,
+                sampleRateHz, sourceBits);
         AudioMixerAttributes matchedPlatformAttr = findExactPlatformAttribute(rawSupported, chosenOpt);
         if (matchedPlatformAttr == null) {
-            AudioFormat builtFmt = new AudioFormat.Builder()
-                    .setEncoding(chosenOpt.encoding)
-                    .setSampleRate(chosenOpt.sampleRateHz)
-                    .setChannelMask(chosenOpt.channelMask != 0 ? chosenOpt.channelMask : channelMask)
-                    .build();
-            matchedPlatformAttr = new AudioMixerAttributes.Builder(builtFmt)
-                    .setMixerBehavior(chosenOpt.bitPerfect
-                            ? AudioMixerAttributes.MIXER_BEHAVIOR_BIT_PERFECT
-                            : AudioMixerAttributes.MIXER_BEHAVIOR_DEFAULT)
-                    .build();
+            return mixerFallback(attempt, AudioQualityModels.USB_MIXER_ATTEMPT_FORMAT_UNSUPPORTED,
+                    "Selected profile absent from platform attributes: " + request, null);
         }
-
-        boolean applied = false;
-        try {
-            applied = am.setPreferredMixerAttributes(audioAttributes, usbDevice, matchedPlatformAttr);
-        } catch (Throwable t) {
-            Log.w(TAG, "setPreferredMixerAttributes threw", t);
-        }
-        if (!applied) {
+        request += " selected=" + matchedPlatformAttr;
+        if (lastConfiguredUsbDevice != null && (lastConfiguredUsbDevice.getId() != deviceId
+                || !audioAttributes.equals(lastConfiguredAttrs))) {
             clearPreferredMixerSafely();
-            return null;
+        }
+        try {
+            if (!am.setPreferredMixerAttributes(audioAttributes, usbDevice, matchedPlatformAttr)) {
+                return mixerFallback(attempt, AudioQualityModels.USB_MIXER_ATTEMPT_SETTER_REJECTED,
+                        "setPreferredMixerAttributes returned false: " + request, null);
+            }
+        } catch (Throwable e) {
+            return mixerFallback(attempt, AudioQualityModels.USB_MIXER_ATTEMPT_SETTER_REJECTED,
+                    "setPreferredMixerAttributes threw: " + request, e);
         }
 
         lastConfiguredAttrs = audioAttributes;
@@ -252,20 +279,20 @@ public final class AudioQualityBitPerfect {
         if (channelCount <= 0) channelCount = 2;
         int srcSampleBytes = AudioQualityModels.bytesPerSample(exoOutputEncoding);
         int dstSampleBytes = AudioQualityModels.bytesPerSample(targetFormat.getEncoding());
-        if (srcSampleBytes <= 0 || dstSampleBytes <= 0) {
-            clearPreferredMixerSafely();
-            return null;
-        }
         int srcFrameSize = srcSampleBytes * channelCount;
         int dstFrameSize = dstSampleBytes * channelCount;
 
-        int minBuf = AudioTrack.getMinBufferSize(
-                targetFormat.getSampleRate(),
-                targetFormat.getChannelMask(),
-                targetFormat.getEncoding());
+        int minBuf;
+        try {
+            minBuf = AudioTrack.getMinBufferSize(targetFormat.getSampleRate(),
+                    targetFormat.getChannelMask(), targetFormat.getEncoding());
+        } catch (Throwable e) {
+            return mixerFallback(attempt, AudioQualityModels.USB_MIXER_ATTEMPT_TRACK_FAILED,
+                    "getMinBufferSize threw: " + request, e);
+        }
         if (minBuf <= 0) {
-            clearPreferredMixerSafely();
-            return null;
+            return mixerFallback(attempt, AudioQualityModels.USB_MIXER_ATTEMPT_TRACK_FAILED,
+                    "getMinBufferSize returned " + minBuf + ": " + request, null);
         }
         long scaledBuf = ((long) Math.max(exoBufferSizeBytes, srcFrameSize) * dstFrameSize) / srcFrameSize;
         int targetBuf = (int) Math.max((long) minBuf * 2L, scaledBuf);
@@ -284,8 +311,8 @@ public final class AudioQualityBitPerfect {
             track = builder.build();
             if (track.getState() != AudioTrack.STATE_INITIALIZED) {
                 track.release();
-                clearPreferredMixerSafely();
-                return null;
+                return mixerFallback(attempt, AudioQualityModels.USB_MIXER_ATTEMPT_TRACK_FAILED,
+                        "AudioTrack not initialized: " + request, null);
             }
             activeSession = new ActiveTrackSession(
                     track,
@@ -294,20 +321,27 @@ public final class AudioQualityBitPerfect {
                     channelCount,
                     chosenOpt.bitPerfect
             );
+            lastAttempt = attempt.withOutcome(AudioQualityModels.USB_MIXER_ATTEMPT_ACTIVE);
             Log.i(TAG, "Opened USB " + (chosenOpt.bitPerfect ? "BIT-PERFECT" : "PREFERRED-MIXER")
-                    + " AudioTrack: " + targetFormat.getSampleRate() + " Hz, enc=" + targetFormat.getEncoding());
+                    + " AudioTrack: " + request);
             return track;
         } catch (Throwable t) {
-            Log.w(TAG, "Failed to build bit-perfect AudioTrack; falling back to default", t);
             if (track != null) {
                 try {
                     track.release();
                 } catch (Throwable ignored) {
                 }
             }
-            clearPreferredMixerSafely();
-            return null;
+            return mixerFallback(attempt, AudioQualityModels.USB_MIXER_ATTEMPT_TRACK_FAILED,
+                    "AudioTrack creation failed: " + request, t);
         }
+    }
+
+    private static AudioTrack mixerFallback(MixerAttempt attempt, int outcome, String message, Throwable cause) {
+        Log.w(TAG, message, cause);
+        clearPreferredMixerSafely();
+        lastAttempt = attempt.withOutcome(outcome);
+        return null;
     }
 
     /**
@@ -374,6 +408,7 @@ public final class AudioQualityBitPerfect {
     }
 
     private static void clearPreferredMixerSafely() {
+        lastAttempt = MixerAttempt.NONE;
         AudioAttributes attrs = lastConfiguredAttrs;
         AudioDeviceInfo dev = lastConfiguredUsbDevice;
         lastConfiguredAttrs = null;
@@ -424,7 +459,8 @@ public final class AudioQualityBitPerfect {
             this.srcFrameSize = AudioQualityModels.bytesPerSample(srcEncoding) * channelCount;
             this.dstFrameSize = AudioQualityModels.bytesPerSample(dstEncoding) * channelCount;
             this.bitPerfect = bitPerfect;
-            this.needsConversion = srcEncoding != dstEncoding;
+            this.needsConversion = AudioQualityModels.normalizePcmEncoding(srcEncoding)
+                    != AudioQualityModels.normalizePcmEncoding(dstEncoding);
         }
 
         int writeConverted(ByteBuffer src, int sizeBytes) {

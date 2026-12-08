@@ -5,6 +5,7 @@ import org.junit.Test;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -13,6 +14,76 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 public class Uac2ClockTest {
+    @Test
+    public void checksContinuousAndSteppedSubrangesAtTheSelectedClock() {
+        ByteBuffer reply = ByteBuffer.allocate(26).order(ByteOrder.LITTLE_ENDIAN);
+        reply.putShort((short) 2).putInt(8000).putInt(96000).putInt(1)
+                .putInt(100000).putInt(160000).putInt(10000);
+        UsbAudioDescriptorParser.Uac2RateTable table = new Uac2Clock(3, 7, 1).queryRateTable(
+                (type, request, value, index, data, length, timeout) -> {
+                    assertEquals(0x703, index);
+                    System.arraycopy(reply.array(), 0, data, 0, reply.capacity());
+                    return reply.capacity();
+                });
+        assertTrue(table.complete);
+        assertTrue(table.supportsRate(32_000));
+        assertTrue(table.supportsRate(32_001));
+        assertTrue(table.supportsRate(110_000));
+        assertTrue(table.rulesOut(110_001));
+        assertTrue(table.rulesOut(96_001));
+        assertEquals(160_000, table.maxRateHz());
+    }
+
+    @Test
+    public void truncatedRangeDefersUnlistedRateToCurrentRateVerification() {
+        Uac2Clock clock = new Uac2Clock(0, 1, 1);
+        Uac2Clock.ControlTransfer device = (type, request, value, index, data, length, timeout) -> {
+            if (request == 1) return replyRate(data, 32_000);
+            return ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN)
+                    .putShort((short) 2).putInt(48_000).putInt(48_000).putInt(0).position();
+        };
+        UsbAudioDescriptorParser.Uac2RateTable table = clock.queryRateTable(device);
+        assertFalse(table.complete);
+        assertTrue(table.supportsRate(48_000));
+        assertFalse(table.rulesOut(32_000));
+        assertTrue(clock.confirmsRate(device, 32_000));
+    }
+
+    @Test
+    public void readsRatesBeyondTheFirst256BytesOfRange() {
+        int count = 22;
+        ByteBuffer reply = ByteBuffer.allocate(2 + count * 12).order(ByteOrder.LITTLE_ENDIAN);
+        reply.putShort((short) count);
+        for (int i = 0; i < count; i++) {
+            int rate = i == count - 1 ? 192_000 : 48_000;
+            reply.putInt(rate).putInt(rate).putInt(0);
+        }
+        Uac2Clock clock = new Uac2Clock(2, 5, 0x01);
+        int[] rates = clock.queryRates((type, request, value, index, data, length, timeout) -> {
+            assertEquals(0x02, request);
+            int copied = Math.min(length, reply.capacity());
+            System.arraycopy(reply.array(), 0, data, 0, copied);
+            return copied;
+        });
+        assertArrayEquals(new int[]{48_000, 192_000}, rates);
+    }
+
+    @Test
+    public void capsOversizedRangeAndFallsBackIfSecondTransferFails() {
+        Uac2Clock clock = new Uac2Clock(0, 1, 0x01);
+        int[] lengths = new int[2];
+        int[] calls = {0};
+        int[] rates = clock.queryRates((type, request, value, index, data, length, timeout) -> {
+            lengths[calls[0]++] = length;
+            if (length > 256) return -1;
+            ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN)
+                    .putShort((short) 0xffff).putInt(48_000).putInt(48_000).putInt(0);
+            return length;
+        });
+        assertArrayEquals(new int[]{256, 4096}, lengths);
+        assertArrayEquals(new int[0], rates);
+    }
+
     @Test
     public void writableClockRequiresSuccessfulSetAndMatchingCurrentRate() {
         Uac2Clock clock = new Uac2Clock(2, 5, 0x03);
@@ -70,6 +141,32 @@ public class Uac2ClockTest {
             fail("Clock descriptor has no Sample Rate control");
             return -1;
         }, 96_000));
+    }
+
+    @Test
+    public void independentPlaybackTerminalsUseTheirOwnRateRanges() {
+        UsbAudioDescriptorParser.ParsedUsbAudioDevice parsed = UsbAudioDescriptorParser.parse(bytes(
+                9, 4, 0, 0, 0, 1, 1, 0x20, 0,
+                8, 0x24, 0x0A, 5, 1, 1, 0, 0,
+                8, 0x24, 0x0A, 6, 1, 1, 0, 0,
+                17, 0x24, 2, 1, 1, 1, 0, 5, 2, 3, 0, 0, 0, 0, 0, 0, 0,
+                17, 0x24, 2, 2, 1, 1, 0, 6, 2, 3, 0, 0, 0, 0, 0, 0, 0,
+                9, 4, 1, 1, 1, 1, 2, 0x20, 0,
+                16, 0x24, 1, 1, 0, 1, 1, 0, 0, 0, 2, 3, 0, 0, 0, 0,
+                6, 0x24, 2, 1, 2, 16,
+                7, 5, 1, 5, 0, 3, 1,
+                9, 4, 2, 1, 1, 1, 2, 0x20, 0,
+                16, 0x24, 1, 2, 0, 1, 1, 0, 0, 0, 2, 3, 0, 0, 0, 0,
+                6, 0x24, 2, 1, 3, 24,
+                7, 5, 2, 5, 0, 3, 1));
+        assertNull(parsed.commonPlaybackClock());
+        Uac2Clock.ControlTransfer transfer = (type, request, value, index, data, length, timeout) -> {
+            int rate = index == 0x500 ? 48_000 : 96_000;
+            return ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN)
+                    .putShort((short) 1).putInt(rate).putInt(rate).putInt(0).position();
+        };
+        assertTrue(parsed.clockFor(parsed.playbackAltSettings.get(0)).queryRateTable(transfer).rulesOut(96_000));
+        assertTrue(parsed.clockFor(parsed.playbackAltSettings.get(1)).queryRateTable(transfer).supportsRate(96_000));
     }
 
     @Test

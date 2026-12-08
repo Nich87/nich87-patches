@@ -58,10 +58,25 @@ final class Uac2Clock {
     }
 
     int[] queryRates(ControlTransfer transfer) {
-        if (frequencyAccess != READ_ONLY && frequencyAccess != READ_WRITE) return new int[0];
+        return queryRateTable(transfer).discreteRates();
+    }
+
+    UsbAudioDescriptorParser.Uac2RateTable queryRateTable(ControlTransfer transfer) {
+        if (frequencyAccess != READ_ONLY && frequencyAccess != READ_WRITE) {
+            return UsbAudioDescriptorParser.parseUac2RateTable(null, 0);
+        }
         byte[] data = new byte[256];
         int length = transfer.transfer(INTERFACE_TO_HOST, RANGE, SAMPLE_RATE, index,
                 data, data.length, TIMEOUT_MS);
-        return UsbAudioDescriptorParser.parseUac2SampleRateRange(data, length);
+        if (length == data.length) {
+            int subRanges = (data[0] & 0xff) | ((data[1] & 0xff) << 8);
+            int expectedLength = 2 + subRanges * 12;
+            if (expectedLength > length) {
+                data = new byte[Math.min(expectedLength, 4096)];
+                length = transfer.transfer(INTERFACE_TO_HOST, RANGE, SAMPLE_RATE, index,
+                        data, data.length, TIMEOUT_MS);
+            }
+        }
+        return UsbAudioDescriptorParser.parseUac2RateTable(data, length);
     }
 }
