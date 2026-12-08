@@ -1,3 +1,9 @@
+## [1.12.0-dev.12](https://github.com/Nich87/nich87-patches/compare/v1.12.0-dev.11...v1.12.0-dev.12) (2026-12-08)
+
+### ✨ New Features
+
+* Support Apple Music 7.1.0-beta ([266ff72](https://github.com/Nich87/nich87-patches/commit/266ff728e2353542a5c45193776d95e16247ea32))
+
 ## [1.12.0-dev.11](https://github.com/Nich87/nich87-patches/compare/v1.12.0-dev.10...v1.12.0-dev.11) (2026-12-08)
 
 ### 🐛 Bug Fixes

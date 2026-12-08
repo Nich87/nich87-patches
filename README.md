@@ -48,7 +48,7 @@ https://github.com/user-attachments/assets/85db8424-fd96-4523-a3c8-d5f4a4a7e504
 ## Patches
 
 <!-- PATCHES_START EXPANDED -->
-> **[v1.12.0-dev.11](https://github.com/Nich87/nich87-patches/releases/tag/v1.12.0-dev.11)**&nbsp;&nbsp;•&nbsp;&nbsp;`dev`&nbsp;&nbsp;•&nbsp;&nbsp;25 patches total
+> **[v1.12.0-dev.12](https://github.com/Nich87/nich87-patches/releases/tag/v1.12.0-dev.12)**&nbsp;&nbsp;•&nbsp;&nbsp;`dev`&nbsp;&nbsp;•&nbsp;&nbsp;25 patches total
 <details open>
 <summary>📦 Apple Music&nbsp;&nbsp;•&nbsp;&nbsp;23 patches</summary>
 <br>
@@ -57,8 +57,8 @@ https://github.com/user-attachments/assets/85db8424-fd96-4523-a3c8-d5f4a4a7e504
 
 **🎯 Supported versions:**
 
-| 7.0.0 | 7.0.1 | 7.0.2 | 7.0.3 |
-| :---: | :---: | :---: | :---: |
+| 7.0.0 | 7.0.1 | 7.0.2 | 7.0.3 | 7.1.0-beta |
+| :---: | :---: | :---: | :---: | :---: |
 
 | 💊&nbsp;Patch | 📜&nbsp;Description | ⚙️&nbsp;Options |
 |----------|----------------|-----------|
