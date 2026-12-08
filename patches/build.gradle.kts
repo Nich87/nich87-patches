@@ -197,7 +197,8 @@ tasks.named<JavaCompile>("compileTestJava") {
         include("TranslationClient.java")
     })
     source(project(":extensions:sing-runtime").fileTree("src/main/java/app/voidhack/extension/applemusic/sing") {
-        include("SingBackendPolicy.java", "StereoResampler.java", "MdxSpectrum.java", "MultichannelMixer.java")
+        include("SingBackendPolicy.java", "StereoResampler.java", "MdxSpectrum.java", "MultichannelMixer.java",
+            "SingModelFiles.java", "SingPanelState.java")
     })
 }
 

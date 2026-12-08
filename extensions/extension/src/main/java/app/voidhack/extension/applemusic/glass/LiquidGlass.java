@@ -121,7 +121,7 @@ public final class LiquidGlass {
         return id == 0 ? null : root.findViewById(id);
     }
 
-    static View currentPlayerPage(View host) {
+    public static View currentPlayerPage(View host) {
         if (host instanceof ViewGroup pages) {
             for (int i = pages.getChildCount() - 1; i >= 0; i--) {
                 View page = pages.getChildAt(i);

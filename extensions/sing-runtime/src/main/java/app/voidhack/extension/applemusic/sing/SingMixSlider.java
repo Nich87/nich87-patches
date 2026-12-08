@@ -7,6 +7,7 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -66,11 +67,11 @@ final class SingMixSlider extends View {
         this.fillColor = fillColor;
         density = getResources().getDisplayMetrics().density;
         boolean tablet = getResources().getConfiguration().smallestScreenWidthDp >= 600;
-        restingSize = dp(tablet ? 48 : 36);
-        touchSize = dp(tablet ? 56 : 48);
-        activeHeight = dp(tablet ? 92 : 78);
-        expandedWidth = dp(tablet ? 84 : 72);
-        expandedHeight = dp(tablet ? 176 : 156);
+        restingSize = dp(tablet ? 50 : 36);
+        touchSize = dp(tablet ? 58 : 48);
+        activeHeight = dp(tablet ? 96 : 78);
+        expandedWidth = dp(tablet ? 88 : 72);
+        expandedHeight = dp(tablet ? 184 : 156);
         touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
         lightMic = context.getDrawable(icon).mutate();
         lightMic.setTint(fillColor);
@@ -197,8 +198,8 @@ final class SingMixSlider extends View {
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 pointer = event.getPointerId(0);
-                startX = event.getRawX();
-                startY = event.getRawY();
+                startX = rawX(event, 0);
+                startY = rawY(event, 0);
                 startMix = mix;
                 moved = false;
                 setPressed(true);
@@ -217,7 +218,7 @@ final class SingMixSlider extends View {
                     int replacement = lifted == 0 ? 1 : 0;
                     pointer = event.getPointerId(replacement);
                     startY = rawY(event, replacement);
-                    startX = event.getRawX() + event.getX(replacement) - event.getX();
+                    startX = rawX(event, replacement);
                     startMix = mix;
                 }
                 return true;
@@ -236,25 +237,41 @@ final class SingMixSlider extends View {
         }
     }
 
+    private static float rawX(MotionEvent event, int index) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) return event.getRawX(index);
+        return event.getRawX() + (event.getX(index) - event.getX(0));
+    }
+
     private static float rawY(MotionEvent event, int index) {
-        return event.getRawY() + event.getY(index) - event.getY();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) return event.getRawY(index);
+        return event.getRawY() + (event.getY(index) - event.getY(0));
     }
 
     private void updatePointer(MotionEvent event) {
         int index = event.findPointerIndex(pointer);
         if (index < 0) return;
-        float delta = startY - rawY(event, index);
+        float y = rawY(event, index);
+        float delta = startY - y;
         if (Math.abs(delta) > touchSlop) {
             moved = true;
             if (available && !dragging) {
                 dragging = true;
                 updateShape();
+                fill = targetFill();
             }
         }
-        if (Math.abs(event.getRawX() + event.getX(index) - event.getX() - startX) > touchSlop) moved = true;
+        if (Math.abs(rawX(event, index) - startX) > touchSlop) moved = true;
         if (dragging) {
-            int value = Math.round(startMix + delta * (MAX_MIX - MIN_MIX) / expandedHeight);
-            changeMix(Math.abs(value) < 4 ? 0 : value);
+            float value = startMix + delta * (MAX_MIX - MIN_MIX) / expandedHeight;
+            if (value < MIN_MIX || value > MAX_MIX) {
+                // Reverse immediately after dragging past an endpoint.
+                startY = y;
+                startMix = value < MIN_MIX ? MIN_MIX : MAX_MIX;
+                changeMix(startMix);
+            } else {
+                int rounded = Math.round(value);
+                changeMix(Math.abs(rounded) < 4 ? 0 : rounded);
+            }
         }
     }
 

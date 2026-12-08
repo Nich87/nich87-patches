@@ -19,6 +19,8 @@ import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import app.voidhack.extension.applemusic.sing.SingPanelState.Panel;
+
 import java.util.concurrent.ConcurrentHashMap;
 
 public final class SingControls {
@@ -28,6 +30,7 @@ public final class SingControls {
     private static final int SHEET_SURFACE = 0xf0262528;
     private static int lastActiveMix = -100;
     private static final ConcurrentHashMap<String, Integer> RESOURCE_IDS = new ConcurrentHashMap<>();
+    private static final SingPanelState<Control> PANEL_STATE = new SingPanelState<>();
     private static boolean preparationFailed;
 
     private SingControls() {}
@@ -82,8 +85,6 @@ public final class SingControls {
                 && (SingPlayback.isPreparing() || control.keepsControlsVisible());
     }
 
-    private enum Panel { MIX, SETUP, PREPARING, ERROR, FORMAT }
-
     private static final class Control implements View.OnAttachStateChangeListener,
             ViewTreeObserver.OnPreDrawListener {
         private final FrameLayout slot;
@@ -96,6 +97,7 @@ public final class SingControls {
         private final int platter;
         private final int foreground;
         private final Runnable refreshPanel = this::refreshPanel;
+        private boolean observingPreparation;
         private PopupWindow popup;
         private Panel panel;
         private boolean buttonSynced;
@@ -117,8 +119,12 @@ public final class SingControls {
             button.setContentDescription(text(context, "title"));
             button.setOnClickListener(view -> {
                 Panel mode = currentPanel();
-                if (mode == Panel.MIX) setMix(SingPlayback.mix() == 0 ? lastActiveMix : 0);
-                else openPanel(mode);
+                mode = PANEL_STATE.onTap(this, mode, mode == Panel.SETUP && SingPlayback.hasInstalledModel(context));
+                switch (mode) {
+                    case MIX -> setMix(SingPlayback.mix() == 0 ? lastActiveMix : 0);
+                    case PREPARING -> prepareModel();
+                    default -> openPanel(mode);
+                }
             });
             button.setOnMixChanged(this::setMix);
             button.setOnTrackingChanged(tracking -> {
@@ -147,20 +153,32 @@ public final class SingControls {
 
         @Override
         public void onViewDetachedFromWindow(View view) {
+            PANEL_STATE.cancelActivation(this);
             slot.getViewTreeObserver().removeOnPreDrawListener(this);
             closePanel(false);
+        }
+
+        private boolean isControlVisible() {
+            return isControlVisible(nativeVocal == null ? controls.getAlpha() : nativeVocal.getAlpha());
+        }
+
+        private boolean isControlVisible(float alpha) {
+            return controls.isShown() && controls.getAlpha() > 0.01f && alpha > 0.01f
+                    && (nativeVocal == null || nativeVocal.getVisibility() != View.VISIBLE)
+                    && (loading == null || loading.getVisibility() != View.VISIBLE);
         }
 
         @Override
         public boolean onPreDraw() {
             float alpha = nativeVocal == null ? controls.getAlpha() : nativeVocal.getAlpha();
-            boolean visible = controls.isShown() && controls.getAlpha() > 0.01f && alpha > 0.01f
-                    && (nativeVocal == null || nativeVocal.getVisibility() != View.VISIBLE)
-                    && (loading == null || loading.getVisibility() != View.VISIBLE);
+            boolean visible = isControlVisible(alpha);
             int visibility = visible ? View.VISIBLE : View.INVISIBLE;
             if (slot.getVisibility() != visibility) slot.setVisibility(visibility);
             if (slot.getAlpha() != alpha) slot.setAlpha(alpha);
-            if (!visible && popup != null) closePanel();
+            if (!visible) {
+                PANEL_STATE.cancelActivation(this);
+                if (popup != null) closePanel();
+            }
             syncButton();
             return true;
         }
@@ -183,17 +201,23 @@ public final class SingControls {
         }
 
         private Panel currentPanel() {
-            if (SingPlayback.isReady()) return SingPlayback.streamSupported() ? Panel.MIX : Panel.FORMAT;
-            if (SingPlayback.isPreparing()) return Panel.PREPARING;
-            return preparationFailed ? Panel.ERROR : Panel.SETUP;
+            return SingPanelState.current(SingPlayback.isReady(), SingPlayback.streamSupported(),
+                    SingPlayback.isPreparing(), preparationFailed);
         }
 
         private void refreshPanel() {
-            if (popup == null) return;
             Panel next = currentPanel();
-            if (next == Panel.MIX) closePanel();
-            else if (next != panel) openPanel(next);
-            else slot.postDelayed(refreshPanel, 400);
+            boolean visible = slot.isAttachedToWindow() && isControlVisible();
+            if (!visible) PANEL_STATE.cancelActivation(this);
+            boolean activate = visible && PANEL_STATE.consumeActivation(this, next);
+            if (next == Panel.MIX) {
+                closePanel();
+                if (activate && SingPlayback.mix() == 0) setMix(lastActiveMix);
+            } else if (popup != null) {
+                if (!visible) closePanel();
+                else if (next != panel) openPanel(next);
+                else slot.postDelayed(refreshPanel, 400);
+            }
         }
 
         private boolean keepsControlsVisible() {
@@ -221,7 +245,10 @@ public final class SingControls {
             window.setInputMethodMode(PopupWindow.INPUT_METHOD_NOT_NEEDED);
             window.setAnimationStyle(0);
             window.setOnDismissListener(() -> {
-                if (popup == window) releasePanel(true);
+                if (popup == window) {
+                    if (mode == Panel.PREPARING) PANEL_STATE.cancelActivation(this);
+                    releasePanel(true);
+                }
             });
             panel = mode;
             popup = window;
@@ -314,18 +341,23 @@ public final class SingControls {
         }
 
         private void prepareModel() {
-            if (SingPlayback.isPreparing()) return;
+            if (panel != Panel.PREPARING || popup == null || !popup.isShowing()) {
+                if (playerControls != null) playerControls.voidhackShowControls();
+                openPanel(Panel.PREPARING);
+            }
+            if (observingPreparation) return;
+            observingPreparation = true;
             preparationFailed = false;
-            if (playerControls != null) playerControls.voidhackShowControls();
             SingPlayback.prepare(context, error -> {
+                observingPreparation = false;
                 preparationFailed = error != null;
+                if (preparationFailed) PANEL_STATE.cancelActivation(this);
                 slot.removeCallbacks(refreshPanel);
                 refreshPanel();
                 if (slot.isAttachedToWindow() && playerControls != null && !keepsControlsVisible()) {
                     playerControls.voidhackResumeControlsFade();
                 }
             });
-            openPanel(Panel.PREPARING);
         }
 
         private TextView action(String title, int size) {
