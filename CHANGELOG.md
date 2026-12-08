@@ -1,3 +1,9 @@
+## [1.12.0-dev.13](https://github.com/Nich87/nich87-patches/compare/v1.12.0-dev.12...v1.12.0-dev.13) (2026-12-08)
+
+### 🐛 Bug Fixes
+
+* Stop Apple Music search history download icon flicker ([94be665](https://github.com/Nich87/nich87-patches/commit/94be665a24672e8814a9c96726e8269a5db6ea43))
+
 ## [1.12.0-dev.12](https://github.com/Nich87/nich87-patches/compare/v1.12.0-dev.11...v1.12.0-dev.12) (2026-12-08)
 
 ### ✨ New Features
