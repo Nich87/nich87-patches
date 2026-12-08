@@ -1,3 +1,9 @@
+## [1.12.0-dev.15](https://github.com/Nich87/nich87-patches/compare/v1.12.0-dev.14...v1.12.0-dev.15) (2026-12-08)
+
+### 🐛 Bug Fixes
+
+* Improve Apple Music USB Direct recovery and native-rate mixer selection ([a9239cf](https://github.com/Nich87/nich87-patches/commit/a9239cfe46dad21b7379031f83e9dc149f92e86d))
+
 ## [1.12.0-dev.14](https://github.com/Nich87/nich87-patches/compare/v1.12.0-dev.13...v1.12.0-dev.14) (2026-12-08)
 
 ### ✨ New Features
