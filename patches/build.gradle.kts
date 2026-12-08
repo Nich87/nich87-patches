@@ -175,6 +175,7 @@ tasks.named<JavaCompile>("compileTestJava") {
             "LyricsFeatures.java", "ExternalLyricsPolicy.java", "LyricsBlurPolicy.java", "TimedPronunciation.java", "LyricsScrollHost.java",
             "LyricsScrollSyncPolicy.java", "LyricsPillVisibilityPolicy.java")
     })
+    source(project(":extensions:extension").file("src/main/java/app/voidhack/extension/applemusic/immersive/ImmersivePolicy.java"))
     source(project(":extensions:extension").fileTree("src/main/java/app/voidhack/extension/applemusic/tablet") {
         include("SplitControlsPolicy.java")
     })

@@ -127,7 +127,7 @@ private object PlayerSheetSlide : Fingerprint(
     strings = listOf("View.NO_ID"),
 )
 
-private object MainActivityCreated : Fingerprint(
+internal object MainActivityCreated : Fingerprint(
     definingClass = "Lcom/apple/android/music/common/MainActivity;",
     name = "onCreate",
     parameters = listOf("Landroid/os/Bundle;"),
@@ -170,7 +170,7 @@ val liquidGlassBottomBarPatch = bytecodePatch(
     name = "Liquid Glass bottom bar",
     description = "Adds live refractive glass to Apple Music's mini-player, bottom tabs, tablet sidebar, top navigation and search bar, with an animated selection lens, and a glass transition between the mini-player and Now Playing. Refraction requires Android 13 or newer.",
 ) {
-    dependsOn(tabletDrawerResources)
+    dependsOn(tabletDrawerResources, playerTouchDispatch)
     compatibleWith(appleMusicCompatibility)
     extendWith("extensions/extension.mpe")
 
@@ -205,18 +205,13 @@ val liquidGlassBottomBarPatch = bytecodePatch(
         patchControlDrag()
 
         val activity = MainActivityCreated.classDef
-        check(activity.methods.none { it.name == "dispatchTouchEvent" && it.parameterTypes == listOf(TOUCH_EVENT) })
-        activity.addPlayerMethod("dispatchTouchEvent", listOf(TOUCH_EVENT), "Z", 3,
-            """
-                invoke-static {p0, p1}, $EXTENSION->onPlayerControlTouch(Landroid/app/Activity;${TOUCH_EVENT})Z
-                move-result v0
-                if-nez v0, :handled
-                invoke-super {p0, p1}, ${activity.superclass}->dispatchTouchEvent(${TOUCH_EVENT})Z
-                move-result v0
-                :handled
-                return v0
-            """,
-        )
+        val dispatch = activity.methods.single { it.name == "voidhackDispatchPlayerTouch" }
+        dispatch.addInstructionsWithLabels(0, """
+            invoke-static {p0, p1}, $EXTENSION->onPlayerControlTouch(Landroid/app/Activity;${TOUCH_EVENT})Z
+            move-result v0
+            if-eqz v0, :native
+            return v0
+        """, ExternalLabel("native", dispatch.getInstruction(0)))
     }
 }
 

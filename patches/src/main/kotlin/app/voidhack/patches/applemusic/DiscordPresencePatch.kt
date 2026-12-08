@@ -39,20 +39,7 @@ private val discordPresenceHooks = bytecodePatch {
                 return-object p0
             """)
         }
-        val (factory, methodName) = when (packageMetadata.versionName) {
-            "7.0.0" -> "LFi/N;" to "n"
-            "7.0.1" -> "LBh/b;" to "j"
-            APPLE_MUSIC_710_BETA -> "Ltw3;" to "c"
-            else -> "LC4/f;" to "h"
-        }
-        val mutableStateOf = mutableClassDefBy(factory).methods.single {
-            it.name == methodName && it.parameterTypes == listOf("Ljava/lang/Object;")
-        }
-        mutableClassDefBy(SETTINGS).methods.single { it.name == "mutableState" }.addInstructions(0, """
-            invoke-static {p0}, $mutableStateOf
-            move-result-object p0
-            return-object p0
-        """)
+        bindSettingsMutableState(SETTINGS)
         val parameters = listOf(CONTEXT_TYPE, "Ljava/lang/String;")
         for (signature in listOf(parameters, parameters + "Landroid/os/Bundle;")) {
             val factories = PlaybackSessionFactory(signature).matchAll()

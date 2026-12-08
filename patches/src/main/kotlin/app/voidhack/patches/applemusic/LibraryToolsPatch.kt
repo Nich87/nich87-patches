@@ -3,6 +3,7 @@ package app.voidhack.patches.applemusic
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
+import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.patch.resourcePatch
 import com.android.tools.smali.dexlib2.Opcode
@@ -55,6 +56,23 @@ private class LibraryComposeMenuState(definingClass: String, stateType: String, 
     parameters = listOf(stateType, "Ljava/util/List;", composerType, "I"),
     returnType = "V",
 )
+
+internal fun BytecodePatchContext.bindSettingsMutableState(owner: String) {
+    val (factory, methodName) = when (packageMetadata.versionName) {
+        "7.0.0" -> "LFi/N;" to "n"
+        "7.0.1" -> "LBh/b;" to "j"
+        APPLE_MUSIC_710_BETA -> "Ltw3;" to "c"
+        else -> "LC4/f;" to "h"
+    }
+    val mutableStateOf = mutableClassDefBy(factory).methods.single {
+        it.name == methodName && it.parameterTypes == listOf("Ljava/lang/Object;")
+    }
+    mutableClassDefBy(owner).methods.single { it.name == "mutableState" }.addInstructions(0, """
+        invoke-static {p0}, $mutableStateOf
+        move-result-object p0
+        return-object p0
+    """)
+}
 
 internal object LibrarySettingsCreated : Fingerprint(
     definingClass = "Lcom/apple/android/music/settings2/fragment/SettingsFragment;",
