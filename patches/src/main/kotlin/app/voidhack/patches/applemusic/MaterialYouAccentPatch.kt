@@ -165,7 +165,6 @@ private object LibraryButtonColors : Fingerprint(
         opcode(Opcode.MOVE_RESULT_WIDE, MatchAfterImmediately()),
         methodCall(name = "<init>", parameters = listOf("J", "J", "J", "J")),
     ),
-    custom = { _, cls -> cls.type.startsWith("Lcom/apple/android/music/library") },
 )
 
 private object AnthemTheme : Fingerprint(
@@ -204,9 +203,12 @@ val materialYouAccentPatch = bytecodePatch(
     execute {
         val colors = AppleColors.classDef
         val customColor = accent()
-        colors.addAccentCopy(customColor)
-        AnthemTheme.method.applyMaterialYouAccent(colors.type)
-        for (button in LibraryButtonColors.matchAll()) {
+        val beta = packageMetadata.versionName == APPLE_MUSIC_710_BETA
+        colors.addAccentCopy(customColor, if (beta) 57 else 56)
+        AnthemTheme.method.applyMaterialYouAccent(colors.type, if (beta) "v6" else "v5")
+        val buttons = LibraryButtonColors.matchAll().toList()
+        check(buttons.size >= 3) { "Expected at least 3 Compose accent buttons, found ${buttons.size}." }
+        for (button in buttons) {
             val index = button.instructionMatches.first().index
             val code = button.method.instructions
             if (customColor != null) {
@@ -234,7 +236,7 @@ val materialYouAccentPatch = bytecodePatch(
     }
 }
 
-private fun MutableMethod.applyMaterialYouAccent(palette: String) {
+private fun MutableMethod.applyMaterialYouAccent(palette: String, resourcesRegister: String) {
     val code = instructions
     fun castIndex(type: String) = code.indices.single { index ->
         val instruction = code[index]
@@ -249,20 +251,20 @@ private fun MutableMethod.applyMaterialYouAccent(palette: String) {
         (code[paletteCast] as OneRegisterInstruction).registerA == 1
     ) { "Unexpected Apple Music theme register layout." }
 
-    // The theme already reads Compose's resources. Keep them in v5 until the palette is selected.
+    // The theme already reads Compose's resources. Keep them until the palette is selected.
     addInstructions(
         paletteCast + 1,
         """
-            invoke-virtual {v1, v5, p0}, $palette->$ACCENT_METHOD(${RESOURCES}Z)$palette
+            invoke-virtual {v1, $resourcesRegister, p0}, $palette->$ACCENT_METHOD(${RESOURCES}Z)$palette
             move-result-object v1
         """,
     )
-    addInstruction(resourcesCast + 1, "move-object v5, v1")
+    addInstruction(resourcesCast + 1, "move-object $resourcesRegister, v1")
 }
 
-private fun MutableClass.addAccentCopy(customColor: String?) {
+private fun MutableClass.addAccentCopy(customColor: String?, toneCount: Int) {
     val constructor = methods.single {
-        it.name == "<init>" && it.parameterTypes.size == 56 && it.parameterTypes.all { type -> type == "J" }
+        it.name == "<init>" && it.parameterTypes.size == toneCount && it.parameterTypes.all { type -> type == "J" }
     }
     val colors = constructor.instructions.mapNotNull { instruction ->
         if (instruction.opcode == Opcode.IPUT_WIDE) {

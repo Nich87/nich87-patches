@@ -6,15 +6,14 @@ import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.patch.BytecodePatchContext
+import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
 private const val BAG_CONFIG = "Lcom/apple/android/music/storeapi/model/BagConfig;"
-private const val LYRICS_PREFERENCES = "Lja/i0;"
-private const val PREFERENCES_MANAGER = "Lja/E0;"
-private const val KEY = "LO2/e\$a;"
 private const val DEFAULT_EDIT = "Lapp/voidhack/extension/applemusic/lyrics/LargerTextDefault;"
 
 private object StoreLyricsDefaults : Fingerprint(
@@ -22,23 +21,44 @@ private object StoreLyricsDefaults : Fingerprint(
     returnType = "Ljava/lang/Object;",
     filters = listOf(
         methodCall(definingClass = BAG_CONFIG, name = "getLyricsLargerTextDefaultSetting"),
-        methodCall(definingClass = LYRICS_PREFERENCES, name = "k", returnType = "V"),
+        methodCall(name = "valueOf", parameters = listOf("Ljava/lang/String;")),
     ),
 )
 
 internal fun BytecodePatchContext.preserveLargerTextPreference() {
     val collector = StoreLyricsDefaults.method
-    val setterIndex = StoreLyricsDefaults.instructionMatches.last().index
-    val setter = collector.instructions[setterIndex]
-    val optionType = ((setter as ReferenceInstruction).reference as MethodReference).parameterTypes.single()
-    val optionRegister = (setter as FiveRegisterInstruction).registerC
-    val edit = classDefBy(PREFERENCES_MANAGER).methods.single {
-        it.name == "b" && it.parameterTypes.size == 1 && it.returnType == "V"
+    val valueOfIndex = StoreLyricsDefaults.instructionMatches.last().index
+    val optionType = ((collector.instructions[valueOfIndex] as ReferenceInstruction).reference as MethodReference).returnType
+    val (setterIndex, setterCall) = collector.instructions.withIndex().drop(valueOfIndex + 1).single { (_, insn) ->
+        val call = (insn as? ReferenceInstruction)?.reference as? MethodReference
+        insn.opcode == Opcode.INVOKE_STATIC && call?.parameterTypes == listOf(optionType) && call.returnType == "V"
     }
+    val optionRegister = (setterCall as FiveRegisterInstruction).registerC
+    val setter = (setterCall as ReferenceInstruction).reference as MethodReference
+    val setterBody = classDefBy(setter.definingClass).methods.single { it == setter }.implementation!!.instructions
+    val cache = setterBody.filter { it.opcode == Opcode.SPUT_OBJECT }
+        .map { (it as ReferenceInstruction).reference as FieldReference }.single { it.type == optionType }
+    val key = setterBody.filter { it.opcode == Opcode.SGET_OBJECT }
+        .map { (it as ReferenceInstruction).reference as FieldReference }.single { it.definingClass == setter.definingClass }
+    val managerGetter = setterBody.filter { it.opcode == Opcode.INVOKE_STATIC }
+        .map { (it as ReferenceInstruction).reference as MethodReference }.single { it.definingClass == setter.definingClass }
+    val manager = classDefBy(managerGetter.returnType)
+    val edit = manager.methods.single { it.name == "b" && it.parameterTypes.size == 1 && it.returnType == "V" }
+    // Follow the non-null preference write to the native suspend lambda and its mutable map.
+    val writeParameters = listOf(key.type, "Ljava/lang/Object;", "Lkotlin/coroutines/Continuation;")
+    val nativeLambda = manager.methods.filter { it.parameterTypes == writeParameters }
+        .flatMap { it.implementation!!.instructions.mapNotNull { insn ->
+            (insn as? ReferenceInstruction)?.reference as? MethodReference
+        } }.single { it.name == "<init>" && it.parameterTypes == writeParameters }
+    val lambda = classDefBy(nativeLambda.definingClass)
+    val write = lambda.methods.single { it.name == "invokeSuspend" }.implementation!!.instructions.mapNotNull {
+        (it as? ReferenceInstruction)?.reference as? MethodReference
+    }.single { it.parameterTypes == listOf(key.type, "Ljava/lang/Object;") && it.returnType == "V" }
+    val contains = classDefBy(write.definingClass).methods.single { it.parameterTypes == listOf(key.type) && it.returnType == "Z" }
+
     val callback = mutableClassDefBy(DEFAULT_EDIT)
     callback.interfaces.add(edit.parameterTypes.single().toString())
-    // The optimized DataStore wrapper casts its Function2 to the app's SuspendLambda class.
-    val suspendLambda = checkNotNull(classDefBy("Lja/E0\$i;").superclass)
+    val suspendLambda = checkNotNull(lambda.superclass)
     callback.setSuperClass(suspendLambda)
     val constructor = callback.methods.single { it.name == "<init>" }
     val superCall = constructor.instructions.indexOfFirst {
@@ -54,16 +74,16 @@ internal fun BytecodePatchContext.preserveLargerTextPreference() {
         registers = 4,
         accessFlags = AccessFlags.PUBLIC.value,
         body = """
-            check-cast p1, LO2/a;
-            sget-object p2, $LYRICS_PREFERENCES->i:$KEY
-            invoke-virtual {p1, p2}, LO2/a;->b($KEY)Z
+            check-cast p1, ${write.definingClass}
+            sget-object p2, $key
+            invoke-virtual {p1, p2}, $contains
             move-result v0
             if-nez v0, :done
             iget-object v0, p0, $DEFAULT_EDIT->ordinal:Ljava/lang/Integer;
-            invoke-virtual {p1, p2, v0}, LO2/a;->h(${KEY}Ljava/lang/Object;)V
+            invoke-virtual {p1, p2, v0}, $write
             iget-object v0, p0, $DEFAULT_EDIT->option:Ljava/lang/Enum;
             check-cast v0, $optionType
-            sput-object v0, $LYRICS_PREFERENCES->r:$optionType
+            sput-object v0, $cache
             :done
             sget-object v0, Lkotlin/Unit;->a:Lkotlin/Unit;
             return-object v0
@@ -78,7 +98,7 @@ internal fun BytecodePatchContext.preserveLargerTextPreference() {
         body = """
             new-instance v0, $DEFAULT_EDIT
             invoke-direct {v0, p0}, $DEFAULT_EDIT-><init>(Ljava/lang/Enum;)V
-            invoke-static {}, $LYRICS_PREFERENCES->h()$PREFERENCES_MANAGER
+            invoke-static {}, $managerGetter
             move-result-object p0
             invoke-virtual {p0, v0}, $edit
             return-void

@@ -73,9 +73,9 @@ target APK. Do not run `generatePatchesList` merely to validate loading:
 that task replaces the release-managed `patches-list.json`.
 
 The Apple Music patches target `com.apple.android.music` 7.0.0 (1614),
-7.0.1 (1622), 7.0.2 (1624), and 7.0.3 (1626). Their tested input is an APK
-merged from an arm64 split set. Merge APKM or XAPK splits before applying the
-patches. Each patch can be selected independently.
+7.0.1 (1622), 7.0.2 (1624), 7.0.3 (1626), and 7.1.0-beta (1629). Their tested
+input is an APK merged from an arm64 split set. Merge APKM or XAPK splits before
+applying the patches. Each patch can be selected independently.
 Android 13+ provides live refraction. Older versions retain the native blur;
 that fallback has not been verified on a device.
 
@@ -233,8 +233,8 @@ and bundle internal scroll-sync recovery after manual scrolling.
 ### On-device vocal separation
 
 Enable `On-device vocal separation` for a merged arm64 Apple Music 7.0.0
-(1614), 7.0.1 (1622), 7.0.2 (1624), or 7.0.3 (1626) APK. Tap the microphone
-above the lyrics screen's playback controls.
+(1614), 7.0.1 (1622), 7.0.2 (1624), 7.0.3 (1626), or 7.1.0-beta (1629) APK.
+Tap the microphone above the lyrics screen's playback controls.
 Select `Prepare model` to download the approximately 30 MB UVR-MDX-NET 3 model.
 After preparation, tap the microphone to turn Sing on. The button grows into
 a vertical slider. Drag up toward isolated vocals or down toward accompaniment.

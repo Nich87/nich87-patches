@@ -6,6 +6,7 @@ import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.patch.BytecodePatchContext
 import com.android.tools.smali.dexlib2.AccessFlags
+import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
@@ -20,7 +21,19 @@ private object PlaybackVariantEvent : Fingerprint(
     name = "onPlaybackAudioVariantChanged",
     parameters = listOf(PLAYER, "I", "J", PLAYBACK_FORMAT, PLAYBACK_FORMAT),
     returnType = "V",
-    custom = { _, owner -> owner.type.startsWith("Lcom/apple/android/music/player/") },
+    custom = { method, owner ->
+        val body = method.implementation?.instructions ?: emptyList()
+        !AccessFlags.ABSTRACT.isSet(method.accessFlags) && !AccessFlags.INTERFACE.isSet(owner.accessFlags) &&
+            body.any {
+                val field = (it as? ReferenceInstruction)?.reference as? FieldReference
+                it.opcode == Opcode.IGET_OBJECT && field?.definingClass == owner.type
+            } && body.any {
+                val call = (it as? ReferenceInstruction)?.reference as? MethodReference
+                it.opcode == Opcode.INVOKE_DIRECT && call?.name == "<init>" && call.parameterTypes == listOf(
+                    owner.type, "I", PLAYBACK_FORMAT, "Lkotlin/coroutines/Continuation;",
+                )
+            }
+    },
 )
 
 private object PlayerBadgeFormat : Fingerprint(

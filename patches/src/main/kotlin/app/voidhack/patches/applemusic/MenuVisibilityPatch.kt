@@ -40,7 +40,10 @@ val bottomBarVisibilityPatch = bytecodePatch(
         packageName = "com.apple.android.music",
         apkFileType = ApkFileType.APK,
         appIconColor = 0xFA243C,
-        targets = listOf(AppTarget(version = "7.0.3", versionCode = 1626)),
+        targets = listOf(
+            AppTarget(version = "7.0.3", versionCode = 1626),
+            AppTarget(version = "7.1.0-beta", versionCode = 1629),
+        ),
     ))
     dependsOn(appleMusicLibraryBindings, menuStrings, navigationMenuPatch)
     execute {

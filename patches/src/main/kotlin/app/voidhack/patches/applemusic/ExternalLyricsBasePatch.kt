@@ -26,7 +26,6 @@ private object LyricsAvailableCheck : Fingerprint(
         methodCall(definingClass = PLAYBACK_ITEM, name = "hasLyrics", returnType = "Z"),
         methodCall(definingClass = PLAYBACK_ITEM, name = "hasCustomLyrics", returnType = "Z"),
     ),
-    custom = { _, classDef -> classDef.type.startsWith("Lcom/apple/android/music/player/") },
 )
 
 private object LyricsFragmentControlsAnimator : Fingerprint(

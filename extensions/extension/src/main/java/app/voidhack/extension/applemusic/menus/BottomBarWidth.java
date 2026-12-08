@@ -3,6 +3,8 @@ package app.voidhack.extension.applemusic.menus;
 import android.view.View;
 import android.view.ViewGroup;
 
+import java.util.List;
+
 public final class BottomBarWidth implements View.OnLayoutChangeListener {
     private final View bar;
     private final int stockLayoutWidth;
@@ -14,7 +16,9 @@ public final class BottomBarWidth implements View.OnLayoutChangeListener {
         this.stockLayoutWidth = bar.getLayoutParams().width;
     }
 
-    public static void update(View bar, int originalCount, int visibleCount) {
+    public static void update(View bar, List<?> original, List<?> visible, Integer limit) {
+        int originalCount = Math.min(limit, original.size());
+        int visibleCount = Math.min(limit, visible.size());
         if (bar == null || !(bar.getParent() instanceof View parent)
                 || !(bar.getLayoutParams() instanceof ViewGroup.MarginLayoutParams)
                 || bar.getId() == View.NO_ID) return;

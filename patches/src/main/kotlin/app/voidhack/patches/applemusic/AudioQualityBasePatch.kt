@@ -252,8 +252,7 @@ internal val audioQualityBasePatch = bytecodePatch {
             .filter { it.opcode == Opcode.IGET_OBJECT }
             .mapNotNull { (it as? ReferenceInstruction)?.reference as? FieldReference }
             .filter {
-                (it.definingClass == superClassType || it.definingClass == clickClass.type) &&
-                    it.type.startsWith("Lcom/apple/android/music/player/")
+                it.definingClass == superClassType || it.definingClass == clickClass.type
             }
             .distinctBy { it.name to it.type }
         check(bindingObjectReads.size >= 2) {
@@ -266,7 +265,7 @@ internal val audioQualityBasePatch = bytecodePatch {
             .first { ref -> bindingObjectReads.any { it.type == ref.definingClass } && ref.type == "I" }
         val stateType = firstStateIntRead.definingClass
         val stateField = bindingObjectReads.single { it.type == stateType }
-        val handlerField = bindingObjectReads.first { it.type != stateType }
+        val handlerField = bindingObjectReads.single { it.type != stateType }
 
         val getContextMethod = clickInstructions
             .mapNotNull { (it as? ReferenceInstruction)?.reference as? MethodReference }

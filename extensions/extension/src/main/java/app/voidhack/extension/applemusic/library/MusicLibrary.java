@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import static app.voidhack.extension.applemusic.library.MusicReflection.binding;
 import static app.voidhack.extension.applemusic.library.MusicReflection.call;
 import static app.voidhack.extension.applemusic.library.MusicReflection.create;
 import static app.voidhack.extension.applemusic.library.MusicReflection.invoke;
@@ -19,13 +20,17 @@ final class MusicLibrary {
     final Object nativeLibrary;
     final AtomicBoolean cancelled;
 
+    static Object sharedLibrary() throws ReflectiveOperationException {
+        return invoke("com.apple.android.medialibrary.library.a", binding("d0", "h0"));
+    }
+
     MusicLibrary(AtomicBoolean cancelled) throws ReflectiveOperationException, IOException {
         this.cancelled = cancelled;
-        library = invoke("com.apple.android.medialibrary.library.a", "d0");
+        library = sharedLibrary();
         if (library == null || !(Boolean) call(library, "isReady")) {
             throw new LibraryFailure("sync_required");
         }
-        pointer = call(library, "n");
+        pointer = call(library, binding("n", "m"));
         nativeLibrary = call(pointer, "get");
     }
 
@@ -54,11 +59,11 @@ final class MusicLibrary {
 
     private List<Object> query(String method, Object item, boolean playlists) throws ReflectiveOperationException {
         checkCancelled();
-        Object builder = create(playlists ? "N6.i$a" : "N6.f$a");
+        Object builder = create(playlists ? binding("N6.i$a", "ocg$a") : binding("N6.f$a", "z0a$a"));
         Object params = call(builder, "a");
         if (item != null) {
-            Object sort = invoke("N6.l", "a", Class.forName("N6.l$a").getField("NONE").get(null));
-            call(params, "d", sort);
+            Object sort = invoke(binding("N6.l", "b5k"), "a", Class.forName(binding("N6.l$a", "b5k$a")).getField("NONE").get(null));
+            call(params, binding("d", "f"), sort);
         }
         try (MusicReflection.Handle nativeParams = new MusicReflection.Handle(call(params, "i"))) {
             Object raw = item == null ? call(nativeLibrary, method, nativeParams.value)
@@ -70,7 +75,7 @@ final class MusicLibrary {
                 for (int i = 0; i < count; i++) {
                     checkCancelled();
                     try (MusicReflection.Handle entity = new MusicReflection.Handle(call(result, "getItemAtIdx", i))) {
-                        items.add(invoke("C6.a", playlists ? "i" : "g", entity.value));
+                        items.add(invoke(binding("C6.a", "u7i"), playlists ? "i" : "g", entity.value));
                     }
                 }
                 return items;
