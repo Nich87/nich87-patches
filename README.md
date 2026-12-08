@@ -48,9 +48,9 @@ https://github.com/user-attachments/assets/85db8424-fd96-4523-a3c8-d5f4a4a7e504
 ## Patches
 
 <!-- PATCHES_START EXPANDED -->
-> **[v1.12.0-dev.13](https://github.com/Nich87/nich87-patches/releases/tag/v1.12.0-dev.13)**&nbsp;&nbsp;•&nbsp;&nbsp;`dev`&nbsp;&nbsp;•&nbsp;&nbsp;26 patches total
+> **[v1.12.0-dev.14](https://github.com/Nich87/nich87-patches/releases/tag/v1.12.0-dev.14)**&nbsp;&nbsp;•&nbsp;&nbsp;`dev`&nbsp;&nbsp;•&nbsp;&nbsp;27 patches total
 <details open>
-<summary>📦 Apple Music&nbsp;&nbsp;•&nbsp;&nbsp;24 patches</summary>
+<summary>📦 Apple Music&nbsp;&nbsp;•&nbsp;&nbsp;25 patches</summary>
 <br>
 
 **Package name:** `com.apple.android.music`
@@ -72,6 +72,7 @@ https://github.com/user-attachments/assets/85db8424-fd96-4523-a3c8-d5f4a4a7e504
 | [Discord Rich Presence](#discord-rich-presence) | Shares playback on Discord using local IPC or OAuth, with optional song and project buttons. | • Discord Application ID |
 | [Fix search history download icon flicker](#fix-search-history-download-icon-flicker) | Keeps the downloaded icon stable for songs in Recently Searched. |  |
 | [Hide bottom bar tabs](#hide-bottom-bar-tabs) | Choose which tabs appear in the phone bottom bar and tablet navigation in Apple Music settings. |  |
+| [Immersive player](#immersive-player) | Expand Now Playing artwork edge to edge, hide system bars and fade controls after inactivity. |  |
 | [LRCLIB lyrics](#lrclib-lyrics) | Loads synced and unsynced lyrics from LRCLIB (lrclib.net) with automatic matching, manual search, per-song overrides, timing offsets, LRC export, and a source indicator. Can be used standalone or alongside Local LRC lyrics. |  |
 | [Library import, export and downloads](#library-import-export-and-downloads) | Adds JSON library and playlist backups, additive import, and a native download action for the entire library. |  |
 | [Liquid Glass bottom bar](#liquid-glass-bottom-bar) | Adds live refractive glass to Apple Music's mini-player, bottom tabs, tablet sidebar, top navigation and search bar, with an animated selection lens, and a glass transition between the mini-player and Now Playing. Refraction requires Android 13 or newer. |  |

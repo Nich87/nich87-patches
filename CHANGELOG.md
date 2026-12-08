@@ -1,3 +1,9 @@
+## [1.12.0-dev.14](https://github.com/Nich87/nich87-patches/compare/v1.12.0-dev.13...v1.12.0-dev.14) (2026-12-08)
+
+### ✨ New Features
+
+* Add immersive Now Playing player for Apple Music ([cc22913](https://github.com/Nich87/nich87-patches/commit/cc2291394f933455cc88226f7856210dbc0976fd))
+
 ## [1.12.0-dev.13](https://github.com/Nich87/nich87-patches/compare/v1.12.0-dev.12...v1.12.0-dev.13) (2026-12-08)
 
 ### 🐛 Bug Fixes
