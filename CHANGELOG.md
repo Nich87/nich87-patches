@@ -1,3 +1,9 @@
+## [1.12.0-dev.11](https://github.com/Nich87/nich87-patches/compare/v1.12.0-dev.10...v1.12.0-dev.11) (2026-12-08)
+
+### 🐛 Bug Fixes
+
+* Protect Apple Music Sing drags and refine tablet Now Playing controls ([918aff1](https://github.com/Nich87/nich87-patches/commit/918aff122164e65034a4e1a5babbcf24ce49b904)), closes [#41](https://github.com/Nich87/nich87-patches/issues/41)
+
 ## [1.12.0-dev.10](https://github.com/Nich87/nich87-patches/compare/v1.12.0-dev.9...v1.12.0-dev.10) (2026-12-07)
 
 ### 🐛 Bug Fixes
