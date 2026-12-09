@@ -1,3 +1,9 @@
+## [1.12.0-dev.18](https://github.com/Nich87/nich87-patches/compare/v1.12.0-dev.17...v1.12.0-dev.18) (2026-12-09)
+
+### 🐛 Bug Fixes
+
+* Improve USB Direct multi-config/UAC3 handling and per-track PCM conversion guard ([062dcdf](https://github.com/Nich87/nich87-patches/commit/062dcdf67b8e5f3ac3e6deb5d72a9dbad4791ac1))
+
 ## [1.12.0-dev.17](https://github.com/Nich87/nich87-patches/compare/v1.12.0-dev.16...v1.12.0-dev.17) (2026-12-09)
 
 ### ✨ New Features
