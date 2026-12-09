@@ -1294,6 +1294,54 @@ public final class AudioQualityModels {
         return false;
     }
 
+    /** A session's scratch buffer retains only the unwritten bytes of a partially sent frame. */
+    static final class ConvertedPcmBuffer {
+        private static final int MAX_CHUNK_FRAMES = 4096;
+        private final int srcEncoding;
+        private final int dstEncoding;
+        private final int channels;
+        private final int srcFrameSize;
+        private final int dstFrameSize;
+        private ByteBuffer output;
+
+        ConvertedPcmBuffer(int srcEncoding, int dstEncoding, int channels) {
+            this.srcEncoding = srcEncoding;
+            this.dstEncoding = dstEncoding;
+            this.channels = channels;
+            srcFrameSize = bytesPerSample(srcEncoding) * channels;
+            dstFrameSize = bytesPerSample(dstEncoding) * channels;
+        }
+
+        // null means no complete input frame was offered. An empty buffer means conversion failed.
+        ByteBuffer prepare(ByteBuffer src, int sizeBytes) {
+            int frames = Math.min(Math.min(sizeBytes, src.remaining()) / srcFrameSize, MAX_CHUNK_FRAMES);
+            if (frames <= 0) return null;
+            if (output != null && output.hasRemaining()) return output;
+
+            int capacity = frames * dstFrameSize;
+            if (output == null || output.capacity() < capacity) {
+                output = ByteBuffer.allocateDirect(capacity).order(ByteOrder.LITTLE_ENDIAN);
+            }
+            output.clear();
+            output.limit(convertPcmSamples(src, src.position(), srcEncoding, output, dstEncoding, frames * channels));
+            return output;
+        }
+
+        // AudioTrack advances output.position() by the number of bytes it accepts.
+        int finishWrite(ByteBuffer src, int written) {
+            int end = output.position();
+            int partial = end % dstFrameSize;
+            output.limit(partial == 0 ? end : end + (dstFrameSize - partial));
+            if (written <= 0) return written;
+
+            // A retry may start mid-frame. Count every frame boundary crossed by this write.
+            int start = end - written;
+            int consumed = (end / dstFrameSize - start / dstFrameSize) * srcFrameSize;
+            src.position(src.position() + consumed);
+            return consumed;
+        }
+    }
+
     /**
      * Converts `sampleCount` interleaved PCM samples from `src` (little-endian) into `dst`
      * (little-endian) without modifying `src`'s position or limit.
@@ -1753,7 +1801,8 @@ public final class AudioQualityModels {
             if (activeMode == PipelineMode.USB_DIRECT_DRIVER) {
                 directUsbAvail = PathAvailability.ACTIVE;
             } else if (!usbDirect.nativeLoaded || !usbDirect.deviceAttached
-                    || "RECOVERY_NEEDED".equals(usbDirect.errorReason)) {
+                    || "RECOVERY_NEEDED".equals(usbDirect.errorReason)
+                    || "UAC3_UNSUPPORTED".equals(usbDirect.errorReason)) {
                 directUsbAvail = PathAvailability.UNAVAILABLE;
             } else if (!usbDirect.permissionGranted) {
                 directUsbAvail = PathAvailability.PERMISSION_REQUIRED;

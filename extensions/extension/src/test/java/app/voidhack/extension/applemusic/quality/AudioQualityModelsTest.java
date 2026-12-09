@@ -25,6 +25,7 @@ import static app.voidhack.extension.applemusic.quality.AudioQualityModels.USB_M
 import static app.voidhack.extension.applemusic.quality.AudioQualityModels.USB_MIXER_ATTEMPT_NONE;
 import static app.voidhack.extension.applemusic.quality.AudioQualityModels.USB_MIXER_ATTEMPT_SETTER_REJECTED;
 import static app.voidhack.extension.applemusic.quality.AudioQualityModels.USB_MIXER_ATTEMPT_TRACK_FAILED;
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -581,12 +582,78 @@ public class AudioQualityModelsTest {
 
     @Test
     public void directRecoveryNeedsReconnectEvenWhenDisabledOrPermissionMissing() {
+        assertUsbDirectUnavailable(2, "RECOVERY_NEEDED");
+    }
+
+    @Test
+    public void finalPcmFrameRemainsInSourceUntilAllSixOutputBytesAreAccepted() {
+        AudioQualityModels.ConvertedPcmBuffer pcm =
+                new AudioQualityModels.ConvertedPcmBuffer(ENCODING_PCM_16BIT, ENCODING_PCM_24BIT_PACKED, 2);
+        ByteBuffer src = ByteBuffer.wrap(new byte[]{99, 1, 2, 3, 4, 99});
+        src.position(1);
+        src.limit(5);
+        ByteBuffer received = ByteBuffer.allocate(6);
+
+        assertPcmWrite(pcm, src, 20, 0, 0, received);
+        assertPcmWrite(pcm, src, 20, 3, 0, received);
+        assertNull(pcm.prepare(src, 3)); // Too small to acknowledge the held source frame.
+        src.limit(4);
+        assertNull(pcm.prepare(src, 20));
+        src.limit(5);
+        assertPcmWrite(pcm, src, 4, 0, 0, received);
+        assertPcmWrite(pcm, src, 4, -6, -6, received);
+        assertPcmWrite(pcm, src, 4, 2, 0, received);
+        assertEquals(1, src.position());
+        assertPcmWrite(pcm, src, 4, 1, 4, received);
+        assertFalse(src.hasRemaining());
+        assertArrayEquals(new byte[]{0, 1, 2, 0, 3, 4}, received.array());
+    }
+
+    @Test
+    public void partialSecondPcmFrameDrainsBeforeRemainingFramesAreConverted() {
+        AudioQualityModels.ConvertedPcmBuffer pcm =
+                new AudioQualityModels.ConvertedPcmBuffer(ENCODING_PCM_16BIT, ENCODING_PCM_24BIT_PACKED, 2);
+        ByteBuffer src = ByteBuffer.allocate(40);
+        ByteBuffer expected = ByteBuffer.allocate(60);
+        for (int sample = 1; sample <= 20; sample++) {
+            src.put((byte) sample).put((byte) -sample);
+            expected.put((byte) 0).put((byte) sample).put((byte) -sample);
+        }
+        src.flip();
+        ByteBuffer received = ByteBuffer.allocate(60);
+
+        assertPcmWrite(pcm, src, 40, 9, 4, received);
+        assertPcmWrite(pcm, src, 4, 3, 4, received);
+        assertPcmWrite(pcm, src, 4, 6, 4, received);
+        assertPcmWrite(pcm, src, 40, 42, 28, received);
+        assertFalse(src.hasRemaining());
+        assertArrayEquals(expected.array(), received.array());
+    }
+
+    private static void assertPcmWrite(AudioQualityModels.ConvertedPcmBuffer pcm, ByteBuffer src,
+                                       int size, int accepted, int expectedResult, ByteBuffer received) {
+        int start = src.position();
+        ByteBuffer output = pcm.prepare(src, size);
+        assertNotNull(output);
+        assertTrue(output.remaining() <= Math.min(src.remaining(), size) / 4 * 6);
+        for (int i = 0; i < accepted; i++) received.put(output.get());
+        int result = pcm.finishWrite(src, accepted);
+        assertEquals(expectedResult, result);
+        assertEquals(Math.max(0, result), src.position() - start);
+    }
+
+    @Test
+    public void uac3DirectPathIsUnavailableWithEitherSettingAndPermissionState() {
+        assertUsbDirectUnavailable(3, "UAC3_UNSUPPORTED");
+    }
+
+    private static void assertUsbDirectUnavailable(int uacVersion, String errorReason) {
         AudioQualityModels.SourceInput source = new AudioQualityModels.SourceInput(
                 AudioQualityModels.VARIANT_LOSSLESS, 16, 48000, 2, 0, "alac", 0, "", "");
         for (boolean setting : new boolean[]{false, true}) {
             for (boolean permission : new boolean[]{false, true}) {
                 AudioQualityModels.UsbDirectState direct = new AudioQualityModels.UsbDirectState(
-                        true, true, permission, setting, false, "DAC", 2, 0, 0, 0, 0, 24, 96000, "RECOVERY_NEEDED", 0);
+                        true, true, permission, setting, false, "DAC", uacVersion, 0, 0, 0, 0, 24, 96000, errorReason, 0);
                 AudioQualityModels.PipelineInput pipe = new AudioQualityModels.PipelineInput(
                         "Phone", true, true, 48000, ENCODING_PCM_16BIT, 48000, ENCODING_PCM_16BIT, 2,
                         48000, 48000, false, 0, 0, false, false, false, true,
@@ -1011,6 +1078,23 @@ public class AudioQualityModelsTest {
         byte[] out = new byte[values.length];
         for (int i = 0; i < values.length; i++) out[i] = (byte) (values[i] & 0xFF);
         return out;
+    }
+
+    @Test
+    public void floatAtNonzeroOffsetProducesSignedLittleEndianPacked24() {
+        int offset = 5;
+        ByteBuffer src = ByteBuffer.allocateDirect(offset + 4 * Float.BYTES).order(ByteOrder.LITTLE_ENDIAN);
+        src.position(offset);
+        src.putFloat(-1.0f).putFloat(-0x123456 / 8388608.0f).putFloat(0x123456 / 8388608.0f).putFloat(1.0f);
+        src.flip();
+
+        ByteBuffer dst = ByteBuffer.allocate(12).order(ByteOrder.BIG_ENDIAN);
+        assertEquals(12, AudioQualityModels.convertPcmSamples(
+                src, offset, ENCODING_PCM_FLOAT, dst, ENCODING_PCM_24BIT_PACKED, 4));
+        assertArrayEquals(bytes(0x00, 0x00, 0x80, 0xaa, 0xcb, 0xed,
+                                0x56, 0x34, 0x12, 0xff, 0xff, 0x7f), dst.array());
+        assertEquals(ByteOrder.BIG_ENDIAN, dst.order());
+        assertEquals(0, src.position());
     }
 
     @Test

@@ -118,6 +118,7 @@
     <string name="voidhack_aq_path_sub_usb_direct_ready">Userspace UAC1/UAC2 driver (works without HAL support)</string>
     <string name="voidhack_aq_path_sub_usb_direct_perm">Grant USB access to bypass Android\'s audio stack</string>
     <string name="voidhack_aq_path_sub_usb_direct_no_usb">Connect a USB DAC to use (no HAL support required)</string>
+    <string name="voidhack_aq_path_sub_usb_direct_uac3">USB Direct does not support this DAC in UAC 3.0 mode</string>
     <string name="voidhack_aq_path_sub_usb_direct_rate_fallback">DAC does not support %1$s — using standard path</string>
     <string name="voidhack_aq_path_sub_usb_direct_ch_fallback">Multichannel audio — using standard path</string>
     <string name="voidhack_aq_path_sub_usb_direct_open_failed">Could not claim USB DAC — using standard path</string>

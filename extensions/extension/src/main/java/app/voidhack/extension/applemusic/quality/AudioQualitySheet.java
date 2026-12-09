@@ -1094,6 +1094,9 @@ final class AudioQualitySheet {
                 if (!d.deviceAttached) {
                     return AudioQualityStrings.text(activity, "path_sub_usb_direct_no_usb");
                 }
+                if (UsbDirectAudioEngine.ERR_UAC3_UNSUPPORTED.equals(d.errorReason)) {
+                    return AudioQualityStrings.text(activity, "path_sub_usb_direct_uac3");
+                }
                 if (d.settingEnabled && UsbDirectAudioEngine.ERR_RATE_UNSUPPORTED.equals(d.errorReason)) {
                     String badRate = AudioQualityModels.formatSampleRateKHz(d.errorRateHz);
                     return AudioQualityStrings.text(activity, "path_sub_usb_direct_rate_fallback", badRate);

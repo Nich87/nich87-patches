@@ -8,6 +8,7 @@ import java.util.Set;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 public class UsbDirectRecoveryTest {
@@ -30,6 +31,71 @@ public class UsbDirectRecoveryTest {
     }
 
     @Test
+    public void activeConfigUsesTheDeviceReplyAndFallsBackOnlyOnFailedSingleConfigReads() {
+        Uac2Clock.ControlTransfer activeThree = (type, request, value, index, data, length, timeout) -> {
+            assertEquals(0x80, type);
+            assertEquals(8, request);
+            assertEquals(0, value);
+            assertEquals(0, index);
+            assertEquals(1, length);
+            assertEquals(500, timeout);
+            data[0] = 3;
+            return 1;
+        };
+        assertEquals(3, new UsbAudioDescriptorParser.ActiveConfiguration(activeThree, 0).value);
+        Uac2Clock.ControlTransfer failed = (type, request, value, index, data, length, timeout) -> -1;
+        UsbAudioDescriptorParser.ActiveConfiguration fallback = new UsbAudioDescriptorParser.ActiveConfiguration(failed, 3);
+        assertEquals(-1, fallback.transferResult);
+        assertEquals(3, fallback.value);
+        assertEquals(0, new UsbAudioDescriptorParser.ActiveConfiguration(failed, 0).value);
+        Uac2Clock.ControlTransfer unconfigured = (type, request, value, index, data, length, timeout) -> 1;
+        assertEquals(0, new UsbAudioDescriptorParser.ActiveConfiguration(unconfigured, 3).value);
+    }
+
+    @Test
+    public void cachedInterfaceNumbersRequireAConfirmedMatchingConfiguration() {
+        for (int result : new int[]{-1, 0, 1}) {
+            Uac2Clock.ControlTransfer reply = (t, r, v, i, data, n, ms) -> {
+                data[0] = 3;
+                return result;
+            };
+            UsbAudioDescriptorParser.ActiveConfiguration active = new UsbAudioDescriptorParser.ActiveConfiguration(reply, 3);
+            assertEquals(result == 1, active.confirms(3));
+            assertFalse(active.confirms(1));
+        }
+    }
+
+    @Test
+    public void delayedVolumeWriteCannotApplyOldGainOrReplaceTheNewStreamsWrite() {
+        UsbVolumeQueue writes = new UsbVolumeQueue();
+        long previous = writes.generation();
+        assertTrue(writes.offer(previous, 0, true));
+        writes.advance();
+        assertNull(writes.take());
+
+        long current = writes.generation();
+        assertTrue(writes.offer(current, -256, false));
+        assertFalse(writes.offer(current, -512, false));
+        assertFalse(writes.offer(previous, 0, true));
+        UsbVolumeQueue.Write write = writes.take();
+        assertEquals(-512, write.db256);
+        assertFalse(write.mute);
+        assertNull(writes.take());
+    }
+
+    @Test
+    public void incompleteCandidateSetupOutranksDefinitiveRateRejectionInEitherOrder() {
+        UsbAudioDescriptorParser.PlaybackFailure rate = UsbAudioDescriptorParser.PlaybackFailure.RATE_UNSUPPORTED;
+        UsbAudioDescriptorParser.PlaybackFailure setup = UsbAudioDescriptorParser.PlaybackFailure.SETUP_FAILED;
+        assertEquals(rate, UsbAudioDescriptorParser.PlaybackFailure.CHANNEL_UNSUPPORTED.combine(rate));
+        assertEquals(rate, rate.combine(rate));
+        assertEquals(setup, setup.combine(rate));
+        assertEquals(setup, rate.combine(setup));
+        assertEquals(UsbAudioDescriptorParser.PlaybackFailure.OPEN_FAILED,
+                UsbAudioDescriptorParser.PlaybackFailure.OPEN_FAILED.combine(rate));
+    }
+
+    @Test
     public void volumeUnitFollowsSelectedPlaybackTerminal() {
         ByteArrayOutputStream raw = new ByteArrayOutputStream();
         raw.writeBytes(new byte[]{9, 4, 0, 0, 0, 1, 1, 0, 0});
@@ -48,6 +114,40 @@ public class UsbDirectRecoveryTest {
         assertTrue(second.perChannelVolume);
         assertFalse(second.masterVolume);
         assertFalse(second.supportsMute());
+    }
+
+    @Test
+    public void uac1StreamingCollectionsBindRepeatedFeatureUnitIdsToTheOwningFunction() {
+        ByteArrayOutputStream body = new ByteArrayOutputStream();
+        // AC 0 owns AS 2. AC 1 owns AS 3, which appears first in descriptor order.
+        for (int ac = 0; ac <= 1; ac++) {
+            body.writeBytes(new byte[]{9, 4, (byte) ac, 0, 0, 1, 1, 0, 0});
+            body.writeBytes(new byte[]{9, 0x24, 1, 0, 1, 18, 0, 1, (byte) (ac + 2)});
+            body.writeBytes(new byte[]{9, 0x24, 6, 4, 1, 1, (byte) (ac == 0 ? 1 : 2), 0, 0});
+        }
+        for (int as = 3; as >= 2; as--) {
+            ByteArrayOutputStream alt = new ByteArrayOutputStream();
+            writeAlt(alt, 1, DATA_OUT);
+            byte[] descriptor = alt.toByteArray();
+            descriptor[2] = (byte) as;
+            body.writeBytes(descriptor);
+        }
+        ByteArrayOutputStream raw = new ByteArrayOutputStream();
+        int length = body.size() + 9;
+        raw.writeBytes(new byte[]{9, 2, (byte) length, (byte) (length >> 8), 4, 3, 0, (byte) 0x80, 50});
+        raw.writeBytes(body.toByteArray());
+        UsbAudioDescriptorParser.ParsedUsbAudioDevice parsed = UsbAudioDescriptorParser.parseForConfiguration(
+                raw.toByteArray(), 3).device;
+        assertEquals(1, parsed.uacVersion);
+        assertEquals(2, parsed.playbackAltSettings.size());
+        UsbAudioDescriptorParser.AltSettingInfo first = parsed.playbackAltSettings.get(0);
+        UsbAudioDescriptorParser.AltSettingInfo second = parsed.playbackAltSettings.get(1);
+        assertEquals(1, parsed.controlInterfaceFor(first));
+        assertEquals(0, parsed.controlInterfaceFor(second));
+        assertTrue(parsed.featureUnitFor(first).masterVolume);
+        assertFalse(parsed.featureUnitFor(first).masterMute);
+        assertTrue(parsed.featureUnitFor(second).masterMute);
+        assertFalse(parsed.featureUnitFor(second).masterVolume);
     }
 
     @Test

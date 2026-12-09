@@ -118,6 +118,7 @@
     <string name="voidhack_aq_path_sub_usb_direct_ready">独自 UAC1/UAC2 ドライバ（HAL 未公開でも排他出力可能）</string>
     <string name="voidhack_aq_path_sub_usb_direct_perm">USB アクセスを許可すると HAL 非依存で排他出力</string>
     <string name="voidhack_aq_path_sub_usb_direct_no_usb">USB DAC 接続時に利用可能（HAL 非依存）</string>
+    <string name="voidhack_aq_path_sub_usb_direct_uac3">この DAC の UAC 3.0 モードでは USB 直接出力を利用できません</string>
     <string name="voidhack_aq_path_sub_usb_direct_rate_fallback">DAC が %1$s 非対応のため標準経路へフォールバック</string>
     <string name="voidhack_aq_path_sub_usb_direct_ch_fallback">マルチチャンネル音源のため標準経路へフォールバック</string>
     <string name="voidhack_aq_path_sub_usb_direct_open_failed">USB DAC の占有に失敗したため標準経路へフォールバック</string>
