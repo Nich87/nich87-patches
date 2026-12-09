@@ -129,7 +129,8 @@ final class LrclibPrefs {
         JSONArray history = recentTracks(ctx);
         JSONArray updated = new JSONArray();
         try {
-            updated.put(new JSONObject().put("trackKey", query.trackKey).put("adamId", query.adamId)
+            updated.put(new JSONObject().put("trackKey", query.trackKey).put("assignmentKey", query.assignmentKey)
+                    .put("adamId", query.adamId)
                     .put("title", query.title).put("artist", query.artist).put("album", query.album)
                     .put("durationSec", query.durationSec).put("seenAt", System.currentTimeMillis()));
         } catch (JSONException e) {
@@ -151,7 +152,8 @@ final class LrclibPrefs {
             if (item != null && !item.optString("trackKey").isEmpty()) {
                 tracks.add(new LrclibModels.TrackQuery(item.optString("trackKey"), item.optLong("adamId"),
                         0L, item.optString("title"), item.optString("artist"), item.optString("album"),
-                        item.optInt("durationSec"), false, false));
+                        item.optInt("durationSec"), false, false, false,
+                        item.optString("assignmentKey", item.optString("trackKey"))));
             }
         }
         return tracks;
@@ -410,6 +412,14 @@ final class LrclibPrefs {
             all.put(override.trackKey, override);
         }
         persistOverrides(context, all);
+    }
+
+    static synchronized Set<String> saveAutomaticTracks(Context context, List<LrclibModels.TrackQuery> tracks,
+            LrclibModels.OverrideMode mode) {
+        Map<String, LrclibModels.TrackOverride> all = loadAllOverrides(context);
+        Set<String> changed = TrackPickerModel.assign(all, tracks, mode, System.currentTimeMillis());
+        if (!changed.isEmpty()) persistOverrides(context, all);
+        return changed;
     }
 
     static synchronized void removeVisibleOverride(Context context, String trackKey) {

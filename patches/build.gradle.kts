@@ -169,7 +169,7 @@ tasks.named<JavaCompile>("compileTestJava") {
             "UnavailableModels.java", "UnavailableMatcher.java", "UnavailableCatalog.java")
     })
     source(project(":extensions:extension").fileTree("src/main/java/app/voidhack/extension/applemusic/lyrics") {
-        include("LrclibModels.java", "LrclibMatcher.java", "LrclibParser.java", "LrclibApiClient.java",
+        include("LrclibModels.java", "LrclibMatcher.java", "TrackPickerModel.java", "PlaybackTrackReader.java", "LrclibParser.java", "LrclibApiClient.java",
             "LocalLrcParser.java", "LocalLrcMatcher.java", "LocalTtmlLyrics.java", "LyricsLrcExporter.java",
             "OfficialLyricsTtml.java", "LyricsEditTtml.java", "LyricsEditorModel.java", "LyricsInterludes.java",
             "LyricsFeatures.java", "ExternalLyricsPolicy.java", "LyricsBlurPolicy.java", "TimedPronunciation.java", "LyricsScrollHost.java",

@@ -150,11 +150,13 @@ public final class LrclibController {
         final WeakReference<Object> fragmentRef;
         final WeakReference<View> buttonRef;
         final WeakReference<TextView> badgeRef;
+        final WeakReference<View> catcherRef;
 
-        BadgeBinding(Object fragment, View button, TextView badge) {
+        BadgeBinding(Object fragment, View button, TextView badge, View catcher) {
             this.fragmentRef = new WeakReference<>(fragment);
             this.buttonRef = new WeakReference<>(button);
             this.badgeRef = new WeakReference<>(badge);
+            this.catcherRef = new WeakReference<>(catcher);
         }
     }
 
@@ -824,13 +826,17 @@ public final class LrclibController {
     }
 
     static void onTrackAssignmentChanged(Context ctx, String affectedTrackKey) {
+        onTrackAssignmentsChanged(ctx, java.util.Collections.singleton(affectedTrackKey));
+    }
+
+    static void onTrackAssignmentsChanged(Context ctx, java.util.Set<String> keys) {
         Map<String, LrclibModels.TrackOverride> overrides = LrclibPrefs.loadAllOverrides(ctx);
         synchronized (trackStates) {
             trackStates.values().removeIf(state ->
-                    LrclibMatcher.matchesAssignment(overrides, affectedTrackKey, state.query));
+                    TrackPickerModel.affected(overrides, keys, state.query));
         }
         LrclibModels.TrackQuery current = lastTrackQuery;
-        if (!LrclibMatcher.matchesAssignment(overrides, affectedTrackKey, current)) return;
+        if (!TrackPickerModel.affected(overrides, keys, current)) return;
         PROVIDER_EPOCH.incrementAndGet();
         if (pendingPrefetchRunnable != null) {
             MAIN.removeCallbacks(pendingPrefetchRunnable);
@@ -1475,6 +1481,8 @@ public final class LrclibController {
     // UI attachment: LRC corner badge on player_lyrics + frosted pill in lyrics view
     // -------------------------------------------------------------------------
 
+    private static final String TAG_LONG_PRESS_CATCHER = "voidhack_lrclib_longpress_catcher";
+
     private static void attachLyricsButtonFeatures(final Object fragment, final View rootView) {
         Context ctx = rootView.getContext();
         int btnId = LrclibStrings.id(ctx, "id", "player_lyrics");
@@ -1482,26 +1490,43 @@ public final class LrclibController {
         final View lyricsButton = rootView.findViewById(btnId);
         if (lyricsButton == null) return;
 
-        // Long-press on player_lyrics opens the Lyrics Source & Override sheet from any player page.
-        lyricsButton.setLongClickable(true);
-        lyricsButton.setOnLongClickListener(v -> {
-            if (LrclibPrefs.isPredeterminedTracksOnly(v.getContext()) || !LrclibPrefs.isAnyExternalEnabled(v.getContext())) {
+        View.OnLongClickListener longPressListener = v -> {
+            if (!LrclibPrefs.isAnyExternalEnabled(v.getContext())) {
                 return false;
             }
             v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
             Activity act = LrclibReflection.getActivity(fragment);
             if (act != null && !act.isFinishing()) {
-                LrclibUi.openSourceSheet(act, fragment);
+                if (LrclibPrefs.isPredeterminedTracksOnly(v.getContext())) LrclibUi.openSettings(act);
+                else LrclibUi.openSourceSheet(act, fragment);
                 return true;
             }
             return false;
-        });
+        };
+
+        lyricsButton.setLongClickable(true);
+        lyricsButton.setOnLongClickListener(longPressListener);
 
         ViewParent parent = lyricsButton.getParent();
         if (!(parent instanceof ViewGroup)) return;
         final ViewGroup container = (ViewGroup) parent;
 
+        View catcher = container.findViewWithTag(TAG_LONG_PRESS_CATCHER);
+        if (catcher == null) {
+            catcher = new View(ctx);
+            catcher.setTag(TAG_LONG_PRESS_CATCHER);
+            catcher.setClickable(false);
+            catcher.setLongClickable(true);
+            catcher.setFocusable(false);
+            catcher.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            catcher.setBackground(null);
+            catcher.setVisibility(View.GONE);
+            container.addView(catcher, new ViewGroup.LayoutParams(0, 0));
+        }
+        catcher.setOnLongClickListener(longPressListener);
+
         TextView badge = container.findViewWithTag(TAG_BADGE_VIEW);
+        final View finalCatcher = catcher;
         if (badge == null) {
             badge = createButtonBadgeView(ctx);
             container.addView(badge, new ViewGroup.LayoutParams(
@@ -1509,15 +1534,43 @@ public final class LrclibController {
                     ViewGroup.LayoutParams.WRAP_CONTENT
             ));
             final TextView finalBadge = badge;
-            View.OnLayoutChangeListener positioner = (v, l, t, r, b, ol, ot, or2, ob) ->
-                    positionButtonBadge(lyricsButton, finalBadge);
+            View.OnLayoutChangeListener positioner = (v, l, t, r, b, ol, ot, or2, ob) -> {
+                positionButtonBadge(lyricsButton, finalBadge);
+                syncDisabledLongPressCatcher(lyricsButton, finalCatcher);
+            };
             lyricsButton.addOnLayoutChangeListener(positioner);
             badge.addOnLayoutChangeListener(positioner);
+            finalCatcher.addOnLayoutChangeListener(positioner);
         }
 
-        badgeBindings.put(lyricsButton, new BadgeBinding(fragment, lyricsButton, badge));
+        badgeBindings.put(lyricsButton, new BadgeBinding(fragment, lyricsButton, badge, finalCatcher));
         positionButtonBadge(lyricsButton, badge);
         refreshBadge(badgeBindings.get(lyricsButton));
+    }
+
+    private static void syncDisabledLongPressCatcher(View button, View catcher) {
+        if (button == null || catcher == null) return;
+        Context ctx = button.getContext();
+        boolean active = LrclibPrefs.isAnyExternalEnabled(ctx)
+                && LrclibPrefs.isPredeterminedTracksOnly(ctx)
+                && button.getVisibility() == View.VISIBLE
+                && !button.isEnabled()
+                && button.getWidth() > 0
+                && button.getHeight() > 0;
+        if (!active) {
+            if (catcher.getVisibility() != View.GONE) catcher.setVisibility(View.GONE);
+            return;
+        }
+        ViewGroup.LayoutParams lp = catcher.getLayoutParams();
+        if (lp != null && (lp.width != button.getWidth() || lp.height != button.getHeight())) {
+            lp.width = button.getWidth();
+            lp.height = button.getHeight();
+            catcher.setLayoutParams(lp);
+        }
+        catcher.setX(button.getX());
+        catcher.setY(button.getY());
+        catcher.setElevation(button.getElevation() + 1f);
+        if (catcher.getVisibility() != View.VISIBLE) catcher.setVisibility(View.VISIBLE);
     }
 
     private static TextView createButtonBadgeView(Context ctx) {
@@ -1719,8 +1772,11 @@ public final class LrclibController {
         if (binding == null) return;
         View button = binding.buttonRef.get();
         TextView badge = binding.badgeRef.get();
+        View catcher = binding.catcherRef.get();
         Object fragment = binding.fragmentRef.get();
         if (button == null || badge == null) return;
+
+        syncDisabledLongPressCatcher(button, catcher);
 
         Context ctx = button.getContext();
         boolean localEnabled = LrclibPrefs.isLocalLrcEnabled(ctx);

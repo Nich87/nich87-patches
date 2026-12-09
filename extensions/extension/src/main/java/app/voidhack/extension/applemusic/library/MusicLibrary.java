@@ -13,7 +13,7 @@ import static app.voidhack.extension.applemusic.library.MusicReflection.call;
 import static app.voidhack.extension.applemusic.library.MusicReflection.create;
 import static app.voidhack.extension.applemusic.library.MusicReflection.invoke;
 
-final class MusicLibrary {
+public final class MusicLibrary {
     private static final String NATIVE = "com.apple.android.medialibrary.javanative.medialibrary.";
     final Object library;
     final Object pointer;
@@ -36,6 +36,10 @@ final class MusicLibrary {
 
     void checkCancelled() {
         if (cancelled.get()) throw new CancellationException();
+    }
+
+    public static List<Object> readSongs(AtomicBoolean cancelled) throws ReflectiveOperationException, IOException {
+        return new MusicLibrary(cancelled).songs();
     }
 
     List<Object> songs() throws ReflectiveOperationException {

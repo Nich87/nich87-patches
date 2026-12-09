@@ -68,7 +68,7 @@ private object LyricsFragmentOfflineCheck : Fingerprint(
 
 /** Shared internal bytecode hooks for LRCLIB lyrics and Local LRC lyrics. */
 internal val externalLyricsBasePatch = bytecodePatch {
-    dependsOn(lyricsBasePatch, lyricsScrollSyncPatch)
+    dependsOn(lyricsBasePatch, lyricsScrollSyncPatch, appleMusicLibraryBindings)
     extendWith("extensions/extension.mpe")
 
     execute {
