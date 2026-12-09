@@ -34,6 +34,35 @@ final class LrclibStrings {
 
     private static String fallback(String key, Object... args) {
         switch (key) {
+            case "playback_scope": return "Playback scope";
+            case "predetermined_only": return "Only predetermined tracks";
+            case "scope_both": return "Use local lyrics and LRCLIB only for tracks you choose. Other tracks use Apple Music lyrics. External warnings, pills, badges and source menus are hidden during playback.";
+            case "scope_local": return "Use local lyrics only for tracks you choose. Other tracks use Apple Music lyrics. External warnings, pills, badges and source menus are hidden during playback.";
+            case "scope_lrclib": return "Use LRCLIB only for tracks you choose. Other tracks use Apple Music lyrics. External warnings, pills, badges and source menus are hidden during playback.";
+            case "predetermined_tracks": return "Predetermined tracks";
+            case "tracks_unset": return "No tracks set";
+            case "one_track": return "1 track";
+            case "track_count": return String.format("%1$d tracks", args);
+            case "predetermined_tip": return "Change the lyrics source for each song in Predetermined tracks.";
+            case "add_track": return "Add track…";
+            case "predetermined_empty": return "Tap Add track to choose a recording or enter a title.";
+            case "clear_predetermined": return "Clear all predetermined tracks";
+            case "match_recording": return "This recording";
+            case "match_metadata": return "Matches title and artist";
+            case "match_title": return "Matches title only";
+            case "source_unavailable": return "No active source for this assignment";
+            case "auto_folder": return "Automatic (local folder)";
+            case "override_external_auto": return "Automatic (available external sources)";
+            case "auto_external": return "Automatic (local folder / LRCLIB)";
+            case "currently_playing": return "Currently playing";
+            case "manual_track": return "Enter track manually";
+            case "next_track": return "Next…";
+            case "title_required": return "Enter a track title.";
+            case "artist_invalid": return "Enter an artist name or leave it blank.";
+            case "recent_tracks": return "Recently played";
+            case "filter_tracks": return "Filter recently played tracks";
+            case "already_set": return "Already predetermined";
+            case "track_settings": return "Track lyrics settings";
             case "settings_category": return "LRCLIB lyrics";
             case "settings_entry": return "LRCLIB lyrics settings";
             case "settings_title": return "LRCLIB lyrics";

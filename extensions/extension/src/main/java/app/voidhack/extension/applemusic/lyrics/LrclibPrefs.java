@@ -6,6 +6,7 @@ import android.content.SharedPreferences;
 import android.net.Uri;
 import android.util.Log;
 
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -42,6 +43,10 @@ final class LrclibPrefs {
     private static final String KEY_DEFAULT_OFFSET_MS = "default_offset_ms";
     private static final String KEY_SHOW_BUTTON_BADGE = "show_button_badge";
     private static final String KEY_SHOW_LYRICS_PILL = "show_lyrics_pill";
+    private static final String KEY_PREDETERMINED_ONLY = "predetermined_tracks_only";
+    private static final String KEY_RECENT_TRACKS = "recent_tracks_json";
+    private static final int MAX_RECENT_TRACKS = 40;
+    private static String lastRecordedRecentTrackKey;
     private static final String KEY_OVERRIDES = "overrides_json";
     private static final String KEY_LOCAL_FOLDER_URI = "local_lrc_folder_uri";
     private static final String KEY_LOCAL_FOLDER_LABEL = "local_lrc_folder_label";
@@ -76,6 +81,82 @@ final class LrclibPrefs {
         return context.getApplicationContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
     }
 
+    static boolean isPredeterminedTracksOnly(Context ctx) {
+        return prefs(ctx).getBoolean(KEY_PREDETERMINED_ONLY, false);
+    }
+
+    static void setPredeterminedTracksOnly(Context ctx, boolean enabled) {
+        synchronized (LrclibPrefs.class) {
+            prefs(ctx).edit().putBoolean(KEY_PREDETERMINED_ONLY, enabled).apply();
+        }
+        LrclibController.onProviderSettingChanged(ctx);
+    }
+
+    static String metadataTrackKey(String title, String artist) {
+        return LrclibMatcher.metadataTrackKey(title, artist);
+    }
+
+    static LrclibModels.TrackOverride findOverride(Context ctx, LrclibModels.TrackQuery query) {
+        return LrclibMatcher.findOverride(loadAllOverrides(ctx), query);
+    }
+
+    static ExternalLyricsPolicy.Scope playbackScope(Context ctx, boolean localEnabled, boolean lrclibEnabled,
+            boolean folderConfigured, LrclibModels.TrackOverride ov) {
+        if (!isPredeterminedTracksOnly(ctx)) return ExternalLyricsPolicy.Scope.ALL_TRACKS;
+        return isPredeterminedTrackEligible(ctx, localEnabled, lrclibEnabled, folderConfigured, ov)
+                ? ExternalLyricsPolicy.Scope.PREDETERMINED : ExternalLyricsPolicy.Scope.NATIVE_ONLY;
+    }
+
+    static boolean isPredeterminedTrackEligible(Context ctx, boolean localEnabled, boolean lrclibEnabled,
+            boolean folderConfigured, LrclibModels.TrackOverride ov) {
+        return ov != null && ExternalLyricsPolicy.isPredeterminedTrackEligible(
+                localEnabled, lrclibEnabled, folderConfigured, ov.mode, ov.lrclibId,
+                localEnabled && ov.mode == LrclibModels.OverrideMode.FORCE_LOCAL_LRC
+                        && LocalLrcStore.hasTrackLrc(ctx, ov.trackKey));
+    }
+
+    private static JSONArray recentTracks(Context ctx) {
+        try {
+            return new JSONArray(prefs(ctx).getString(KEY_RECENT_TRACKS, "[]"));
+        } catch (JSONException e) {
+            return new JSONArray();
+        }
+    }
+
+    static synchronized void recordRecentTrack(Context ctx, LrclibModels.TrackQuery query) {
+        if (query == null || query.title.isEmpty() || query.trackKey.isEmpty()
+                || query.trackKey.equals(lastRecordedRecentTrackKey)) return;
+        JSONArray history = recentTracks(ctx);
+        JSONArray updated = new JSONArray();
+        try {
+            updated.put(new JSONObject().put("trackKey", query.trackKey).put("adamId", query.adamId)
+                    .put("title", query.title).put("artist", query.artist).put("album", query.album)
+                    .put("durationSec", query.durationSec).put("seenAt", System.currentTimeMillis()));
+        } catch (JSONException e) {
+            return;
+        }
+        for (int i = 0; i < history.length() && updated.length() < MAX_RECENT_TRACKS; i++) {
+            JSONObject item = history.optJSONObject(i);
+            if (item != null && !query.trackKey.equals(item.optString("trackKey"))) updated.put(item);
+        }
+        prefs(ctx).edit().putString(KEY_RECENT_TRACKS, updated.toString()).apply();
+        lastRecordedRecentTrackKey = query.trackKey;
+    }
+
+    static List<LrclibModels.TrackQuery> listRecentTracks(Context ctx) {
+        JSONArray history = recentTracks(ctx);
+        List<LrclibModels.TrackQuery> tracks = new ArrayList<>();
+        for (int i = 0; i < history.length(); i++) {
+            JSONObject item = history.optJSONObject(i);
+            if (item != null && !item.optString("trackKey").isEmpty()) {
+                tracks.add(new LrclibModels.TrackQuery(item.optString("trackKey"), item.optLong("adamId"),
+                        0L, item.optString("title"), item.optString("artist"), item.optString("album"),
+                        item.optInt("durationSec"), false, false));
+            }
+        }
+        return tracks;
+    }
+
     static boolean isLrclibEnabled(Context context) {
         if (!LyricsFeatures.lrclib() || context == null) return false;
         SharedPreferences sp = prefs(context);
@@ -85,7 +166,7 @@ final class LrclibPrefs {
         return sp.getBoolean(KEY_ENABLED, true);
     }
 
-    static void setLrclibEnabled(Context context, boolean value) {
+    static synchronized void setLrclibEnabled(Context context, boolean value) {
         prefs(context).edit().putBoolean(KEY_LRCLIB_ENABLED, value).apply();
     }
 
@@ -98,7 +179,7 @@ final class LrclibPrefs {
         return sp.getBoolean(KEY_ENABLED, true);
     }
 
-    static void setLocalLrcEnabled(Context context, boolean value) {
+    static synchronized void setLocalLrcEnabled(Context context, boolean value) {
         prefs(context).edit().putBoolean(KEY_LOCAL_ENABLED, value).apply();
     }
 
@@ -278,6 +359,31 @@ final class LrclibPrefs {
         return list;
     }
 
+    static boolean isPredeterminedOverride(LrclibModels.TrackOverride ov) {
+        if (ov == null) return false;
+        switch (ov.mode) {
+            case FORCE_LOCAL_LRC: return LyricsFeatures.localLyrics();
+            case FORCE_LRCLIB_AUTO:
+            case FORCE_LRCLIB_ID: return LyricsFeatures.lrclib();
+            case FORCE_EXTERNAL_AUTO: return LyricsFeatures.externalLyrics();
+            default: return false;
+        }
+    }
+
+    static List<LrclibModels.TrackOverride> listPredeterminedTracks(Context ctx) {
+        List<LrclibModels.TrackOverride> tracks = new ArrayList<>(loadAllOverrides(ctx).values());
+        tracks.removeIf(ov -> !isPredeterminedOverride(ov));
+        tracks.sort((a, b) -> Long.compare(b.updatedAt, a.updatedAt));
+        return tracks;
+    }
+
+    static synchronized void removePredeterminedTracks(Context ctx, String trackKey) {
+        Map<String, LrclibModels.TrackOverride> all = loadAllOverrides(ctx);
+        all.values().removeIf(ov -> isPredeterminedOverride(ov)
+                && (trackKey == null || trackKey.equals(ov.trackKey)));
+        persistOverrides(ctx, all);
+    }
+
     static synchronized int countVisibleOverrides(Context context) {
         boolean hasLocal = LyricsFeatures.localLyrics();
         boolean hasLrclib = LyricsFeatures.lrclib();
@@ -410,7 +516,9 @@ final class LrclibPrefs {
         }
     }
 
-    static void writeTrackCache(Context context, String cacheKey, LrclibModels.LyricsRecord record) {
+    static synchronized void writeTrackCache(Context context, String cacheKey, LrclibModels.LyricsRecord record,
+            LrclibApiClient.RequestGate gate) {
+        if (!gate.isAllowed()) return;
         if (cacheKey == null || cacheKey.isEmpty()) return;
         File file = new File(cacheDir(context), "track_" + sha256Hex(cacheKey) + ".json");
         try {
@@ -458,7 +566,19 @@ final class LrclibPrefs {
         return null;
     }
 
-    static void writeRecordByIdCache(Context context, LrclibModels.LyricsRecord record, boolean pinOffline) {
+    // Override removal and pruning hold this same lock.
+    static synchronized void writePinnedCache(Context ctx, LrclibModels.LyricsRecord record,
+            LrclibApiClient.RequestGate gate) {
+        if (gate.isAllowed()) writeRecordByIdCache(ctx, record, true);
+    }
+
+    static synchronized void savePinnedOverride(
+            Context context, LrclibModels.LyricsRecord record, LrclibModels.TrackOverride override) {
+        writeRecordByIdCache(context, record, true);
+        saveOverride(context, override);
+    }
+
+    static synchronized void writeRecordByIdCache(Context context, LrclibModels.LyricsRecord record, boolean pinOffline) {
         if (record == null || record.id <= 0L) return;
         try {
             JSONObject obj = new JSONObject();
@@ -476,13 +596,16 @@ final class LrclibPrefs {
         }
     }
 
-    static boolean hasOfflineLyricsForTrack(Context context, String trackKey, String autoCacheKey) {
-        if (context == null || trackKey == null || trackKey.isEmpty()) return false;
+    static boolean hasOfflineLyricsForTrack(Context context, LrclibModels.TrackQuery query, String autoCacheKey) {
+        if (context == null || query == null) return false;
+        String trackKey = query.trackKey;
         boolean localEnabled = isLocalLrcEnabled(context);
         boolean lrclibEnabled = isLrclibEnabled(context);
         if (!localEnabled && !lrclibEnabled) return false;
 
-        LrclibModels.TrackOverride ov = getOverride(context, trackKey);
+        LrclibModels.TrackOverride ov = findOverride(context, query);
+        ExternalLyricsPolicy.Scope scope = playbackScope(context, localEnabled, lrclibEnabled, hasLocalFolder(context), ov);
+        if (scope == ExternalLyricsPolicy.Scope.NATIVE_ONLY) return false;
         LrclibModels.OverrideMode eff = ExternalLyricsPolicy.effectiveOverrideMode(
                 ov != null ? ov.mode : LrclibModels.OverrideMode.AUTO,
                 ov != null ? ov.lrclibId : -1L,
@@ -493,7 +616,7 @@ final class LrclibPrefs {
             return false;
         }
         if (eff == LrclibModels.OverrideMode.FORCE_LOCAL_LRC) {
-            return LocalLrcStore.hasTrackLrc(context, trackKey);
+            return scope == ExternalLyricsPolicy.Scope.PREDETERMINED || LocalLrcStore.hasTrackLrc(context, ov.trackKey);
         }
         if (eff == LrclibModels.OverrideMode.FORCE_LRCLIB_ID) {
             return ov != null && readRecordById(context, ov.lrclibId) != null;
@@ -619,15 +742,21 @@ final class LrclibPrefs {
     }
 
     private static void writeFileUtf8(File file, String content) throws IOException {
-        File tmp = new File(file.getParentFile(), file.getName() + ".tmp");
-        try (FileOutputStream out = new FileOutputStream(tmp)) {
-            out.write(content.getBytes(StandardCharsets.UTF_8));
-        }
-        if (!tmp.renameTo(file)) {
-            try (FileOutputStream out = new FileOutputStream(file)) {
+        File parent = file.getParentFile();
+        File tmp = File.createTempFile(file.getName() + ".", ".tmp", parent);
+        try {
+            try (FileOutputStream out = new FileOutputStream(tmp)) {
                 out.write(content.getBytes(StandardCharsets.UTF_8));
             }
+            if (!tmp.renameTo(file)) {
+                try (FileOutputStream out = new FileOutputStream(file)) {
+                    out.write(content.getBytes(StandardCharsets.UTF_8));
+                }
+                tmp.delete();
+            }
+        } catch (IOException | RuntimeException e) {
             tmp.delete();
+            throw e;
         }
     }
 }

@@ -25,6 +25,10 @@ final class LrclibApiClient {
     private static final int READ_TIMEOUT_MS = 8000;
     private static final long MIN_REQUEST_INTERVAL_MS = 250L;
 
+    static final LrclibApiClient MANUAL = new LrclibApiClient(null);
+    private final String baseUrl;
+    private final RequestGate playbackGate;
+
     private static final Object THROTTLE_LOCK = new Object();
     private static long lastRequestFinishedAtMs = 0L;
     private static volatile long retryNotBeforeMs = 0L;
@@ -56,9 +60,9 @@ final class LrclibApiClient {
         }
     }
 
-    private static void checkAllowed() throws DisabledException {
+    private void checkAllowed() throws DisabledException {
         RequestGate gate = requestGate;
-        if (gate != null && !gate.isAllowed()) {
+        if ((gate != null && !gate.isAllowed()) || (playbackGate != null && !playbackGate.isAllowed())) {
             throw new DisabledException();
         }
     }
@@ -90,16 +94,23 @@ final class LrclibApiClient {
         }
     }
 
-    private LrclibApiClient() {}
+    LrclibApiClient(RequestGate playbackGate) {
+        this(BASE_URL, playbackGate);
+    }
+
+    LrclibApiClient(String baseUrl, RequestGate playbackGate) {
+        this.baseUrl = baseUrl;
+        this.playbackGate = playbackGate;
+    }
 
     static boolean isRateLimitedNow() {
         return System.currentTimeMillis() < retryNotBeforeMs;
     }
 
-    static LrclibModels.LyricsRecord getExact(String trackName, String artistName, String albumName, int durationSec)
+    LrclibModels.LyricsRecord getExact(String trackName, String artistName, String albumName, int durationSec)
             throws IOException {
         if (isBlank(trackName) || isBlank(artistName)) return null;
-        StringBuilder url = new StringBuilder(BASE_URL).append("/api/get?track_name=")
+        StringBuilder url = new StringBuilder(baseUrl).append("/api/get?track_name=")
                 .append(encode(trackName))
                 .append("&artist_name=").append(encode(artistName));
         if (!isBlank(albumName)) {
@@ -120,28 +131,29 @@ final class LrclibApiClient {
         }
     }
 
-    static LrclibModels.LyricsRecord getById(long id) throws IOException {
+    LrclibModels.LyricsRecord getById(long id) throws IOException {
         if (id <= 0L) return null;
-        HttpResult res = executeGet(BASE_URL + "/api/get/" + id);
+        HttpResult res = executeGet(baseUrl + "/api/get/" + id);
         if (res.statusCode == 404) return null;
         if (res.statusCode != 200 || !res.isJson()) {
             throw new IOException("LRCLIB /api/get/" + id + " status=" + res.statusCode);
         }
         try {
-            return LrclibModels.LyricsRecord.fromJson(new JSONObject(res.body));
+            LrclibModels.LyricsRecord record = LrclibModels.LyricsRecord.fromJson(new JSONObject(res.body));
+            return record != null && record.id == id ? record : null;
         } catch (JSONException e) {
             throw new IOException("Invalid JSON from /api/get/" + id, e);
         }
     }
 
-    static List<LrclibModels.SearchSummary> search(String trackName, String artistName, String albumName, String q)
+    List<LrclibModels.SearchSummary> search(String trackName, String artistName, String albumName, String q)
             throws IOException {
         String queryParams = buildSearchQuery(trackName, artistName, albumName, q);
         if (queryParams.isEmpty()) return Collections.emptyList();
 
         // Try lightweight v2 beta search first; seamlessly fall back to stable v1 search if needed.
         try {
-            HttpResult v2 = executeGet(BASE_URL + "/api/v2/search?" + queryParams);
+            HttpResult v2 = executeGet(baseUrl + "/api/v2/search?" + queryParams);
             if (v2.statusCode == 200 && v2.isJson()) {
                 return parseV2Array(v2.body);
             }
@@ -151,7 +163,7 @@ final class LrclibApiClient {
             // Fall back to v1 /api/search
         }
 
-        HttpResult v1 = executeGet(BASE_URL + "/api/search?" + queryParams);
+        HttpResult v1 = executeGet(baseUrl + "/api/search?" + queryParams);
         if (v1.statusCode == 404) return Collections.emptyList();
         if (v1.statusCode != 200 || !v1.isJson()) {
             throw new IOException("LRCLIB /api/search status=" + v1.statusCode);
@@ -159,7 +171,7 @@ final class LrclibApiClient {
         return parseV1Array(v1.body);
     }
 
-    static LrclibModels.LyricsRecord resolveAutoMatch(
+    LrclibModels.LyricsRecord resolveAutoMatch(
             LrclibModels.TrackQuery query,
             boolean requireSynced,
             boolean preferWordSync,
@@ -270,7 +282,7 @@ final class LrclibApiClient {
         }
     }
 
-    private static HttpResult executeGet(String urlString) throws IOException {
+    private HttpResult executeGet(String urlString) throws IOException {
         checkAllowed();
         synchronized (THROTTLE_LOCK) {
             checkAllowed();
@@ -298,8 +310,8 @@ final class LrclibApiClient {
                 conn.setRequestProperty("Lrclib-Client", USER_AGENT);
                 conn.setRequestProperty("Accept", "application/json");
 
-                checkAllowed();
                 activeConnection = conn;
+                checkAllowed();
                 int code = conn.getResponseCode();
                 checkAllowed();
                 String contentType = conn.getContentType();

@@ -8,6 +8,45 @@ package app.voidhack.extension.applemusic.lyrics;
  */
 final class ExternalLyricsPolicy {
 
+    enum Scope { ALL_TRACKS, PREDETERMINED, NATIVE_ONLY }
+
+    static boolean isPredeterminedTrackEligible(
+            boolean localEnabled, boolean lrclibEnabled, boolean folderConfigured,
+            LrclibModels.OverrideMode mode, long pinnedId, boolean localFileExists) {
+        if (mode == null) return false;
+        switch (mode) {
+            case FORCE_LOCAL_LRC: return localEnabled && localFileExists;
+            case FORCE_LRCLIB_ID: return lrclibEnabled && pinnedId > 0;
+            case FORCE_LRCLIB_AUTO: return lrclibEnabled;
+            case FORCE_EXTERNAL_AUTO: return (localEnabled && folderConfigured) || lrclibEnabled;
+            default: return false;
+        }
+    }
+
+    static boolean allowsLrclibLookup(boolean predeterminedOnly, boolean localEnabled,
+            LrclibModels.TrackOverride assignment, long requestedId) {
+        LrclibModels.OverrideMode mode = effectiveOverrideMode(
+                assignment == null ? null : assignment.mode, assignment == null ? -1 : assignment.lrclibId,
+                localEnabled, true);
+        if (requestedId > 0) {
+            return mode == LrclibModels.OverrideMode.FORCE_LRCLIB_ID && assignment.lrclibId == requestedId;
+        }
+        return mode == LrclibModels.OverrideMode.FORCE_EXTERNAL_AUTO
+                || mode == LrclibModels.OverrideMode.FORCE_LRCLIB_AUTO
+                || (!predeterminedOnly && mode == LrclibModels.OverrideMode.AUTO);
+    }
+
+    static LrclibModels.OverrideMode selectedSourceSheetMode(LrclibModels.TrackOverride assignment,
+            boolean localEnabled, boolean lrclibEnabled) {
+        if (assignment == null) return LrclibModels.OverrideMode.AUTO;
+        if (assignment.mode == LrclibModels.OverrideMode.FORCE_EXTERNAL_AUTO) return assignment.mode;
+        return effectiveOverrideMode(assignment.mode, assignment.lrclibId, localEnabled, lrclibEnabled);
+    }
+
+    static boolean shouldShowPlaybackExternalUi(boolean anyExternalEnabled, boolean predeterminedOnly) {
+        return anyExternalEnabled && !predeterminedOnly;
+    }
+
     enum LoadAction {
         NATIVE_LOAD,
         LOAD_PER_SONG_LOCAL,
@@ -112,6 +151,8 @@ final class ExternalLyricsPolicy {
                 return (lrclibEnabled && pinnedLrclibId > 0L)
                         ? LrclibModels.OverrideMode.FORCE_LRCLIB_ID
                         : LrclibModels.OverrideMode.AUTO;
+            case FORCE_EXTERNAL_AUTO:
+                return localEnabled || lrclibEnabled ? rawMode : LrclibModels.OverrideMode.AUTO;
             case FORCE_OFFICIAL:
                 return LrclibModels.OverrideMode.FORCE_OFFICIAL;
             case AUTO:
@@ -121,11 +162,13 @@ final class ExternalLyricsPolicy {
     }
 
     static boolean shouldEnableLyricsButton(
+            Scope scope,
             boolean nativeResult,
             boolean localEnabled,
             boolean lrclibEnabled,
             LrclibModels.OverrideMode rawOverrideMode,
             long pinnedLrclibId) {
+        if (scope != Scope.ALL_TRACKS) return nativeResult || scope == Scope.PREDETERMINED;
         if (!localEnabled && !lrclibEnabled) return nativeResult;
         if (nativeResult) return true;
         LrclibModels.OverrideMode effective =
@@ -134,6 +177,7 @@ final class ExternalLyricsPolicy {
     }
 
     static boolean shouldTryCustomLyricsFirst(
+            Scope scope,
             boolean localEnabled,
             boolean lrclibEnabled,
             boolean folderConfigured,
@@ -144,7 +188,7 @@ final class ExternalLyricsPolicy {
             boolean bypassExternal,
             boolean bypassLocalFolder) {
         boolean anyEnabled = localEnabled || lrclibEnabled;
-        if (!anyEnabled || bypassExternal) return true;
+        if (scope == Scope.NATIVE_ONLY || !anyEnabled || bypassExternal) return true;
 
         LrclibModels.LocalLrcPriority prio =
                 localPriority == null ? LrclibModels.LocalLrcPriority.PREFER_LOCAL : localPriority;
@@ -154,7 +198,7 @@ final class ExternalLyricsPolicy {
                 effectiveOverrideMode(rawOverrideMode, pinnedLrclibId, localEnabled, lrclibEnabled);
 
         if (ovMode == LrclibModels.OverrideMode.FORCE_OFFICIAL) return true;
-        if (ovMode != LrclibModels.OverrideMode.AUTO) return false;
+        if (ovMode != LrclibModels.OverrideMode.AUTO && ovMode != LrclibModels.OverrideMode.FORCE_EXTERNAL_AUTO) return false;
 
         boolean hasLocalFolder = localEnabled && !bypassLocalFolder && folderConfigured;
         boolean preferLocalFolderNow = hasLocalFolder && prio == LrclibModels.LocalLrcPriority.PREFER_LOCAL;
@@ -163,6 +207,7 @@ final class ExternalLyricsPolicy {
     }
 
     static LoadDecision decideOnLoad(
+            Scope scope,
             boolean localEnabled,
             boolean lrclibEnabled,
             boolean folderConfigured,
@@ -174,8 +219,8 @@ final class ExternalLyricsPolicy {
             boolean hasCustom,
             boolean bypassExternal,
             boolean bypassLocalFolder) {
-        if ((!localEnabled && !lrclibEnabled) || bypassExternal) {
-            return new LoadDecision(LoadAction.NATIVE_LOAD, false, false, false, false, false);
+        if (scope == Scope.NATIVE_ONLY || (!localEnabled && !lrclibEnabled) || bypassExternal) {
+            return new LoadDecision(LoadAction.NATIVE_LOAD, false, false, false, false, !hasOfficial && !hasCustom);
         }
 
         LrclibModels.LocalLrcPriority prio =
@@ -185,17 +230,18 @@ final class ExternalLyricsPolicy {
         LrclibModels.OverrideMode ovMode =
                 effectiveOverrideMode(rawOverrideMode, pinnedLrclibId, localEnabled, lrclibEnabled);
 
+        boolean fallbackToNative = scope == Scope.PREDETERMINED && (hasOfficial || hasCustom);
         if (ovMode == LrclibModels.OverrideMode.FORCE_LOCAL_LRC) {
-            return new LoadDecision(LoadAction.LOAD_PER_SONG_LOCAL, false, false, false, false, false);
+            return new LoadDecision(LoadAction.LOAD_PER_SONG_LOCAL, false, false, false, fallbackToNative, false);
         }
         if (ovMode == LrclibModels.OverrideMode.FORCE_OFFICIAL) {
             return new LoadDecision(LoadAction.NATIVE_LOAD, false, false, false, false, !hasOfficial && !hasCustom);
         }
         if (ovMode == LrclibModels.OverrideMode.FORCE_LRCLIB_ID) {
-            return new LoadDecision(LoadAction.FETCH_PINNED_LRCLIB, false, true, false, false, false);
+            return new LoadDecision(LoadAction.FETCH_PINNED_LRCLIB, false, true, false, fallbackToNative, false);
         }
         if (ovMode == LrclibModels.OverrideMode.FORCE_LRCLIB_AUTO) {
-            return new LoadDecision(LoadAction.FETCH_AUTO_LRCLIB, false, true, false, false, false);
+            return new LoadDecision(LoadAction.FETCH_AUTO_LRCLIB, false, true, false, fallbackToNative, false);
         }
 
         // AUTO mode:
@@ -227,17 +273,18 @@ final class ExternalLyricsPolicy {
             if (lrclibEnabled) {
                 return new LoadDecision(LoadAction.FETCH_AUTO_LRCLIB, false, true, false, false, false);
             }
-            return new LoadDecision(LoadAction.EMIT_NONE, false, false, false, false, false);
+            return new LoadDecision(scope == Scope.PREDETERMINED ? LoadAction.NATIVE_LOAD : LoadAction.EMIT_NONE, false, false, false, false, scope == Scope.PREDETERMINED);
         }
 
         if (lrclibEnabled && mode == LrclibModels.FallbackMode.PREFER_LRCLIB) {
             return new LoadDecision(LoadAction.FETCH_AUTO_LRCLIB, false, true, false, true, false);
         }
 
-        return new LoadDecision(LoadAction.NATIVE_LOAD, false, false, false, false, false);
+        return new LoadDecision(LoadAction.NATIVE_LOAD, false, false, false, fallbackToNative, false);
     }
 
     static NativeFallbackDecision decideOnNativeResult(
+            Scope scope,
             boolean localEnabled,
             boolean lrclibEnabled,
             boolean folderConfigured,
@@ -248,7 +295,7 @@ final class ExternalLyricsPolicy {
             boolean hasNativeSongInfo,
             long nativeTiming,
             boolean blockLrclibSyncedUpgradeForOfficialReading) {
-        if (!localEnabled && !lrclibEnabled) {
+        if (scope == Scope.NATIVE_ONLY || (!localEnabled && !lrclibEnabled)) {
             return new NativeFallbackDecision(NativeFallbackAction.KEEP_NATIVE, false, false);
         }
 
@@ -262,7 +309,7 @@ final class ExternalLyricsPolicy {
         if (ovMode == LrclibModels.OverrideMode.FORCE_OFFICIAL) {
             return new NativeFallbackDecision(NativeFallbackAction.KEEP_NATIVE, false, false);
         }
-        if (ovMode != LrclibModels.OverrideMode.AUTO) {
+        if (ovMode != LrclibModels.OverrideMode.AUTO && ovMode != LrclibModels.OverrideMode.FORCE_EXTERNAL_AUTO) {
             // An explicit Local LRC or LRCLIB override is active; drop stale native results.
             return new NativeFallbackDecision(NativeFallbackAction.DROP_STALE_NATIVE, false, false);
         }
@@ -303,6 +350,7 @@ final class ExternalLyricsPolicy {
     }
 
     static PrefetchDecision computePrefetchPlan(
+            Scope scope,
             boolean localEnabled,
             boolean lrclibEnabled,
             boolean titleEmpty,
@@ -314,7 +362,7 @@ final class ExternalLyricsPolicy {
             boolean hasOfficial,
             boolean hasCustom,
             boolean hasTimeSynced) {
-        if ((!localEnabled && !lrclibEnabled) || titleEmpty) return null;
+        if (scope == Scope.NATIVE_ONLY || (!localEnabled && !lrclibEnabled) || titleEmpty) return null;
 
         LrclibModels.LocalLrcPriority prio =
                 localPriority == null ? LrclibModels.LocalLrcPriority.PREFER_LOCAL : localPriority;
@@ -323,17 +371,18 @@ final class ExternalLyricsPolicy {
         LrclibModels.OverrideMode ovMode =
                 effectiveOverrideMode(rawOverrideMode, pinnedLrclibId, localEnabled, lrclibEnabled);
 
+        boolean fallbackToNative = scope == Scope.PREDETERMINED && (hasOfficial || hasCustom);
         if (ovMode == LrclibModels.OverrideMode.FORCE_LOCAL_LRC) {
-            return new PrefetchDecision(true, false, false, false, -1L, false, false);
+            return new PrefetchDecision(true, false, false, false, -1L, false, fallbackToNative);
         }
         if (ovMode == LrclibModels.OverrideMode.FORCE_OFFICIAL) {
             return null;
         }
         if (ovMode == LrclibModels.OverrideMode.FORCE_LRCLIB_ID) {
-            return new PrefetchDecision(false, false, false, true, pinnedLrclibId, false, false);
+            return new PrefetchDecision(false, false, false, true, pinnedLrclibId, false, fallbackToNative);
         }
         if (ovMode == LrclibModels.OverrideMode.FORCE_LRCLIB_AUTO) {
-            return new PrefetchDecision(false, false, false, true, -1L, false, false);
+            return new PrefetchDecision(false, false, false, true, -1L, false, fallbackToNative);
         }
 
         boolean hasOfficialOrCustom = hasOfficial || hasCustom;
@@ -371,12 +420,13 @@ final class ExternalLyricsPolicy {
     }
 
     static boolean shouldKeepControlsVisible(
+            boolean predeterminedOnly,
             boolean localEnabled,
             boolean lrclibEnabled,
             LrclibModels.LyricsSource source,
             boolean hasOfficial,
             boolean hasCustom) {
-        if (!localEnabled && !lrclibEnabled) return false;
+        if (!shouldShowPlaybackExternalUi(localEnabled || lrclibEnabled, predeterminedOnly)) return false;
         if (source == null || source == LrclibModels.LyricsSource.UNKNOWN) {
             return !hasOfficial && !hasCustom;
         }

@@ -39,7 +39,8 @@ final class LrclibModels {
         FORCE_OFFICIAL,
         FORCE_LRCLIB_AUTO,
         FORCE_LRCLIB_ID,
-        FORCE_LOCAL_LRC;
+        FORCE_LOCAL_LRC,
+        FORCE_EXTERNAL_AUTO;
 
         static OverrideMode fromName(String name) {
             if (name == null) return AUTO;
@@ -124,6 +125,12 @@ final class LrclibModels {
             this.hasOfficialLyrics = hasOfficialLyrics;
             this.hasCustomLyrics = hasCustomLyrics;
             this.hasTimeSyncedLyrics = hasTimeSyncedLyrics;
+        }
+
+        TrackQuery forAssignment(TrackOverride existing) {
+            if (existing == null || trackKey.equals(existing.trackKey)) return this;
+            return new TrackQuery(existing.trackKey, adamId, queueId, title, artist, album, durationSec,
+                    hasOfficialLyrics, hasCustomLyrics, hasTimeSyncedLyrics);
         }
     }
 

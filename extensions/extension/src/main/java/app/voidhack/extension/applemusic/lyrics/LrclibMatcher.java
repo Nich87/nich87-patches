@@ -20,6 +20,35 @@ final class LrclibMatcher {
 
     private LrclibMatcher() {}
 
+    static String metadataTrackKey(String title, String artist) {
+        String normalized = normalize(title);
+        return normalized.isEmpty() ? "" : "meta:" + normalized + "|" + normalize(artist);
+    }
+
+    static boolean matchesAssignment(java.util.Map<String, LrclibModels.TrackOverride> overrides,
+            String key, LrclibModels.TrackQuery query) {
+        if (query == null || key == null || key.isEmpty()) return false;
+        if (key.equals(query.trackKey)) return true;
+        if (query.trackKey.startsWith("meta:") || !key.startsWith("meta:") || overrides.containsKey(query.trackKey)) {
+            return false;
+        }
+        String artistKey = metadataTrackKey(query.title, query.artist);
+        return key.equals(artistKey)
+                || (!overrides.containsKey(artistKey) && key.equals(metadataTrackKey(query.title, "")));
+    }
+
+    static LrclibModels.TrackOverride findOverride(
+            java.util.Map<String, LrclibModels.TrackOverride> overrides, LrclibModels.TrackQuery query) {
+        if (query == null) return null;
+        LrclibModels.TrackOverride exact = overrides.get(query.trackKey);
+        if (exact != null || query.trackKey.startsWith("meta:")) return exact;
+        String key = metadataTrackKey(query.title, query.artist);
+        if (key.isEmpty()) return null;
+        LrclibModels.TrackOverride matched = overrides.get(key);
+        if (matched != null || query.artist.isEmpty()) return matched;
+        return overrides.get(metadataTrackKey(query.title, ""));
+    }
+
     static String normalize(String input) {
         if (input == null) return "";
         String value = Normalizer.normalize(input, Normalizer.Form.NFKC).toLowerCase(Locale.ROOT);

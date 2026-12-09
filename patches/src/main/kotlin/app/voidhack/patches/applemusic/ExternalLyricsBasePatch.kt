@@ -4,12 +4,14 @@ import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.opcode
 import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMutable
+import app.morphe.patcher.util.smali.ExternalLabel
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
@@ -120,6 +122,39 @@ internal val externalLyricsBasePatch = bytecodePatch {
                 invoke-static {v0, v1, v$hasCustomReg}, $LYRICS_CONTROLLER->shouldAllowRender(Ljava/lang/Object;Ljava/lang/Object;Z)Z
                 move-result v$hasCustomReg
             """,
+        )
+
+        // Allow empty (null) renders to bypass the (adamId == -1 && trackId == -1) early return on
+        // non-numeric tracks when the controller explicitly requests clearing stale external lyrics.
+        val getAdamIdIdx = renderMethod.instructions.withIndex().first { (idx, inst) ->
+            idx > moveResultIdx &&
+                ((inst as? ReferenceInstruction)?.reference as? MethodReference)?.name == "getAdamId"
+        }.index
+        val cmpLongIndices = renderMethod.instructions.withIndex()
+            .filter { (idx, inst) -> idx > getAdamIdIdx && inst.opcode == Opcode.CMP_LONG }
+            .take(3)
+            .map { it.index }
+        check(cmpLongIndices.size == 3) { "Expected 3 cmp-long guards in $NATIVE_RENDER_LYRICS" }
+        val thirdCmpIdx = cmpLongIndices[2]
+        val cmpReg = (renderMethod.instructions[thirdCmpIdx] as OneRegisterInstruction).registerA
+        val branchAfterCmp = renderMethod.instructions[thirdCmpIdx + 1]
+        val earlyExitIdx = thirdCmpIdx + 2
+        val earlyExitOp = renderMethod.instructions[earlyExitIdx].opcode
+        check(
+            branchAfterCmp.opcode == Opcode.IF_NEZ &&
+                (earlyExitOp == Opcode.GOTO || earlyExitOp == Opcode.GOTO_16 ||
+                    earlyExitOp == Opcode.GOTO_32 || earlyExitOp == Opcode.RETURN_VOID),
+        ) {
+            "Unexpected empty-render guard shape in $NATIVE_RENDER_LYRICS: ${branchAfterCmp.opcode}, $earlyExitOp"
+        }
+        renderMethod.addInstructionsWithLabels(
+            earlyExitIdx,
+            """
+                invoke-static {v0, v1}, $LYRICS_CONTROLLER->shouldAllowEmptyRender(Ljava/lang/Object;Ljava/lang/Object;)Z
+                move-result v$cmpReg
+                if-nez v$cmpReg, :voidhack_render_empty
+            """,
+            ExternalLabel("voidhack_render_empty", renderMethod.getInstruction(earlyExitIdx + 1)),
         )
 
         // 3. Sync lyrics source pill fade & visibility with native controls in PlayerLyricsViewFragment.
