@@ -1,3 +1,9 @@
+## [1.12.0-dev.17](https://github.com/Nich87/nich87-patches/compare/v1.12.0-dev.16...v1.12.0-dev.17) (2026-12-09)
+
+### ✨ New Features
+
+* Add Apple Music library picker for predetermined tracks ([9f3ff4f](https://github.com/Nich87/nich87-patches/commit/9f3ff4f3b3c35d39171385c41633567f46c9a7be)), closes [#37](https://github.com/Nich87/nich87-patches/issues/37)
+
 ## [1.12.0-dev.16](https://github.com/Nich87/nich87-patches/compare/v1.12.0-dev.15...v1.12.0-dev.16) (2026-12-09)
 
 ### ✨ New Features
