@@ -1,3 +1,9 @@
+## [1.12.0-dev.16](https://github.com/Nich87/nich87-patches/compare/v1.12.0-dev.15...v1.12.0-dev.16) (2026-12-09)
+
+### ✨ New Features
+
+* Add predetermined tracks mode for Apple Music lyrics ([1bb15fc](https://github.com/Nich87/nich87-patches/commit/1bb15fccb52b70d2becf9a1bd68daaa1c8906795)), closes [#37](https://github.com/Nich87/nich87-patches/issues/37)
+
 ## [1.12.0-dev.15](https://github.com/Nich87/nich87-patches/compare/v1.12.0-dev.14...v1.12.0-dev.15) (2026-12-08)
 
 ### 🐛 Bug Fixes
