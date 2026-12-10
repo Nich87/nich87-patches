@@ -1,3 +1,9 @@
+## [1.12.0-dev.20](https://github.com/Nich87/nich87-patches/compare/v1.12.0-dev.19...v1.12.0-dev.20) (2026-12-10)
+
+### ✨ New Features
+
+* Add Apple Music clone support ([18220d1](https://github.com/Nich87/nich87-patches/commit/18220d1d7812c6d35ee20b8daf6375e1b5982222))
+
 ## [1.12.0-dev.19](https://github.com/Nich87/nich87-patches/compare/v1.12.0-dev.18...v1.12.0-dev.19) (2026-12-10)
 
 ### 🐛 Bug Fixes
