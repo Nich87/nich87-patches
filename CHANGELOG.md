@@ -1,3 +1,9 @@
+## [1.12.0-dev.21](https://github.com/Nich87/nich87-patches/compare/v1.12.0-dev.20...v1.12.0-dev.21) (2026-12-10)
+
+### 🐛 Bug Fixes
+
+* Equalize Apple Music bottom tab selection pill widths ([1ba3514](https://github.com/Nich87/nich87-patches/commit/1ba3514e084062ae37a2ddc96fab50f9866a5e92)), closes [#47](https://github.com/Nich87/nich87-patches/issues/47)
+
 ## [1.12.0-dev.20](https://github.com/Nich87/nich87-patches/compare/v1.12.0-dev.19...v1.12.0-dev.20) (2026-12-10)
 
 ### ✨ New Features
