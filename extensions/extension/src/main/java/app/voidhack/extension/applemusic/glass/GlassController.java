@@ -226,18 +226,23 @@ final class GlassController implements View.OnAttachStateChangeListener,
     }
 
     private float selectionWidth(View item, float center) {
-        float itemWidth = item.getWidth();
         Rect bounds = material.getBounds();
-        if (bounds.isEmpty() || menu.getWidth() <= 0) return itemWidth;
         float inset = GlassDrawable.INSET_DP * material.density;
-        float width = itemWidth;
-        if (item.getLeft() <= 0) {
-            width = Math.max(width, 2f * (center - bounds.left - inset));
+        float availableWidth = bounds.width() - 2f * inset;
+        if (availableWidth <= 0f || menu.getWidth() <= 0) return item.getWidth();
+
+        float leftmostCenter = center;
+        float rightmostCenter = center;
+        for (int i = 0; i < menu.getChildCount(); i++) {
+            View tab = menu.getChildAt(i);
+            if (tab.getVisibility() != View.VISIBLE || tab.getWidth() == 0) continue;
+            float tabCenter = menu.getLeft() + tab.getLeft() + tab.getWidth() / 2f;
+            leftmostCenter = Math.min(leftmostCenter, tabCenter);
+            rightmostCenter = Math.max(rightmostCenter, tabCenter);
         }
-        if (item.getLeft() + itemWidth >= menu.getWidth()) {
-            width = Math.max(width, 2f * (bounds.right - inset - center));
-        }
-        return Math.min(width, bounds.width() - inset * 2f);
+        // Fit the shared pill to the larger end clearance. The bar clamps it at either end.
+        float endClearance = Math.max(leftmostCenter - bounds.left, bounds.right - rightmostCenter);
+        return Math.min(availableWidth, 2f * (endClearance - inset));
     }
 
     void press(View item) {
