@@ -1,3 +1,9 @@
+## [1.12.0-dev.19](https://github.com/Nich87/nich87-patches/compare/v1.12.0-dev.18...v1.12.0-dev.19) (2026-12-10)
+
+### 🐛 Bug Fixes
+
+* Match Apple Music selection pill insets at the ends of the tab bar ([002fcd5](https://github.com/Nich87/nich87-patches/commit/002fcd505dc4bf8f73d6b3e80817174fd5eb95b1)), closes [#47](https://github.com/Nich87/nich87-patches/issues/47)
+
 ## [1.12.0-dev.18](https://github.com/Nich87/nich87-patches/compare/v1.12.0-dev.17...v1.12.0-dev.18) (2026-12-09)
 
 ### 🐛 Bug Fixes
