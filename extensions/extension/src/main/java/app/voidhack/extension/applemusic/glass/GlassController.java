@@ -4,6 +4,7 @@ import android.animation.ValueAnimator;
 import android.content.res.AssetManager;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
+import android.graphics.Rect;
 import android.util.Log;
 import android.view.Choreographer;
 import android.view.View;
@@ -210,17 +211,33 @@ final class GlassController implements View.OnAttachStateChangeListener,
 
     void moveTo(View item, boolean animate) {
         float center = menu.getLeft() + item.getLeft() + item.getWidth() / 2f;
-        if (center == selectedCenter && item.getWidth() == selectedWidth) return;
+        float targetWidth = selectionWidth(item, center);
+        if (center == selectedCenter && targetWidth == selectedWidth) return;
         selectedCenter = center;
-        selectedWidth = item.getWidth();
+        selectedWidth = targetWidth;
         position.target = center;
-        width.target = selectedWidth;
+        width.target = targetWidth;
         if (!animate) {
             position.snap(center);
-            width.snap(selectedWidth);
+            width.snap(targetWidth);
             publishMotion();
         }
         scheduleFrame();
+    }
+
+    private float selectionWidth(View item, float center) {
+        float itemWidth = item.getWidth();
+        Rect bounds = material.getBounds();
+        if (bounds.isEmpty() || menu.getWidth() <= 0) return itemWidth;
+        float inset = GlassDrawable.INSET_DP * material.density;
+        float width = itemWidth;
+        if (item.getLeft() <= 0) {
+            width = Math.max(width, 2f * (center - bounds.left - inset));
+        }
+        if (item.getLeft() + itemWidth >= menu.getWidth()) {
+            width = Math.max(width, 2f * (bounds.right - inset - center));
+        }
+        return Math.min(width, bounds.width() - inset * 2f);
     }
 
     void press(View item) {
