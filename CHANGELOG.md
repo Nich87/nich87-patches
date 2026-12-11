@@ -1,3 +1,9 @@
+## [1.12.0-dev.22](https://github.com/Nich87/nich87-patches/compare/v1.12.0-dev.21...v1.12.0-dev.22) (2026-12-11)
+
+### 🐛 Bug Fixes
+
+* Bind Apple Music AAC badges to the displayed queue item ([5144387](https://github.com/Nich87/nich87-patches/commit/5144387520b04fb1c6ba91b50b7a4cfd6bb3219f))
+
 ## [1.12.0-dev.21](https://github.com/Nich87/nich87-patches/compare/v1.12.0-dev.20...v1.12.0-dev.21) (2026-12-10)
 
 ### 🐛 Bug Fixes
