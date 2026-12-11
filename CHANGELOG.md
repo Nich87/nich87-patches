@@ -1,3 +1,10 @@
+## [1.12.0-dev.25](https://github.com/Nich87/nich87-patches/compare/v1.12.0-dev.24...v1.12.0-dev.25) (2026-12-11)
+
+### ✨ New Features
+
+* Add full Apple Music library browsing in Android Auto ([1d394c2](https://github.com/Nich87/nich87-patches/commit/1d394c2041f2d3111501333d370fdfc429d43658))
+* Show the full Apple Music queue in Android Auto ([6944284](https://github.com/Nich87/nich87-patches/commit/6944284ee446d3a74d73cdb7e687b7458ba3d2cd))
+
 ## [1.12.0-dev.24](https://github.com/Nich87/nich87-patches/compare/v1.12.0-dev.23...v1.12.0-dev.24) (2026-12-11)
 
 ### 🐛 Bug Fixes
