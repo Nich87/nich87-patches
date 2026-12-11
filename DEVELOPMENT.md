@@ -87,7 +87,8 @@ selectable patches sharing an internal sheet/observation base (`AudioQualityBase
 - **`Audio quality signal path`** (`default = true`) replaces Apple Music's
   plain audio-quality alert on the Now Playing screen (when tapping the Lossless
   or Hi-Res Lossless badge, and makes the Dolby Atmos badge tappable as well)
-  with a read-only dark bottom sheet. It does not intercept `DefaultAudioSink`
+  with a read-only dark bottom sheet. An AAC badge opens the same sheet when
+  the current track plays AAC and has no native quality badge. It does not intercept `DefaultAudioSink`
   playback or bundle `libvoidhack_usb_audio.so`. **Current Output** identifies
   the active route, **Output Paths** lists OS/HAL routes, and the 3-stage
   signal path shows:
@@ -125,7 +126,7 @@ and headphones. Tap the left-hand choice to select Dolby Atmos or Binaural when
 both are available. If the current stream has not exposed its renditions, **Check
 for binaural mix** requests the spatial stream. Unavailable mixes fall back to the
 app's selected format. **Highest Quality** selects the best stereo source.
-For spatial tracks playing ordinary AAC, tap the AAC label to open the switch.
+While playing AAC, tap the AAC label to open the audio quality sheet.
 The Binaural label appears when the player reports the binaural mix.
 
 On Android 13 and later the optional `Binaural playback` patch prefers Apple's

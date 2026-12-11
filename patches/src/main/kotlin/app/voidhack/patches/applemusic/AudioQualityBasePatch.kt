@@ -115,7 +115,7 @@ internal val audioQualityBaseResources = resourcePatch {
     }
 }
 
-internal val playbackQualityEntryResources = resourcePatch {
+private val audioQualityEntryResources = resourcePatch {
     dependsOn(audioQualityBaseResources)
     execute {
         document("res/layout/player_progress_seek_bar.xml").use { layout ->
@@ -217,7 +217,7 @@ private object NativeOpenSettingsStub : Fingerprint(
  * independently or together without duplicating hooks.
  */
 internal val audioQualityBasePatch = bytecodePatch {
-    dependsOn(audioQualityBaseResources)
+    dependsOn(audioQualityEntryResources)
     extendWith("extensions/extension.mpe")
 
     execute {
@@ -388,21 +388,18 @@ internal val audioQualityBasePatch = bytecodePatch {
             """,
         )
 
-        // The separate entry is present only with the switch. Read the binding's current
-        // song traits after Apple has applied both native badge visibilities.
-        clickClass.addQualityHelperMethod("voidhackRefreshQualityEntry", emptyList(), "V", 6,
+        // Read the current format after Apple applies both native badge visibilities.
+        clickClass.addQualityHelperMethod("voidhackRefreshQualityEntry", emptyList(), "V", 5,
             AccessFlags.PRIVATE.value, """
                 iget-object v0, p0, $stateField
                 const/4 v1, 0
-                const/4 v2, 0
-                const-wide/16 v3, -1
+                const-wide/16 v2, -1
                 if-eqz v0, :bind
-                iget-wide v3, v0, $queueIdField
-                iget v1, v0, $capabilitiesField
-                iget-object v2, v0, $codecField
+                iget-wide v2, v0, $queueIdField
+                iget-object v1, v0, $codecField
                 :bind
                 iget-object v0, p0, $audioBadgeNoTextField
-                invoke-static/range {v0 .. v4}, $QUALITY_CONTROLLER->updateQualityEntry(Landroid/view/View;ILjava/lang/String;J)V
+                invoke-static {v0, v1, v2, v3}, $QUALITY_CONTROLLER->updateQualityEntry(Landroid/view/View;Ljava/lang/String;J)V
                 return-void
             """)
         val returns = executeBindings.instructions.indices.filter {

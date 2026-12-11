@@ -107,10 +107,8 @@ public final class SpatialRenditions {
                 ? LastPlaybackQuality.restoredBinaural(boundQueueId) : playingBinaural();
     }
 
-    static synchronized boolean canShowAacBadge(long boundQueueId, boolean boundTrackHasAtmos) {
-        if (currentId == -1) return !hasSeenCurrentItem && boundQueueId != -1 && boundTrackHasAtmos;
-        return boundQueueId == currentId
-                && (boundTrackHasAtmos || (traits & AudioQualityModels.CAP_DOLBY_ATMOS) != 0
-                    || Boolean.TRUE.equals(binauralAvailable()));
+    static synchronized boolean matchesBadgeQueue(long boundQueueId) {
+        if (currentId != -1) return boundQueueId == currentId;
+        return !hasSeenCurrentItem && boundQueueId != -1 && boundQueueId != 0;
     }
 }
