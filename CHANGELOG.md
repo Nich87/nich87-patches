@@ -1,3 +1,9 @@
+## [1.12.0-dev.24](https://github.com/Nich87/nich87-patches/compare/v1.12.0-dev.23...v1.12.0-dev.24) (2026-12-11)
+
+### 🐛 Bug Fixes
+
+* Show Apple Music AAC badges for stereo tracks ([58a92b9](https://github.com/Nich87/nich87-patches/commit/58a92b9251c1690bf1078148a45dfe0333bce7fe))
+
 ## [1.12.0-dev.23](https://github.com/Nich87/nich87-patches/compare/v1.12.0-dev.22...v1.12.0-dev.23) (2026-12-11)
 
 ### 🐛 Bug Fixes
