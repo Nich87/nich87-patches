@@ -1,3 +1,9 @@
+## [1.12.0-dev.23](https://github.com/Nich87/nich87-patches/compare/v1.12.0-dev.22...v1.12.0-dev.23) (2026-12-11)
+
+### 🐛 Bug Fixes
+
+* Release the Apple Music AAC badge update ([5af0640](https://github.com/Nich87/nich87-patches/commit/5af06407803fbc6b28b1da489303f1613e8cd818))
+
 ## [1.12.0-dev.22](https://github.com/Nich87/nich87-patches/compare/v1.12.0-dev.21...v1.12.0-dev.22) (2026-12-11)
 
 ### 🐛 Bug Fixes
