@@ -3,11 +3,8 @@ package app.voidhack.patches.applemusic
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.patch.resourcePatch
-import com.android.tools.smali.dexlib2.Opcode
-import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 
 private val libraryToolsResources = resourcePatch {
     execute {
@@ -57,42 +54,12 @@ private class LibraryComposeMenuState(definingClass: String, stateType: String, 
     returnType = "V",
 )
 
-internal fun BytecodePatchContext.bindSettingsMutableState(owner: String) {
-    val (factory, methodName) = when (packageMetadata.versionName) {
-        "7.0.0" -> "LFi/N;" to "n"
-        "7.0.1" -> "LBh/b;" to "j"
-        APPLE_MUSIC_710_BETA -> "Ltw3;" to "c"
-        else -> "LC4/f;" to "h"
-    }
-    val mutableStateOf = mutableClassDefBy(factory).methods.single {
-        it.name == methodName && it.parameterTypes == listOf("Ljava/lang/Object;")
-    }
-    mutableClassDefBy(owner).methods.single { it.name == "mutableState" }.addInstructions(0, """
-        invoke-static {p0}, $mutableStateOf
-        move-result-object p0
-        return-object p0
-    """)
-}
-
-internal object LibrarySettingsCreated : Fingerprint(
-    definingClass = "Lcom/apple/android/music/settings2/fragment/SettingsFragment;",
-    name = "onCreate",
-    parameters = listOf("Landroid/os/Bundle;"),
-    returnType = "V",
-)
-
-internal object LibrarySettingsItems : Fingerprint(
-    definingClass = "Lcom/apple/android/music/settings2/model/SettingsViewModel;",
-    name = "getPreferenceItems",
-    returnType = "Ljava/util/List;",
-)
-
 @Suppress("unused")
 val libraryToolsPatch = bytecodePatch(
     name = "Library import, export and downloads",
     description = "Adds JSON library and playlist backups, additive import, and a native download action for the entire library.",
 ) {
-    dependsOn(libraryToolsResources, appleMusicLibraryBindings)
+    dependsOn(libraryToolsResources, appleMusicSettingsPatch)
     compatibleWith(appleMusicCompatibility)
 
     execute {
@@ -127,24 +94,6 @@ val libraryToolsPatch = bytecodePatch(
                 move-result-object p2
             """,
         )
-        LibrarySettingsCreated.method.addInstruction(
-            0,
-            "invoke-static/range {p0 .. p0}, Lapp/voidhack/extension/applemusic/library/LibrarySettings;->attach(Ljava/lang/Object;)V",
-        )
-        LibrarySettingsItems.method.apply {
-            checkNotNull(implementation).instructions.withIndex()
-                .filter { it.value.opcode == Opcode.RETURN_OBJECT }
-                .also { check(it.isNotEmpty()) { "No settings preference list return found" } }
-                .reversed().forEach { (index, instruction) ->
-                    val register = (instruction as OneRegisterInstruction).registerA
-                    addInstructions(
-                        index,
-                        """
-                            invoke-static/range {v$register .. v$register}, Lapp/voidhack/extension/applemusic/library/LibrarySettings;->withTools(Ljava/util/List;)Ljava/util/List;
-                            move-result-object v$register
-                        """,
-                    )
-                }
-        }
+        enableSettingsEntry("libraryTools")
     }
 }

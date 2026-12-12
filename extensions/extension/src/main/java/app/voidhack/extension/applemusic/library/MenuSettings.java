@@ -2,16 +2,11 @@ package app.voidhack.extension.applemusic.library;
 
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.util.Log;
 import android.widget.Toast;
 
 import app.voidhack.extension.applemusic.menus.MenuVisibility;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-
-public final class MenuSettings {
+final class MenuSettings {
     // Each preference key is paired with Apple's localized label for that destination.
     private static final String[][] NAVIGATION = {
             {"nav_home", "listen_now"}, {"nav_new", "new_tab_name"}, {"nav_radio", "radio"},
@@ -19,30 +14,15 @@ public final class MenuSettings {
     };
     private MenuSettings() {}
 
-    public static List<?> withMenus(List<?> items) {
-        Activity activity = LibrarySettings.activity();
-        if (activity == null || activity.isFinishing()) return items;
-        try {
-            String title = text(activity, "navigation");
-            Object action = LibrarySettings.settingsAction(title, () -> open(title));
-            Object category = MusicReflection.create("com.apple.android.music.settings2.model.b$a",
-                    text(activity, "title"), Collections.singletonList(action), null, 58);
-            List<Object> result = new ArrayList<>(items);
-            result.add(Math.min(1, result.size()), category);
-            return result;
-        } catch (ReflectiveOperationException | RuntimeException exception) {
-            Log.w("AppleMusicMenus", "Could not create menu settings", exception);
-            return items;
-        }
+    static String title(Activity activity) {
+        return text(activity, "navigation");
     }
 
     private static String text(Activity activity, String key) {
         return activity.getString(LibraryStrings.id(activity, "string", "voidhack_menu_" + key));
     }
 
-    private static void open(String title) {
-        Activity activity = LibrarySettings.activity();
-        if (activity == null || activity.isFinishing()) return;
+    static void open(Activity activity) {
         String[] keys = new String[NAVIGATION.length];
         boolean[] visible = new boolean[keys.length];
         String[] labels = new String[keys.length];
@@ -52,7 +32,7 @@ public final class MenuSettings {
             visible[index] = !MenuVisibility.hidden(keys[index]);
         }
         new AlertDialog.Builder(activity)
-                .setTitle(title)
+                .setTitle(title(activity))
                 .setMultiChoiceItems(labels, visible, (dialog, index, checked) -> {
                     visible[index] = checked;
                     if (!anyVisible(visible)) {

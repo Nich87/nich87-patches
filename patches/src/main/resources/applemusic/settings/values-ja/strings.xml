@@ -1,0 +1,12 @@
+<resources>
+    <string name="voidhack_settings_back">戻る</string>
+    <string name="voidhack_settings_appearance">外観と操作</string>
+    <string name="voidhack_settings_lyrics">歌詞</string>
+    <string name="voidhack_settings_audio">オーディオ</string>
+    <string name="voidhack_settings_library">ライブラリ</string>
+    <string name="voidhack_settings_backup">バックアップと復元</string>
+    <string name="voidhack_settings_services">外部サービス</string>
+    <string name="voidhack_settings_repository">リポジトリ</string>
+    <string name="voidhack_settings_profile">プロフィール</string>
+    <string name="voidhack_settings_link_error">GitHub のリンクを開けませんでした。</string>
+</resources>

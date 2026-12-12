@@ -1,0 +1,12 @@
+<resources>
+    <string name="voidhack_settings_back">Back</string>
+    <string name="voidhack_settings_appearance">Appearance and controls</string>
+    <string name="voidhack_settings_lyrics">Lyrics</string>
+    <string name="voidhack_settings_audio">Audio</string>
+    <string name="voidhack_settings_library">Library</string>
+    <string name="voidhack_settings_backup">Backup and restore</string>
+    <string name="voidhack_settings_services">Connected services</string>
+    <string name="voidhack_settings_repository">Repository</string>
+    <string name="voidhack_settings_profile">Profile</string>
+    <string name="voidhack_settings_link_error">Couldn’t open the GitHub link.</string>
+</resources>
