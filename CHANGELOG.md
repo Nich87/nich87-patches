@@ -1,3 +1,9 @@
+## [1.13.0-dev.6](https://github.com/Nich87/nich87-patches/compare/v1.13.0-dev.5...v1.13.0-dev.6) (2026-12-12)
+
+### 🐛 Bug Fixes
+
+* Prevent stale AAC badges from replacing Apple Music playback quality ([a280ae3](https://github.com/Nich87/nich87-patches/commit/a280ae35a5ce11a1a76c70893c18d7bcd8fa89a5))
+
 ## [1.13.0-dev.5](https://github.com/Nich87/nich87-patches/compare/v1.13.0-dev.4...v1.13.0-dev.5) (2026-12-12)
 
 ### 🐛 Bug Fixes
