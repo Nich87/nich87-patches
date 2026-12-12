@@ -320,11 +320,15 @@ sampling an ancestor that also draws the control. Its effect cache uses the
 theme, scaled pixel density, surface dimensions and crop offset. Masked and progressive blur,
 larger panels and Android versions below 13 retain the native effect.
 
-Playlist headers use XML rather than Compose. `GlassCollectionButton` sits
-behind the native icon in `button_c`, leaving Play, click handling and
+In XML playlist and album headers, `GlassCollectionButton` sits behind the
+native icon in `button_c`, leaving Play, click handling and
 accessibility on the original controls. It uses the page color and, for
-full-bleed headers, the artwork and gradient behind the buttons. The glass
-layer follows `minimum_button_height` so it cannot stretch the action row.
+full-bleed headers, draws the still artwork, `motion_view` texture and gradient
+in their native order. The buttons reuse the hardware texture on frame updates
+without copying bitmaps or replacing Apple Music's surface listener. Off-screen
+buttons defer redraws until visible. The glass layer follows `minimum_button_height`
+so it cannot stretch the action row. Compose album pages use their own Haze
+source instead of `button_c`.
 
 ### Playlist header metadata
 

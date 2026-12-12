@@ -4,20 +4,26 @@ import android.content.Context;
 import android.content.res.Configuration;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Rect;
 import android.graphics.RenderEffect;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Build;
 import android.util.AttributeSet;
+import android.view.TextureView;
 import android.view.View;
 import android.view.ViewTreeObserver;
 
 public final class GlassCollectionButton extends View implements ViewTreeObserver.OnPreDrawListener {
     private final int[] origin = new int[2];
     private final int[] location = new int[2];
+    private final Rect visibleBounds = new Rect();
     private View header;
     private View background;
     private View artwork;
+    private TextureView motion;
+    private float drawnMotionAlpha;
     private View gradient;
+    private boolean redrawPending;
     private boolean active;
     private int baseColor;
 
@@ -33,6 +39,7 @@ public final class GlassCollectionButton extends View implements ViewTreeObserve
         background = LiquidGlass.find(header, "extend_color_background");
         if (background != null) {
             artwork = LiquidGlass.find(header, "collection_header_image_view");
+            if (LiquidGlass.find(header, "motion_view") instanceof TextureView texture) motion = texture;
             gradient = LiquidGlass.find(header, "extend_color_gradient");
         }
         getViewTreeObserver().addOnPreDrawListener(this);
@@ -42,6 +49,9 @@ public final class GlassCollectionButton extends View implements ViewTreeObserve
     @Override protected void onDetachedFromWindow() {
         if (header != null) getViewTreeObserver().removeOnPreDrawListener(this);
         header = background = artwork = gradient = null;
+        motion = null;
+        drawnMotionAlpha = 0f;
+        redrawPending = false;
         super.onDetachedFromWindow();
     }
 
@@ -70,17 +80,27 @@ public final class GlassCollectionButton extends View implements ViewTreeObserve
     }
 
     @Override public boolean onPreDraw() {
-        if (header == null || !isShown()) return true;
+        if (!active || header == null || !isShown()) return true;
         if (baseColor != pageColor()) {
             updateEffect();
-        } else if (dirty(background) || dirty(artwork) || dirty(gradient)) {
-            invalidate();
+        } else if (background != null) {
+            float alpha = motionAlpha();
+            redrawPending |= alpha != drawnMotionAlpha || (alpha > 0f && motion.isDirty())
+                    || dirty(background) || dirty(artwork) || dirty(gradient);
+            if (redrawPending && getGlobalVisibleRect(visibleBounds)) {
+                invalidate();
+                redrawPending = false;
+            }
         }
         return true;
     }
 
     private static boolean dirty(View layer) {
         return layer != null && layer.isDirty() && layer.isShown();
+    }
+
+    private float motionAlpha() {
+        return motion != null && motion.isAvailable() && motion.isShown() ? motion.getAlpha() : 0f;
     }
 
     @Override protected void onDraw(Canvas canvas) {
@@ -90,6 +110,8 @@ public final class GlassCollectionButton extends View implements ViewTreeObserve
         getLocationInWindow(origin);
         drawLayer(canvas, background);
         drawLayer(canvas, artwork);
+        drawnMotionAlpha = motionAlpha();
+        if (drawnMotionAlpha > 0f) drawLayer(canvas, motion);
         drawLayer(canvas, gradient);
     }
 
@@ -98,7 +120,10 @@ public final class GlassCollectionButton extends View implements ViewTreeObserve
         layer.getLocationInWindow(location);
         int saved = canvas.save();
         canvas.translate(location[0] - origin[0], location[1] - origin[1]);
-        if (canvas.clipRect(0, 0, layer.getWidth(), layer.getHeight())) layer.draw(canvas);
+        if (canvas.clipRect(0, 0, layer.getWidth(), layer.getHeight())) {
+            if (layer.getAlpha() < 1f) canvas.saveLayerAlpha(null, Math.round(255f * layer.getAlpha()));
+            layer.draw(canvas);
+        }
         canvas.restoreToCount(saved);
     }
 }
