@@ -79,6 +79,13 @@ applying the patches. Each patch can be selected independently.
 Android 13+ provides live refraction. Older versions retain the native blur;
 that fallback has not been verified on a device.
 
+### Mini-player previous button
+
+`Mini-player previous button` keeps the phone layout and uses Apple Music's
+675dp data binding for previous, play/pause and next. The binding also expects
+an overflow button, which stays hidden on phones. Wider layouts are unchanged.
+Apple Music controls the button's availability and restart/skip behavior.
+
 ### Audio quality signal path & USB DAC bit-perfect output
 
 Audio quality inspection and USB DAC playback are split into two independently
