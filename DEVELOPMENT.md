@@ -326,6 +326,14 @@ accessibility on the original controls. It uses the page color and, for
 full-bleed headers, the artwork and gradient behind the buttons. The glass
 layer follows `minimum_button_height` so it cannot stretch the action row.
 
+### Playlist header metadata
+
+`Fix playlist header metadata` is an independent, opt-in patch for Apple Music
+7.1.0-beta (1629). At the playlist track-count merge, it fills missing audio
+traits and last-modified dates from the matching library response. Existing
+catalog values take priority. It does not cache metadata between playlists,
+derive badges from individual songs or override the app's display rules.
+
 ### Material You accent and launcher icon
 
 The two appearance patches can be selected independently in Morphe.
