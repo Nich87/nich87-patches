@@ -1,3 +1,9 @@
+## [1.13.0-dev.7](https://github.com/Nich87/nich87-patches/compare/v1.13.0-dev.6...v1.13.0-dev.7) (2026-12-12)
+
+### 🐛 Bug Fixes
+
+* Keep Liquid Glass dynamic over animated Apple Music playlist artwork ([471c107](https://github.com/Nich87/nich87-patches/commit/471c1077bd67a3ededeb7beea52b13dd6ff5912f)), closes [#49](https://github.com/Nich87/nich87-patches/issues/49)
+
 ## [1.13.0-dev.6](https://github.com/Nich87/nich87-patches/compare/v1.13.0-dev.5...v1.13.0-dev.6) (2026-12-12)
 
 ### 🐛 Bug Fixes
