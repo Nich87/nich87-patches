@@ -252,7 +252,7 @@ private fun BytecodePatchContext.selectBinauralTracks() {
     """, ExternalLabel("native", start), ExternalLabel("loop", select.getInstruction(initialize + 1)))
 }
 
-private fun BytecodePatchContext.reportPlayingRendition() {
+internal fun BytecodePatchContext.reportQualityItem() {
     val player = mutableClassDefBy(EXO_PLAYER)
     val item = "Lcom/apple/android/music/playback/model/PlayerQueueItem;"
     val media = "Lcom/apple/android/music/playback/model/PlayerMediaItem;"
@@ -300,6 +300,10 @@ private fun BytecodePatchContext.reportPlayingRendition() {
         }
     }
     check(currentItemWrites > 0) { "Could not locate playback queue item updates in ExoMediaPlayer." }
+}
+
+private fun BytecodePatchContext.reportPlayingRendition() {
+    val player = mutableClassDefBy(EXO_PLAYER)
     val formatChanged = player.methods.single { it.name == "sendAudioFormatChangeEvent" &&
         it.parameterTypes == listOf("Ljava/lang/Object;", EXO_FORMAT) }
     val getGroup = SelectMusicTracks.classDef.methods.single { it.name == "isBinaural" }.instructions
