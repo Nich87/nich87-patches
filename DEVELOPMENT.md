@@ -199,6 +199,18 @@ Either patch can be installed standalone or together. When both are installed,
 sub-menus for **Local lyrics** and **LRCLIB**. Turning LRCLIB off stops its
 lookups and prefetches. Local lyrics work offline.
 
+### Lyrics frame rate limit
+
+Select the standalone `Lyrics frame rate limit` patch and choose **60 fps** or
+**90 fps** in **Lyrics settings**. The default is **Off**. When enabled, the
+expanded player uses the selected limit for syllable-synced lyrics and a
+60 fps limit for line-synced lyrics, including the landscape preview.
+Static lyrics, the collapsed player and browsing retain their usual frame rates.
+
+The patch asks Android for a compatible refresh rate and paces drawing when
+the display runs faster. Audio playback and lyric timestamps are unchanged.
+The physical display rate and power savings depend on the device.
+
 ### On-device pronunciation guides
 
 `On-device pronunciation guides` is an opt-in patch (`default = false`) that
