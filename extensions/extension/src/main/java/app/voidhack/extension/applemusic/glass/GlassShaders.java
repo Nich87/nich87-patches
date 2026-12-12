@@ -215,10 +215,7 @@ final class GlassShaders {
             """;
 
     // Full QuartzCore glass_background_all_lpf + sdf_diffuse_kf_highlight_lph + resting selection capsule.
-    static final String REGULAR = COMMON + """
-            uniform shader atlas;
-            uniform float4 levels[6];
-            uniform float lastLevel;
+    private static final String SURFACE = COMMON + """
             uniform float2 captureSize;
             uniform float2 extent;
             uniform float cornerRadius;
@@ -230,6 +227,12 @@ final class GlassShaders {
             uniform float parallax;
             uniform float4 selectionBox;   // (centerX, centerY, width, height) in surface-centered dp
             uniform float selectionAlpha;  // 0 when absent or fully lifted
+            """;
+
+    private static final String PYRAMID_SAMPLER = """
+            uniform shader atlas;
+            uniform float4 levels[6];
+            uniform float lastLevel;
 
             float4 levelAt(float2 p, int i) {
                 float4 level = levels[0];
@@ -248,7 +251,17 @@ final class GlassShaders {
                 if (level <= float(lower) + 1e-4 || lower >= 5) return levelAt(p, lower);
                 return mix(levelAt(p, lower), levelAt(p, lower + 1), fract(level));
             }
+            """;
 
+    private static final String HAZE_SAMPLER = """
+            uniform shader scene;
+
+            float4 backdrop4(float2 p, float lod) {
+                return float4(scene.eval(clamp(p, float2(0.5), captureSize - 0.5)));
+            }
+            """;
+
+    private static final String OPTICS = """
             float4 sampleBoxLod(float2 p, float lod) {
                 float shift = lod * 0.5;
                 return (backdrop4(p + float2(-shift, -shift), lod)
@@ -505,6 +518,9 @@ final class GlassShaders {
                 return half4(clamp(composed.rgb, 0.0, finalA), finalA);
             }
             """;
+
+    static final String REGULAR = SURFACE + PYRAMID_SAMPLER + OPTICS;
+    static final String HAZE = SURFACE + HAZE_SAMPLER + OPTICS;
 
     // tab-lens.wgsl Stages 1 & 2: belowGlass + glassBody.
     // Outputs over(glassBody, plate) inside the padded lens region so downstream

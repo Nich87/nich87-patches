@@ -103,6 +103,11 @@ private object LayoutNodeInsertError : Fingerprint(
     strings = listOf(" because it already has a parent or an owner. This tree: "),
 )
 
+private object HazeEffectLookup : Fingerprint(
+    strings = listOf("HazeEffectNode-getOrCreateRenderEffect"),
+    custom = { method, _ -> AccessFlags.STATIC.isSet(method.accessFlags) && method.parameterTypes.size == 5 },
+)
+
 private object PopupLayoutVisibleBounds : Fingerprint(
     name = "getVisibleDisplayBounds",
     parameters = emptyList(),
@@ -168,7 +173,7 @@ private val tabletDrawerResources = resourcePatch {
 @Suppress("unused")
 val liquidGlassBottomBarPatch = bytecodePatch(
     name = "Liquid Glass bottom bar",
-    description = "Adds live refractive glass to Apple Music's mini-player, bottom tabs, tablet sidebar, top navigation and search bar, with an animated selection lens, and a glass transition between the mini-player and Now Playing. Refraction requires Android 13 or newer.",
+    description = "Adds live refractive glass to Apple Music's mini-player, bottom tabs, tablet sidebar, top navigation, floating buttons and search bar, with an animated selection lens, and a glass transition between the mini-player and Now Playing. Refraction requires Android 13 or newer.",
 ) {
     dependsOn(tabletDrawerResources, playerTouchDispatch)
     compatibleWith(appleMusicCompatibility)
@@ -199,6 +204,7 @@ val liquidGlassBottomBarPatch = bytecodePatch(
         )
         val materialRefs = patchTabletTopNav()
         patchOptionBlurMaterial(materialRefs)
+        patchHazeControls()
         patchPopupMultiWindowPosition(materialRefs)
         patchTabletSwipeDecorations()
         patchPlayerSlide()
@@ -625,8 +631,19 @@ private fun BytecodePatchContext.patchOptionBlurMaterial(refs: MaterialComposeRe
     val optInsns = optMethod.instructions.toList()
     val optAndroidViewIdx = optInsns.indexOfFirst { (it as? ReferenceInstruction)?.reference == androidViewRef }
     val optShadowIdx = optInsns.indexOfFirst { (it as? ReferenceInstruction)?.reference == refs.shadowRef }
+    val optHazeIdx = (optAndroidViewIdx + 1 until optShadowIdx).single { index ->
+        val call = (optInsns[index] as? ReferenceInstruction)?.reference as? MethodReference
+        call?.returnType == refs.modifierType && call.parameterTypes.firstOrNull() == refs.modifierType &&
+            call.parameterTypes.size >= 3 && call.parameterTypes[1].startsWith("L") && call.parameterTypes[2].startsWith("L")
+    }
     val optBorderIdx = optInsns.indexOfFirst { (it as? ReferenceInstruction)?.reference == refs.borderRef }
-    val optCleanReg = (optInsns[optShadowIdx] as FiveRegisterInstruction).registerC
+    val modifierJoin = (optHazeIdx + 1 until optShadowIdx).single { index ->
+        val call = (optInsns[index] as? ReferenceInstruction)?.reference as? MethodReference
+        call?.definingClass == refs.modifierType && call.returnType == refs.modifierType &&
+            call.parameterTypes == listOf(refs.modifierType)
+    }
+    check(optInsns[modifierJoin + 1].opcode == Opcode.MOVE_RESULT_OBJECT)
+    val optCleanReg = (optInsns[modifierJoin + 1] as OneRegisterInstruction).registerA
     val optBorderMoveIdx = optBorderIdx + 1
     check(optInsns[optBorderMoveIdx].opcode == Opcode.MOVE_RESULT_OBJECT)
     val optResReg = (optInsns[optBorderMoveIdx] as OneRegisterInstruction).registerA
@@ -639,13 +656,101 @@ private fun BytecodePatchContext.patchOptionBlurMaterial(refs: MaterialComposeRe
         """,
     )
     optMethod.addInstruction(
-        optShadowIdx,
+        modifierJoin + 2,
         "invoke-static/range {v$optCleanReg .. v$optCleanReg}, $TABLET_GLASS->beginMaterialModifier(Ljava/lang/Object;)V",
     )
-    optMethod.addInstruction(
-        optAndroidViewIdx + 1,
-        "invoke-static {}, $TABLET_GLASS->markOptionBlur()V",
-    )
+    check(optInsns[optHazeIdx + 1].opcode == Opcode.MOVE_RESULT_OBJECT)
+    for (index in listOf(optHazeIdx + 2, optAndroidViewIdx + 1)) {
+        optMethod.addInstruction(index, "invoke-static {}, $TABLET_GLASS->markOptionBlur()V")
+    }
+
+    val haze = (optInsns[optHazeIdx] as ReferenceInstruction).reference as MethodReference
+    if (haze.parameterTypes.size == 3) patchSearchMaterial(haze)
+}
+
+private fun BytecodePatchContext.patchSearchMaterial(haze: MethodReference) {
+    val modifier = haze.returnType
+    val search = mutableListOf<MethodReference>()
+    classDefForEach { owner ->
+        owner.methods.filterTo(search) { method ->
+            method.parameterTypes.size == 12 && method.parameterTypes.slice(1..3) == listOf("Ljava/lang/String;", "Z", "Z") &&
+                method.implementation?.instructions?.any {
+                    val call = (it as? ReferenceInstruction)?.reference as? MethodReference
+                    call?.returnType == modifier && call.parameterTypes.take(3) == haze.parameterTypes
+                } == true
+        }
+    }
+    val target = search.single()
+    val method = mutableClassDefBy(target.definingClass).methods.single { it == target }
+    val body = method.instructions.toList()
+    val hazeIndex = body.indexOfFirst {
+        val call = (it as? ReferenceInstruction)?.reference as? MethodReference
+        call?.returnType == modifier && call.parameterTypes.take(3) == haze.parameterTypes
+    }
+    val tintIndex = (hazeIndex + 2 until body.size).single { index ->
+        val call = (body[index] as? ReferenceInstruction)?.reference as? MethodReference
+        call?.returnType == modifier && call.parameterTypes == listOf(modifier, target.parameterTypes[4], "J", target.parameterTypes[10], "I")
+    }
+    check(body[hazeIndex + 1].opcode == Opcode.MOVE_RESULT_OBJECT && body[tintIndex + 1].opcode == Opcode.MOVE_RESULT_OBJECT)
+    val clean = (body[tintIndex] as RegisterRangeInstruction).startRegister
+    val tinted = (body[tintIndex + 1] as OneRegisterInstruction).registerA
+    method.addInstructions(tintIndex + 2, """
+        invoke-static/range {v$tinted .. v$tinted}, $TABLET_GLASS->endMaterialModifier(Ljava/lang/Object;)Ljava/lang/Object;
+        move-result-object v$tinted
+    """)
+    method.addInstruction(tintIndex, "invoke-static/range {v$clean .. v$clean}, $TABLET_GLASS->beginMaterialModifier(Ljava/lang/Object;)V")
+    method.addInstruction(hazeIndex + 2, "invoke-static {}, $TABLET_GLASS->markOptionBlur()V")
+}
+
+private fun BytecodePatchContext.patchHazeControls() {
+    val lookup = HazeEffectLookup.method
+    val instructions = lookup.instructions.toList()
+    val paramsIndex = instructions.indices.single { index ->
+        val call = (instructions[index] as? ReferenceInstruction)?.reference as? MethodReference
+        call?.name == "<init>" && call.parameterTypes.size == 10 &&
+            call.parameterTypes.take(7) == listOf("F", "F", "F", "J", "J", "Ljava/util/List;", "F")
+    }
+    val constructor = instructions[paramsIndex] as RegisterRangeInstruction
+    val params = ((constructor as ReferenceInstruction).reference as MethodReference).definingClass
+    val factory = instructions.mapNotNull { (it as? ReferenceInstruction)?.reference as? MethodReference }
+        .single { it.parameterTypes == listOf(lookup.parameterTypes.first(), params) }
+    val body = classDefBy(factory.definingClass).methods.single { it == factory }.implementation!!.instructions.toList()
+    val contextIndex = body.indices.single { index ->
+        val field = (body[index] as? ReferenceInstruction)?.reference as? FieldReference
+        field?.definingClass == "Landroidx/compose/ui/platform/AndroidCompositionLocals_androidKt;" &&
+            ((body.getOrNull(index + 3) as? ReferenceInstruction)?.reference as? TypeReference)?.type == "Landroid/content/Context;"
+    }
+    val contextLocal = (body[contextIndex] as ReferenceInstruction).reference as FieldReference
+    val readLocal = (body[contextIndex + 1] as ReferenceInstruction).reference as MethodReference
+    val wrapper = body.mapNotNull { (it as? ReferenceInstruction)?.reference as? MethodReference }
+        .single { it.name == "<init>" && it.parameterTypes == listOf("Landroid/graphics/RenderEffect;") }
+    val endTrace = instructions.indexOfFirst {
+        val call = (it as? ReferenceInstruction)?.reference as? MethodReference
+        call?.definingClass == "Landroid/os/Trace;" && call.name == "endSection"
+    }
+    check(endTrace > paramsIndex && instructions[endTrace + 1].opcode == Opcode.RETURN_OBJECT)
+    val result = (instructions[endTrace + 1] as OneRegisterInstruction).registerA
+    val base = constructor.startRegister
+    check(constructor.registerCount == 13 && base + 11 < 16 && result < 16)
+    val context = base + 1
+    val node = base + 8
+    lookup.addInstructionsWithLabels(paramsIndex + 1, """
+        if-nez v${base + 10}, :native_haze
+        if-nez v${base + 11}, :native_haze
+        move v${base + 2}, v$context
+        move-object/from16 v$node, p0
+        sget-object v$context, $contextLocal
+        invoke-static {v$node, v$context}, $readLocal
+        move-result-object v$context
+        check-cast v$context, Landroid/content/Context;
+        invoke-static/range {v$context .. v${base + 7}}, Lapp/voidhack/extension/applemusic/glass/GlassHaze;->create(Landroid/content/Context;FFJJ)Landroid/graphics/RenderEffect;
+        move-result-object v$context
+        if-eqz v$context, :native_haze
+        new-instance v$result, ${wrapper.definingClass}
+        invoke-direct {v$result, v$context}, $wrapper
+        goto/16 :finish_haze
+    """, ExternalLabel("native_haze", lookup.getInstruction(paramsIndex + 1)),
+        ExternalLabel("finish_haze", lookup.getInstruction(endTrace)))
 }
 
 /**

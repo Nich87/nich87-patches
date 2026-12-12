@@ -313,6 +313,13 @@ stripe), top navigation (`top_nav_blur`) and mini-player (`mini_player_blur`),
 while `floating_search_bar_blur` and `option_button_blur` bind across both
 phones and tablets.
 
+On Compose pages without a local `BlurTarget`, floating actions and the
+7.1.0-beta search field use Haze instead. `GlassHaze` filters Haze's own
+cropped layer with a small pre-blur and the same surface optics, without
+sampling an ancestor that also draws the control. Its effect cache includes
+the theme, density, scale, size and crop offset. Masked and progressive blur,
+larger panels and Android versions below 13 retain the native effect.
+
 ### Material You accent and launcher icon
 
 The two appearance patches can be selected independently in Morphe.
