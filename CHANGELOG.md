@@ -1,3 +1,9 @@
+## [1.13.0-dev.4](https://github.com/Nich87/nich87-patches/compare/v1.13.0-dev.3...v1.13.0-dev.4) (2026-12-12)
+
+### 🐛 Bug Fixes
+
+* Keep Liquid Glass on Apple Music floating buttons and search across pages ([aec538e](https://github.com/Nich87/nich87-patches/commit/aec538e8b9afefda8273ee71393216e550f654df)), closes [#49](https://github.com/Nich87/nich87-patches/issues/49)
+
 ## [1.13.0-dev.3](https://github.com/Nich87/nich87-patches/compare/v1.13.0-dev.2...v1.13.0-dev.3) (2026-12-12)
 
 ### ✨ New Features
