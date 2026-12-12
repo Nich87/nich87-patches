@@ -1,3 +1,9 @@
+## [1.13.0-dev.8](https://github.com/Nich87/nich87-patches/compare/v1.13.0-dev.7...v1.13.0-dev.8) (2026-12-12)
+
+### ✨ New Features
+
+* Add an optional frame rate limit for Apple Music lyrics ([be59ff0](https://github.com/Nich87/nich87-patches/commit/be59ff00f5af033f97a4de67f5446136fa745ac0)), closes [#51](https://github.com/Nich87/nich87-patches/issues/51)
+
 ## [1.13.0-dev.7](https://github.com/Nich87/nich87-patches/compare/v1.13.0-dev.6...v1.13.0-dev.7) (2026-12-12)
 
 ### 🐛 Bug Fixes
