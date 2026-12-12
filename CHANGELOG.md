@@ -1,3 +1,9 @@
+## [1.13.0-dev.9](https://github.com/Nich87/nich87-patches/compare/v1.13.0-dev.8...v1.13.0-dev.9) (2026-12-12)
+
+### 🐛 Bug Fixes
+
+* Rebind Apple Music artwork and file provider authorities in cloned builds ([e96f39e](https://github.com/Nich87/nich87-patches/commit/e96f39e07231fa8c4f55bac9464001a8419271b4)), closes [#52](https://github.com/Nich87/nich87-patches/issues/52) [#49](https://github.com/Nich87/nich87-patches/issues/49)
+
 ## [1.13.0-dev.8](https://github.com/Nich87/nich87-patches/compare/v1.13.0-dev.7...v1.13.0-dev.8) (2026-12-12)
 
 ### ✨ New Features
