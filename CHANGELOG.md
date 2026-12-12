@@ -1,3 +1,9 @@
+## [1.13.0-dev.1](https://github.com/Nich87/nich87-patches/compare/v1.12.0...v1.13.0-dev.1) (2026-12-12)
+
+### ✨ New Features
+
+* Group Apple Music patch settings under Nich87 Patches ([b35f908](https://github.com/Nich87/nich87-patches/commit/b35f908aa616529a693497deab92f4f66c9fbfd4))
+
 ## [1.12.0](https://github.com/Nich87/nich87-patches/compare/v1.11.0...v1.12.0) (2026-12-12)
 
 ### ✨ New Features
