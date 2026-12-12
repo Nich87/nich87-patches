@@ -145,6 +145,15 @@ private const val TABLET_GLASS = "Lapp/voidhack/extension/applemusic/glass/Table
 
 private val tabletDrawerResources = resourcePatch {
     execute {
+        document("res/layout/button_c.xml").use { layout ->
+            val icon = layout.getElementsByTagName("ImageView").item(0)
+            val glass = layout.createElement("app.voidhack.extension.applemusic.glass.GlassCollectionButton")
+            glass.setAttribute("android:layout_width", "@dimen/minimum_button_height")
+            glass.setAttribute("android:layout_height", "@dimen/minimum_button_height")
+            glass.setAttribute("android:layout_gravity", "center")
+            glass.setAttribute("android:importantForAccessibility", "no")
+            icon.parentNode.insertBefore(glass, icon)
+        }
         document("res/layout-w600dp/activity_main.xml").use { layout ->
             val drawer = layout.getElementsByTagName("com.google.android.material.navigation.NavigationView")
                 .item(0) as org.w3c.dom.Element
@@ -173,7 +182,7 @@ private val tabletDrawerResources = resourcePatch {
 @Suppress("unused")
 val liquidGlassBottomBarPatch = bytecodePatch(
     name = "Liquid Glass bottom bar",
-    description = "Adds live refractive glass to Apple Music's mini-player, bottom tabs, tablet sidebar, top navigation, floating buttons and search bar, with an animated selection lens, and a glass transition between the mini-player and Now Playing. Refraction requires Android 13 or newer.",
+    description = "Adds live refractive glass to Apple Music's mini-player, bottom tabs, tablet sidebar, top navigation, floating buttons, playlist actions and search bar, with an animated selection lens, and a glass transition between the mini-player and Now Playing. Refraction requires Android 13 or newer.",
 ) {
     dependsOn(tabletDrawerResources, playerTouchDispatch)
     compatibleWith(appleMusicCompatibility)

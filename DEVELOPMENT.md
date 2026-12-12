@@ -316,9 +316,15 @@ phones and tablets.
 On Compose pages without a local `BlurTarget`, floating actions and the
 7.1.0-beta search field use Haze instead. `GlassHaze` filters Haze's own
 cropped layer with a small pre-blur and the same surface optics, without
-sampling an ancestor that also draws the control. Its effect cache includes
-the theme, density, scale, size and crop offset. Masked and progressive blur,
+sampling an ancestor that also draws the control. Its effect cache uses the
+theme, scaled pixel density, surface dimensions and crop offset. Masked and progressive blur,
 larger panels and Android versions below 13 retain the native effect.
+
+Playlist headers use XML rather than Compose. `GlassCollectionButton` sits
+behind the native icon in `button_c`, leaving Play, click handling and
+accessibility on the original controls. It uses the page color and, for
+full-bleed headers, the artwork and gradient behind the buttons. The glass
+layer follows `minimum_button_height` so it cannot stretch the action row.
 
 ### Material You accent and launcher icon
 

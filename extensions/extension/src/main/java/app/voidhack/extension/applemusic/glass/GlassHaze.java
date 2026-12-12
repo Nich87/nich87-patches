@@ -27,16 +27,19 @@ public final class GlassHaze {
                 || !Float.isFinite(left) || !Float.isFinite(top)) return null;
         boolean dark = (context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
                 == Configuration.UI_MODE_NIGHT_YES;
-        List<?> key = List.of(size, offset, scale, density, dark);
+        return effect(width * scale, height * scale, left * scale, top * scale, density * scale, dark);
+    }
+
+    static RenderEffect effect(float width, float height, float left, float top, float pixels, boolean dark) {
+        List<?> key = List.of(width, height, left, top, pixels, dark);
         RenderEffect cached = effects.get(key);
         if (cached != null) return cached;
         try {
-            float pixels = density * scale;
             RuntimeShader shader = new RuntimeShader(GlassShaders.HAZE);
-            shader.setFloatUniform("extent", width * scale, height * scale);
-            shader.setFloatUniform("captureSize", (width + left) * scale, (height + top) * scale);
-            shader.setFloatUniform("center", (left + width / 2f) * scale, (top + height / 2f) * scale);
-            shader.setFloatUniform("cornerRadius", Math.min(width, height) * scale / 2f);
+            shader.setFloatUniform("extent", width, height);
+            shader.setFloatUniform("captureSize", width + left, height + top);
+            shader.setFloatUniform("center", left + width / 2f, top + height / 2f);
+            shader.setFloatUniform("cornerRadius", Math.min(width, height) / 2f);
             shader.setFloatUniform("density", pixels);
             shader.setFloatUniform("dark", dark ? 1f : 0f);
             shader.setFloatUniform("light", -0.35f, -0.85f);
@@ -46,7 +49,7 @@ public final class GlassHaze {
             effects.put(key, effect);
             return effect;
         } catch (IllegalArgumentException exception) {
-            Log.w(LiquidGlass.TAG, "Using Apple Music Haze effect", exception);
+            Log.w(LiquidGlass.TAG, "Using native control background", exception);
             return null;
         }
     }
