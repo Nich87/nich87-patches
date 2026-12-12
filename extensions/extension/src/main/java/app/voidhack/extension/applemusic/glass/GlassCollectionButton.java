@@ -26,6 +26,7 @@ public final class GlassCollectionButton extends View implements ViewTreeObserve
     private boolean redrawPending;
     private boolean active;
     private int baseColor;
+    private GlassAppearance appearance;
 
     public GlassCollectionButton(Context context, AttributeSet attrs) {
         super(context, attrs);
@@ -43,6 +44,7 @@ public final class GlassCollectionButton extends View implements ViewTreeObserve
             gradient = LiquidGlass.find(header, "extend_color_gradient");
         }
         getViewTreeObserver().addOnPreDrawListener(this);
+        GlassPreferences.track(this);
         updateEffect();
     }
 
@@ -71,19 +73,20 @@ public final class GlassCollectionButton extends View implements ViewTreeObserve
     private void updateEffect() {
         if (header == null || getWidth() == 0 || getHeight() == 0) return;
         baseColor = pageColor();
+        appearance = GlassPreferences.load(getContext());
         boolean dark = background != null || Color.luminance(baseColor) < 0.5f;
         RenderEffect effect = GlassHaze.effect(getWidth(), getHeight(), 0f, 0f,
-                getResources().getDisplayMetrics().density, dark);
+                getResources().getDisplayMetrics().density, dark, appearance);
         active = effect != null;
         setRenderEffect(effect);
         invalidate();
     }
 
     @Override public boolean onPreDraw() {
-        if (!active || header == null || !isShown()) return true;
-        if (baseColor != pageColor()) {
+        if (header == null || !isShown()) return true;
+        if (appearance != GlassPreferences.load(getContext()) || baseColor != pageColor()) {
             updateEffect();
-        } else if (background != null) {
+        } else if (active && background != null) {
             float alpha = motionAlpha();
             redrawPending |= alpha != drawnMotionAlpha || (alpha > 0f && motion.isDirty())
                     || dirty(background) || dirty(artwork) || dirty(gradient);

@@ -8,6 +8,7 @@ import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.BytecodePatchContext
+import app.morphe.patcher.patch.ResourcePatchContext
 import app.morphe.patcher.patch.resourcePatch
 import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableClass
@@ -17,6 +18,7 @@ import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction
+import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction
@@ -28,12 +30,18 @@ import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethodImplementation
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethodParameter
+import org.w3c.dom.Element
+import javax.xml.transform.TransformerFactory
+import javax.xml.transform.dom.DOMSource
+import javax.xml.transform.stream.StreamResult
 
 private const val EXTENSION = "Lapp/voidhack/extension/applemusic/glass/LiquidGlass;"
 private const val SHEET_BRIDGE = "Lapp/voidhack/extension/applemusic/glass/GlassPlayerSheet;"
 private const val TOP_NAV = "Lapp/voidhack/extension/applemusic/glass/GlassTopNav;"
 private const val ROW_LAYOUT_BRIDGE = "Lapp/voidhack/extension/applemusic/glass/GlassRowLayout;"
 private const val TAB_CLICKER_BRIDGE = "Lapp/voidhack/extension/applemusic/glass/GlassTabClicker;"
+private const val GLASS_HAZE = "Lapp/voidhack/extension/applemusic/glass/GlassHaze;"
+private const val HAZE_NODE_BRIDGE = "Lapp/voidhack/extension/applemusic/glass/GlassHaze\$Node;"
 private const val VIEW = "Landroid/view/View;"
 private const val TOUCH_EVENT = "Landroid/view/MotionEvent;"
 private const val COORDINATOR = "Landroidx/coordinatorlayout/widget/CoordinatorLayout;"
@@ -143,8 +151,29 @@ private const val BLUR_VIEW = "Leightbitlab/com/blurview/BlurView;"
 private const val BLUR_TARGET = "Leightbitlab/com/blurview/BlurTarget;"
 private const val TABLET_GLASS = "Lapp/voidhack/extension/applemusic/glass/TabletGlass;"
 
+// Export only the styled widget. Inflating either original screen would also start its fragments.
+private fun ResourcePatchContext.previewMenu(source: Element, name: String) {
+    val preview = source.cloneNode(false) as Element
+    for (namespace in listOf("xmlns:android", "xmlns:app")) {
+        preview.setAttribute(namespace, source.ownerDocument.documentElement.getAttribute(namespace))
+    }
+    preview.removeAttribute("android:tag")
+    preview.setAttribute("app:menu", "@menu/bottom_navigation_menu_multiply")
+    get("res/layout/voidhack_glass_$name.xml", false).outputStream().use { output ->
+        TransformerFactory.newInstance().newTransformer().transform(DOMSource(preview), StreamResult(output))
+    }
+}
+
 private val tabletDrawerResources = resourcePatch {
     execute {
+        get("res/layout/fragment_music_content.xml").inputStream().use { source ->
+            document(source).use { layout ->
+                val bars = layout.getElementsByTagName("com.google.android.material.bottomnavigation.BottomNavigationView")
+                val bar = (0 until bars.length).map { bars.item(it) as Element }
+                    .single { it.getAttribute("android:id").substringAfter('/') == "bottom_nav_view" }
+                previewMenu(bar, "navigation")
+            }
+        }
         document("res/layout/button_c.xml").use { layout ->
             val icon = layout.getElementsByTagName("ImageView").item(0)
             val glass = layout.createElement("app.voidhack.extension.applemusic.glass.GlassCollectionButton")
@@ -156,18 +185,19 @@ private val tabletDrawerResources = resourcePatch {
         }
         document("res/layout-w600dp/activity_main.xml").use { layout ->
             val drawer = layout.getElementsByTagName("com.google.android.material.navigation.NavigationView")
-                .item(0) as org.w3c.dom.Element
+                .item(0) as Element
             drawer.setAttribute("app:itemTextColor", "@color/voidhack_drawer_label")
             drawer.setAttribute("app:itemIconTint", "@color/voidhack_drawer_label")
             drawer.setAttribute("app:insetForeground", "@android:color/transparent")
             drawer.setAttribute("app:bottomInsetScrimEnabled", "false")
+            previewMenu(drawer, "drawer")
         }
         // Bound Search's Apple Music / Library tab ripple so long-pressing a tab does not
         // draw an oversized circular highlight over the search bar and results list.
         document("res/layout/fragment_search_view_pager.xml").use { layout ->
             val tabs = layout.getElementsByTagName("com.google.android.material.tabs.TabLayout")
             for (i in 0 until tabs.length) {
-                (tabs.item(i) as org.w3c.dom.Element).setAttribute("app:tabUnboundedRipple", "false")
+                (tabs.item(i) as Element).setAttribute("app:tabUnboundedRipple", "false")
             }
         }
         for (path in listOf("drawable-w600dp/bg_drawer_item_pill.xml", "color/voidhack_drawer_label.xml")) {
@@ -182,13 +212,13 @@ private val tabletDrawerResources = resourcePatch {
 @Suppress("unused")
 val liquidGlassBottomBarPatch = bytecodePatch(
     name = "Liquid Glass bottom bar",
-    description = "Adds live refractive glass to Apple Music's mini-player, bottom tabs, tablet sidebar, top navigation, floating buttons, playlist actions and search bar, with an animated selection lens, and a glass transition between the mini-player and Now Playing. Refraction requires Android 13 or newer.",
+    description = "Adds live refractive glass to Apple Music's mini-player, bottom tabs, tablet sidebar, top navigation, floating buttons, playlist actions and search bar, with an animated selection lens and a glass transition between the mini-player and Now Playing. Android 13 or newer is required for refraction and for adjusting blur and opacity in settings.",
 ) {
-    dependsOn(tabletDrawerResources, playerTouchDispatch)
+    dependsOn(tabletDrawerResources, playerTouchDispatch, appleMusicSettingsPatch)
     compatibleWith(appleMusicCompatibility)
-    extendWith("extensions/extension.mpe")
 
     execute {
+        enableSettingsEntry("liquidGlass")
         MusicContentViewCreated.method.addInstruction(
             0,
             "invoke-static/range {p1 .. p1}, $EXTENSION->install(Landroid/view/View;)V",
@@ -713,6 +743,7 @@ private fun BytecodePatchContext.patchSearchMaterial(haze: MethodReference) {
 
 private fun BytecodePatchContext.patchHazeControls() {
     val lookup = HazeEffectLookup.method
+    mutableClassDefBy(lookup.parameterTypes.first().toString()).addHazeRefreshBridge()
     val instructions = lookup.instructions.toList()
     val paramsIndex = instructions.indices.single { index ->
         val call = (instructions[index] as? ReferenceInstruction)?.reference as? MethodReference
@@ -752,14 +783,51 @@ private fun BytecodePatchContext.patchHazeControls() {
         invoke-static {v$node, v$context}, $readLocal
         move-result-object v$context
         check-cast v$context, Landroid/content/Context;
-        invoke-static/range {v$context .. v${base + 7}}, Lapp/voidhack/extension/applemusic/glass/GlassHaze;->create(Landroid/content/Context;FFJJ)Landroid/graphics/RenderEffect;
+        invoke-static/range {v$context .. v${base + 7}}, $GLASS_HAZE->create(Landroid/content/Context;FFJJ)Landroid/graphics/RenderEffect;
         move-result-object v$context
         if-eqz v$context, :native_haze
+        invoke-static {v$node}, $GLASS_HAZE->track($HAZE_NODE_BRIDGE)V
         new-instance v$result, ${wrapper.definingClass}
         invoke-direct {v$result, v$context}, $wrapper
         goto/16 :finish_haze
     """, ExternalLabel("native_haze", lookup.getInstruction(paramsIndex + 1)),
         ExternalLabel("finish_haze", lookup.getInstruction(endTrace)))
+}
+
+private fun MutableClass.addHazeRefreshBridge() {
+    val bodies = methods.filter { !AccessFlags.STATIC.isSet(it.accessFlags) && it.returnType == "V" }
+        .mapNotNull { it.implementation?.instructions?.toList() }
+    val (read, draw) = bodies.flatMap { body ->
+        body.indices.mapNotNull { index ->
+            if (body[index].opcode != Opcode.CONST || (body[index] as NarrowLiteralInstruction).narrowLiteral != 524283 ||
+                body.getOrNull(index - 1)?.opcode != Opcode.IGET || body.getOrNull(index + 1)?.opcode != Opcode.AND_INT_2ADDR ||
+                body.getOrNull(index + 6)?.opcode != Opcode.IF_EQZ || body.getOrNull(index + 7)?.opcode != Opcode.INVOKE_STATIC
+            ) return@mapNotNull null
+            body[index - 1] to body[index + 7]
+        }
+    }.single()
+    val flags = (read as ReferenceInstruction).reference as FieldReference
+    val invalidateDraw = (draw as ReferenceInstruction).reference as MethodReference
+    check(flags.definingClass == type && flags.type == "I")
+    check(invalidateDraw.returnType == "V" && invalidateDraw.parameterTypes.single().toString() in interfaces)
+    check((read as TwoRegisterInstruction).registerB == (draw as FiveRegisterInstruction).registerC)
+    val dirtyBit = 32
+    check(bodies.any { body ->
+        body.indices.any { index ->
+            body[index].opcode == Opcode.OR_INT_LIT8 && (body[index] as NarrowLiteralInstruction).narrowLiteral == dirtyBit &&
+                body.getOrNull(index - 1)?.opcode == Opcode.IGET && (body[index - 1] as ReferenceInstruction).reference == flags &&
+                body.getOrNull(index + 1)?.opcode == Opcode.IPUT && (body[index + 1] as ReferenceInstruction).reference == flags
+        }
+    })
+
+    interfaces.add(HAZE_NODE_BRIDGE)
+    addPlayerMethod("glassRefreshHaze", emptyList(), "V", 2, """
+        iget v0, p0, $flags
+        or-int/lit8 v0, v0, $dirtyBit
+        iput v0, p0, $flags
+        invoke-static {p0}, $invalidateDraw
+        return-void
+    """)
 }
 
 /**

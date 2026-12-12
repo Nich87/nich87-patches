@@ -223,6 +223,8 @@ final class GlassShaders {
             uniform float2 light;
             uniform float density;
             uniform float dark;
+            uniform float blurScale;
+            uniform float tint;
             uniform float interaction;
             uniform float parallax;
             uniform float4 selectionBox;   // (centerX, centerY, width, height) in surface-centered dp
@@ -356,7 +358,7 @@ final class GlassShaders {
                 float coverage = lgSaturate(0.5 - distance / aaWidth);
                 float size = minHalf * 2.0;
                 float t = lgSaturate((size - 48.0) / 112.0);
-                float texelScale = density * 0.5;
+                float texelScale = density * 0.5 * blurScale;
                 float2 sampleAt = px - float2(parallax, 0.0);
                 float2 normalPx = normal * density;
                 float2 lightDir = normalize(light);
@@ -383,7 +385,7 @@ final class GlassShaders {
                     float3 shTint = float3(0.0);
                     if (t > 0.001 && shadowAlpha > 1e-5) {
                         float shOff = lgCircularProfile(-distance, min(0.625 * size, 75.0), 1.0 / max(0.4 * size, 1e-4));
-                        float3 srgb = lgUnpremultiply(backdrop4(sampleAt + normalPx * shOff, lgBlurLod(8.0 * texelScale)));
+                        float3 srgb = lgUnpremultiply(backdrop4(sampleAt + normalPx * shOff, lgBlurLod(4.0 * density)));
                         float3 shLight = applyFaceYcc(srgb, 1.0, 0.0, 1.8, 0.12, 0.0);
                         float3 shDark = applyFaceYcc(srgb, 0.5, 0.0, 1.0, 0.0, 0.0);
                         shTint = mix(shLight, shDark, dark) * t;
@@ -474,6 +476,10 @@ final class GlassShaders {
                         float w = k * k * mix(0.65, 1.0, ramp);
                         face = mix(face, ambient, w * w * t * mix(0.45, 0.75, dark));
                     }
+
+                    // Tint the face only, leaving the selection, rim, controls and transition alpha intact.
+                    face = mix(face, rgb, max(-tint, 0.0));
+                    face = mix(face, float3(mix(1.0, 0.08, dark)), max(tint, 0.0));
 
                     // 8. Resting tab selection capsule (tab-lens.wgsl restingSelection vibrancy).
                     if (selectionAlpha > 0.001 && selectionBox.z > 1.0 && selectionBox.w > 1.0) {

@@ -10,6 +10,9 @@ import android.view.ViewTreeObserver;
 import android.view.Window;
 import android.widget.TextView;
 
+import java.util.function.Function;
+import java.util.function.IntConsumer;
+
 final class GlassMiniPlayer implements View.OnAttachStateChangeListener,
         ViewTreeObserver.OnPreDrawListener {
     // This resource ID exists in the host APK and is stable for the life of the process.
@@ -27,6 +30,8 @@ final class GlassMiniPlayer implements View.OnAttachStateChangeListener,
 
     private final View root;
     private final View target;
+    private final Function<View, LiquidGlass.Backdrop> backdrop;
+    private final IntConsumer onSwipe;
     private final View blur;
     private final ViewGroup sheet;
     private final int contentId;
@@ -51,8 +56,14 @@ final class GlassMiniPlayer implements View.OnAttachStateChangeListener,
     private View decor;
 
     GlassMiniPlayer(View root, View target) {
+        this(root, target, content -> LiquidGlass.backdrop(target, content), null);
+    }
+
+    GlassMiniPlayer(View root, View target, Function<View, LiquidGlass.Backdrop> backdrop, IntConsumer onSwipe) {
         this.root = root;
         this.target = target;
+        this.backdrop = backdrop;
+        this.onSwipe = onSwipe;
         blur = LiquidGlass.find(root, "mini_player_blur");
         View sheetView = LiquidGlass.find(root, "player_sheet_container");
         sheet = sheetView instanceof ViewGroup ? (ViewGroup) sheetView : null;
@@ -122,7 +133,7 @@ final class GlassMiniPlayer implements View.OnAttachStateChangeListener,
                     group.setClipToPadding(false);
                     if (parent == root) break;
                 }
-                material = new GlassDrawable(content, LiquidGlass.backdrop(target, content));
+                material = new GlassDrawable(content, backdrop.apply(content));
                 if (material.backdrop != null) {
                     content.setClipToOutline(false);
                     content.setElevation(0f);
@@ -130,7 +141,7 @@ final class GlassMiniPlayer implements View.OnAttachStateChangeListener,
                 originalMiniBackground = content.getBackground();
                 content.setBackground(material);
                 motion = new GlassSurfaceMotion(content, material);
-                touch = new GlassMiniTouch(content, motion);
+                touch = new GlassMiniTouch(content, motion, onSwipe);
                 content.setOnTouchListener(touch);
                 for (int i = 0; i < CONTROL_NAMES.length; i++) {
                     View control = LiquidGlass.find(content, CONTROL_NAMES[i]);

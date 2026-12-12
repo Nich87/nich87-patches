@@ -320,6 +320,20 @@ blending, outer refraction lip, luma-compressed YCC face treatment, ambient edge
 bleed, inline key/fill highlight, hue-preserving highlight clamping and a
 dual-lobe specular/diffuse SDF rim.
 
+On Android 13 and later, **Settings → Nich87 Patches → Liquid Glass** provides
+separate blur and opacity sliders. Both default to 50%, preserving the original
+rendering. Opacity tints the glass face toward white in light mode and charcoal
+in dark mode. The controls, selection pill and transition alpha stay independent.
+Dragging previews each change immediately. Releasing a slider saves both values
+and invalidates attached surfaces, including cached Compose Haze effects.
+
+The interactive preview inflates Apple Music’s current `mini_player` layout,
+including its width variants and the optional previous button. The resource
+patch copies the phone navigation and tablet drawer widgets without their host
+fragments. The tablet preview supplies local tab bounds to `GlassTopNav`. These
+controls use a sample queue and the same gesture and glass rendering code as the
+app. They do not navigate away from settings or send playback commands.
+
 On the phone bottom navigation bar, the resting selected tab is rendered inside
 the bar shader as a supercircle capsule vibrancy pill that crossfades into a
 chained `RenderEffect` port of the 6-stage tab lens on press and drag:
@@ -340,7 +354,8 @@ On Compose pages without a local `BlurTarget`, floating actions and the
 7.1.0-beta search field use Haze instead. `GlassHaze` filters Haze's own
 cropped layer with a small pre-blur and the same surface optics, without
 sampling an ancestor that also draws the control. Its effect cache uses the
-theme, scaled pixel density, surface dimensions and crop offset. Masked and progressive blur,
+theme, scaled pixel density, surface dimensions, crop offset and glass settings.
+Masked and progressive blur,
 larger panels and Android versions below 13 retain the native effect.
 
 In XML playlist and album headers, `GlassCollectionButton` sits behind the

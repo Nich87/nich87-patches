@@ -6,12 +6,14 @@ import android.content.Context;
 import android.content.Intent;
 import android.graphics.drawable.Drawable;
 import android.net.Uri;
+import android.os.Build;
 import android.util.Log;
 import android.widget.LinearLayout;
 import android.widget.Toast;
 
 import app.voidhack.extension.applemusic.appearance.SettingsPage;
 import app.voidhack.extension.applemusic.font.FontController;
+import app.voidhack.extension.applemusic.glass.GlassSettings;
 import app.voidhack.extension.applemusic.immersive.ImmersiveSettings;
 import app.voidhack.extension.applemusic.lyrics.LrclibController;
 import app.voidhack.extension.applemusic.quality.BinauralSettings;
@@ -31,6 +33,7 @@ public final class PatchSettings {
     // Each selected patch enables its own entry. Its resources may otherwise be absent.
     static boolean customFont() { return false; }
     static boolean navigation() { return false; }
+    static boolean liquidGlass() { return false; }
     static boolean immersive() { return false; }
     static boolean lyrics() { return false; }
     static boolean libraryTools() { return false; }
@@ -76,14 +79,18 @@ public final class PatchSettings {
     }
 
     private static boolean hasAppearance() {
-        return customFont() || navigation() || immersive();
+        return customFont() || navigation() || hasGlass() || immersive();
+    }
+
+    private static boolean hasGlass() {
+        return Build.VERSION.SDK_INT >= 33 && liquidGlass();
     }
 
     private static boolean hasLibrary() {
         return libraryTools() || metadataRepair() || unavailableRepair();
     }
 
-    private static String label(Context context, String key) {
+    public static String label(Context context, String key) {
         return context.getString(LibraryStrings.id(context, "string", "voidhack_settings_" + key));
     }
 
@@ -151,6 +158,7 @@ public final class PatchSettings {
             if (customFont()) entry(group, FontController.settingsTitle(activity),
                     () -> FontController.openSettings(activity));
             if (navigation()) entry(group, MenuSettings.title(activity), () -> MenuSettings.open(activity));
+            if (hasGlass()) entry(group, label(activity, "glass"), () -> new GlassSettings(activity));
             if (immersive()) {
                 addActionRow(group, ImmersiveSettings.settingsTitle(activity), ImmersiveSettings.summary(activity),
                         () -> ImmersiveSettings.open(activity, () -> {
