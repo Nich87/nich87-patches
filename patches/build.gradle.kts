@@ -161,7 +161,8 @@ sourceSets["test"].java.srcDir(project(":extensions:extension").file("src/test/j
 tasks.named<JavaCompile>("compileTestJava") {
     options.release.set(11)
     source(project(":extensions:extension").fileTree("src/main/java/app/voidhack/extension/applemusic/glass") {
-        include("GlassSpring.java", "GlassPlayerGesture.java", "GlassPlayerMorph.java", "GlassTabletPolicy.java")
+        include("GlassSpring.java", "GlassPlayerGesture.java", "GlassPlayerMorph.java", "GlassTabletPolicy.java",
+            "GlassAppearance.java")
     })
     source(project(":extensions:extension").fileTree("src/main/java/app/voidhack/extension/applemusic/library") {
         include("LibraryBackup.java", "LibraryImportPlan.java", "LibraryFailure.java", "DaapCodec.java",
@@ -173,7 +174,7 @@ tasks.named<JavaCompile>("compileTestJava") {
             "LocalLrcParser.java", "LocalLrcMatcher.java", "LocalTtmlLyrics.java", "LyricsLrcExporter.java",
             "OfficialLyricsTtml.java", "LyricsEditTtml.java", "LyricsEditorModel.java", "LyricsInterludes.java",
             "LyricsFeatures.java", "ExternalLyricsPolicy.java", "LyricsBlurPolicy.java", "TimedPronunciation.java", "LyricsScrollHost.java",
-            "LyricsScrollSyncPolicy.java", "LyricsPillVisibilityPolicy.java")
+            "LyricsScrollSyncPolicy.java", "LyricsPillVisibilityPolicy.java", "LyricsFrameRatePolicy.java")
     })
     source(project(":extensions:extension").file("src/main/java/app/voidhack/extension/applemusic/immersive/ImmersivePolicy.java"))
     source(project(":extensions:extension").fileTree("src/main/java/app/voidhack/extension/applemusic/tablet") {
@@ -189,7 +190,7 @@ tasks.named<JavaCompile>("compileTestJava") {
         include("ReplayBundleRewriter.java")
     })
     source(project(":extensions:extension").fileTree("src/main/java/app/voidhack/extension/applemusic/quality") {
-        include("AudioQualityModels.java", "UsbAudioDescriptorParser.java", "Uac2Clock.java", "UsbDirectLifecyclePolicy.java")
+        include("AudioQualityModels.java", "PlaybackBadge.java", "UsbAudioDescriptorParser.java", "Uac2Clock.java", "UsbDirectLifecyclePolicy.java")
     })
     source(project(":extensions:extension").fileTree("src/main/java/app/voidhack/extension/twitter/spaces/mute") {
         include("SpaceLocalMuteLogic.java")

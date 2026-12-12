@@ -79,6 +79,24 @@ applying the patches. Each patch can be selected independently.
 Android 13+ provides live refraction. Older versions retain the native blur;
 that fallback has not been verified on a device.
 
+### Apple Music clone support
+
+Select `Apple Music clone support` together with Morphe's `Clone app`. Morphe
+orders patches by name and finalizes them in reverse: `Clone app` renames the
+package, the support patch reads the actual manifest provider authorities, and its
+bytecode dependency then rebinds the library artwork URI, the provider's static
+URI matcher and the diagnostic attachment FileProvider. This avoids a runtime
+context lookup during class initialization and honors `updateProviders=false`.
+Without a rename the patch leaves the original authorities, shared UID and
+layout behaviors intact.
+
+### Mini-player previous button
+
+`Mini-player previous button` keeps the phone layout and uses Apple Music's
+675dp data binding for previous, play/pause and next. The binding also expects
+an overflow button, which stays hidden on phones. Wider layouts are unchanged.
+Apple Music controls the button's availability and restart/skip behavior.
+
 ### Audio quality signal path & USB DAC bit-perfect output
 
 Audio quality inspection and USB DAC playback are split into two independently
@@ -192,6 +210,18 @@ Either patch can be installed standalone or together. When both are installed,
 sub-menus for **Local lyrics** and **LRCLIB**. Turning LRCLIB off stops its
 lookups and prefetches. Local lyrics work offline.
 
+### Lyrics frame rate limit
+
+Select the standalone `Lyrics frame rate limit` patch and choose **60 fps** or
+**90 fps** in **Lyrics settings**. The default is **Off**. When enabled, the
+expanded player uses the selected limit for syllable-synced lyrics and a
+60 fps limit for line-synced lyrics, including the landscape preview.
+Static lyrics, the collapsed player and browsing retain their usual frame rates.
+
+The patch asks Android for a compatible refresh rate and paces drawing when
+the display runs faster. Audio playback and lyric timestamps are unchanged.
+The physical display rate and power savings depend on the device.
+
 ### On-device pronunciation guides
 
 `On-device pronunciation guides` is an opt-in patch (`default = false`) that
@@ -290,6 +320,20 @@ blending, outer refraction lip, luma-compressed YCC face treatment, ambient edge
 bleed, inline key/fill highlight, hue-preserving highlight clamping and a
 dual-lobe specular/diffuse SDF rim.
 
+On Android 13 and later, **Settings → Nich87 Patches → Liquid Glass** provides
+separate blur and opacity sliders. Both default to 50%, preserving the original
+rendering. Opacity tints the glass face toward white in light mode and charcoal
+in dark mode. The controls, selection pill and transition alpha stay independent.
+Dragging previews each change immediately. Releasing a slider saves both values
+and invalidates attached surfaces, including cached Compose Haze effects.
+
+The interactive preview inflates Apple Music’s current `mini_player` layout,
+including its width variants and the optional previous button. The resource
+patch copies the phone navigation and tablet drawer widgets without their host
+fragments. The tablet preview supplies local tab bounds to `GlassTopNav`. These
+controls use a sample queue and the same gesture and glass rendering code as the
+app. They do not navigate away from settings or send playback commands.
+
 On the phone bottom navigation bar, the resting selected tab is rendered inside
 the bar shader as a supercircle capsule vibrancy pill that crossfades into a
 chained `RenderEffect` port of the 6-stage tab lens on press and drag:
@@ -305,6 +349,32 @@ disabling the `NavigationView` inset scrim so cutouts do not draw a shaded
 stripe), top navigation (`top_nav_blur`) and mini-player (`mini_player_blur`),
 while `floating_search_bar_blur` and `option_button_blur` bind across both
 phones and tablets.
+
+On Compose pages without a local `BlurTarget`, floating actions and the
+7.1.0-beta search field use Haze instead. `GlassHaze` filters Haze's own
+cropped layer with a small pre-blur and the same surface optics, without
+sampling an ancestor that also draws the control. Its effect cache uses the
+theme, scaled pixel density, surface dimensions, crop offset and glass settings.
+Masked and progressive blur,
+larger panels and Android versions below 13 retain the native effect.
+
+In XML playlist and album headers, `GlassCollectionButton` sits behind the
+native icon in `button_c`, leaving Play, click handling and
+accessibility on the original controls. It uses the page color and, for
+full-bleed headers, draws the still artwork, `motion_view` texture and gradient
+in their native order. The buttons reuse the hardware texture on frame updates
+without copying bitmaps or replacing Apple Music's surface listener. Off-screen
+buttons defer redraws until visible. The glass layer follows `minimum_button_height`
+so it cannot stretch the action row. Compose album pages use their own Haze
+source instead of `button_c`.
+
+### Playlist header metadata
+
+`Fix playlist header metadata` is an independent, opt-in patch for Apple Music
+7.1.0-beta (1629). At the playlist track-count merge, it fills missing audio
+traits and last-modified dates from the matching library response. Existing
+catalog values take priority. It does not cache metadata between playlists,
+derive badges from individual songs or override the app's display rules.
 
 ### Material You accent and launcher icon
 

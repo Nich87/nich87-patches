@@ -215,10 +215,7 @@ final class GlassShaders {
             """;
 
     // Full QuartzCore glass_background_all_lpf + sdf_diffuse_kf_highlight_lph + resting selection capsule.
-    static final String REGULAR = COMMON + """
-            uniform shader atlas;
-            uniform float4 levels[6];
-            uniform float lastLevel;
+    private static final String SURFACE = COMMON + """
             uniform float2 captureSize;
             uniform float2 extent;
             uniform float cornerRadius;
@@ -226,10 +223,18 @@ final class GlassShaders {
             uniform float2 light;
             uniform float density;
             uniform float dark;
+            uniform float blurScale;
+            uniform float tint;
             uniform float interaction;
             uniform float parallax;
             uniform float4 selectionBox;   // (centerX, centerY, width, height) in surface-centered dp
             uniform float selectionAlpha;  // 0 when absent or fully lifted
+            """;
+
+    private static final String PYRAMID_SAMPLER = """
+            uniform shader atlas;
+            uniform float4 levels[6];
+            uniform float lastLevel;
 
             float4 levelAt(float2 p, int i) {
                 float4 level = levels[0];
@@ -248,7 +253,17 @@ final class GlassShaders {
                 if (level <= float(lower) + 1e-4 || lower >= 5) return levelAt(p, lower);
                 return mix(levelAt(p, lower), levelAt(p, lower + 1), fract(level));
             }
+            """;
 
+    private static final String HAZE_SAMPLER = """
+            uniform shader scene;
+
+            float4 backdrop4(float2 p, float lod) {
+                return float4(scene.eval(clamp(p, float2(0.5), captureSize - 0.5)));
+            }
+            """;
+
+    private static final String OPTICS = """
             float4 sampleBoxLod(float2 p, float lod) {
                 float shift = lod * 0.5;
                 return (backdrop4(p + float2(-shift, -shift), lod)
@@ -343,7 +358,7 @@ final class GlassShaders {
                 float coverage = lgSaturate(0.5 - distance / aaWidth);
                 float size = minHalf * 2.0;
                 float t = lgSaturate((size - 48.0) / 112.0);
-                float texelScale = density * 0.5;
+                float texelScale = density * 0.5 * blurScale;
                 float2 sampleAt = px - float2(parallax, 0.0);
                 float2 normalPx = normal * density;
                 float2 lightDir = normalize(light);
@@ -370,7 +385,7 @@ final class GlassShaders {
                     float3 shTint = float3(0.0);
                     if (t > 0.001 && shadowAlpha > 1e-5) {
                         float shOff = lgCircularProfile(-distance, min(0.625 * size, 75.0), 1.0 / max(0.4 * size, 1e-4));
-                        float3 srgb = lgUnpremultiply(backdrop4(sampleAt + normalPx * shOff, lgBlurLod(8.0 * texelScale)));
+                        float3 srgb = lgUnpremultiply(backdrop4(sampleAt + normalPx * shOff, lgBlurLod(4.0 * density)));
                         float3 shLight = applyFaceYcc(srgb, 1.0, 0.0, 1.8, 0.12, 0.0);
                         float3 shDark = applyFaceYcc(srgb, 0.5, 0.0, 1.0, 0.0, 0.0);
                         shTint = mix(shLight, shDark, dark) * t;
@@ -462,6 +477,10 @@ final class GlassShaders {
                         face = mix(face, ambient, w * w * t * mix(0.45, 0.75, dark));
                     }
 
+                    // Tint the face only, leaving the selection, rim, controls and transition alpha intact.
+                    face = mix(face, rgb, max(-tint, 0.0));
+                    face = mix(face, float3(mix(1.0, 0.08, dark)), max(tint, 0.0));
+
                     // 8. Resting tab selection capsule (tab-lens.wgsl restingSelection vibrancy).
                     if (selectionAlpha > 0.001 && selectionBox.z > 1.0 && selectionBox.w > 1.0) {
                         float3 selField = lgCapsuleField(pos - selectionBox.xy, selectionBox.zw * 0.5, 0.5);
@@ -505,6 +524,9 @@ final class GlassShaders {
                 return half4(clamp(composed.rgb, 0.0, finalA), finalA);
             }
             """;
+
+    static final String REGULAR = SURFACE + PYRAMID_SAMPLER + OPTICS;
+    static final String HAZE = SURFACE + HAZE_SAMPLER + OPTICS;
 
     // tab-lens.wgsl Stages 1 & 2: belowGlass + glassBody.
     // Outputs over(glassBody, plate) inside the padded lens region so downstream

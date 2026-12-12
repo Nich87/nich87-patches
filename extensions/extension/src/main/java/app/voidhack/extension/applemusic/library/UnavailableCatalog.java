@@ -524,6 +524,14 @@ public final class UnavailableCatalog {
         }
     }
 
+    static String artworkAuthority(String packageName) {
+        return packageName + ".provider.ArtworkProvider";
+    }
+
+    public static boolean isArtworkAuthority(String packageName, String authority) {
+        return artworkAuthority(packageName).equals(authority) || artworkAuthority("com.apple.android.music").equals(authority);
+    }
+
     public static String normalizeArtworkUrl(String rawUrl, int sizePx) {
         if (rawUrl == null || rawUrl.trim().isEmpty()) return "";
         String url = rawUrl.trim();

@@ -13,6 +13,8 @@ import android.graphics.RuntimeShader;
 import android.view.View;
 import android.view.ViewGroup;
 
+import java.util.function.Supplier;
+
 final class GlassBackdrop implements LiquidGlass.Backdrop {
     private static final float SAMPLE_PADDING_DP = 64f;
     private static final float LENS_PADDING_DP = 28f;
@@ -20,6 +22,7 @@ final class GlassBackdrop implements LiquidGlass.Backdrop {
     private final RenderNode source;
     private final View target;
     private final View navigation;
+    private final Supplier<GlassAppearance> appearance;
     private final RenderNode surface = new RenderNode("Apple Music glass backdrop");
     private final RenderNode indicatorBody = new RenderNode("Apple Music lens body");
     private final RenderNode indicatorInk = new RenderNode("Apple Music lens ink");
@@ -41,6 +44,7 @@ final class GlassBackdrop implements LiquidGlass.Backdrop {
     private float surfaceSelH;
     private float surfaceSelAlpha;
     private boolean surfaceDark;
+    private GlassAppearance surfaceAppearance;
     private final Paint tabInk = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF bar = new RectF();
     private final PorterDuffColorFilter activeDark = new PorterDuffColorFilter(
@@ -54,10 +58,16 @@ final class GlassBackdrop implements LiquidGlass.Backdrop {
     private final float density;
 
     GlassBackdrop(RenderNode source, View target, View navigation) {
+        this(source, target, navigation, () -> GlassPreferences.load(navigation.getContext()));
+        GlassPreferences.track(navigation);
+    }
+
+    GlassBackdrop(RenderNode source, View target, View navigation, Supplier<GlassAppearance> appearance) {
         this.source = source;
         pyramid = new GlassPyramid(source);
         this.target = target;
         this.navigation = navigation;
+        this.appearance = appearance;
         density = navigation.getResources().getDisplayMetrics().density;
         // Keep backwards-projected ripples inside offscreen glass nodes instead of leaking onto the window.
         surface.setProjectionReceiver(true);
@@ -94,13 +104,8 @@ final class GlassBackdrop implements LiquidGlass.Backdrop {
         float width = bounds.width();
         float height = bounds.height();
         float sizeDp = Math.min(width, height) / density;
-        float t = Math.max(0f, Math.min(1f, (sizeDp - 48f) / 112f));
-        float texelScale = density / GlassPyramid.BASE_SCALE;
-        float faceRadius = (2.0f + 4.5f * t) * texelScale;
-        float fillRadius = Math.max(12f, Math.min(28f, 0.45f * sizeDp)) * texelScale;
-        float bleedRadius = t > 0f ? Math.min(0.7f * sizeDp, 160f) * 0.25f * texelScale : 0f;
-        float shadowRadius = t > 0f ? 8f * texelScale : 0f;
-        float maxRadius = Math.max(Math.max(faceRadius, fillRadius), Math.max(bleedRadius, shadowRadius));
+        GlassAppearance appearance = this.appearance.get();
+        float maxRadius = appearance.maxRadius(sizeDp, density / GlassPyramid.BASE_SCALE);
 
         float selX = 0f;
         float selY = 0f;
@@ -122,11 +127,13 @@ final class GlassBackdrop implements LiquidGlass.Backdrop {
                 padding - bounds.top - navigationLocation[1] + targetLocation[1],
                 dark ? Color.BLACK : Color.WHITE, maxRadius,
                 target.getWindowToken() != navigation.getWindowToken());
-        if (!resized && surfaceWidth == width && surfaceHeight == height && surfaceCornerRadius == cornerRadius
+        if (!resized && surfaceAppearance == appearance && surfaceWidth == width && surfaceHeight == height
+                && surfaceCornerRadius == cornerRadius
                 && surfaceParallax == parallax && surfaceEngagement == engagement && surfaceDark == dark
                 && surfaceSelX == selX && surfaceSelY == selY && surfaceSelW == selW
                 && surfaceSelH == selH && surfaceSelAlpha == selA) return;
 
+        surfaceAppearance = appearance;
         surfaceWidth = width;
         surfaceHeight = height;
         surfaceCornerRadius = cornerRadius;
@@ -144,6 +151,8 @@ final class GlassBackdrop implements LiquidGlass.Backdrop {
         surfaceOptics.setFloatUniform("center", padding + width / 2f, padding + height / 2f);
         surfaceOptics.setFloatUniform("density", density);
         surfaceOptics.setFloatUniform("dark", dark ? 1f : 0f);
+        surfaceOptics.setFloatUniform("blurScale", appearance.blurScale);
+        surfaceOptics.setFloatUniform("tint", appearance.tint);
         surfaceOptics.setFloatUniform("light", -0.35f + parallax * 0.45f, -0.85f);
         surfaceOptics.setFloatUniform("interaction", engagement);
         surfaceOptics.setFloatUniform("parallax", parallax * 8f * density);

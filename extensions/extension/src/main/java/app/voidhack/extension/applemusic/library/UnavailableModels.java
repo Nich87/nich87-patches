@@ -94,7 +94,7 @@ final class UnavailableModels {
                 return "";
             }
             StringBuilder uri = new StringBuilder();
-            uri.append("content://").append(packageName).append(".provider.ArtworkProvider/library/")
+            uri.append("content://").append(UnavailableCatalog.artworkAuthority(packageName)).append("/library/")
                     .append(contentType).append('/').append(targetPid);
             boolean hasQuery = false;
             if (!artworkToken.isEmpty()) {

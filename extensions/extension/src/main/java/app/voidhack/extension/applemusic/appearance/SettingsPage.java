@@ -9,7 +9,9 @@ import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
+import android.graphics.text.LineBreakConfig;
 import android.os.Build;
+import android.text.Layout;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
@@ -19,6 +21,7 @@ import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Switch;
@@ -158,7 +161,63 @@ public class SettingsPage {
     public TextView sectionHeader(String label) {
         TextView tv = text(label, 13, true, secondary);
         tv.setPadding(dp(4), dp(16), dp(4), dp(4));
+        tv.setAccessibilityHeading(true);
         return tv;
+    }
+
+    public LinearLayout addListGroup(LinearLayout body) {
+        LinearLayout group = card();
+        group.setPadding(dp(16), 0, dp(16), 0);
+        body.addView(group, cardParams());
+        return group;
+    }
+
+    protected void separateRows(LinearLayout group) {
+        if (group.getChildCount() > 0) group.addView(separator(), new LinearLayout.LayoutParams(-1, 1));
+    }
+
+    public void addActionRow(LinearLayout parent, String title, String summary, Runnable onClick) {
+        addActionRow(parent, title, summary, null, onClick);
+    }
+
+    protected void addActionRow(LinearLayout parent, String title, String summary, Drawable linkIcon, Runnable onClick) {
+        separateRows(parent);
+        LinearLayout row = new LinearLayout(activity);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setMinimumHeight(dp(52));
+        row.setPaddingRelative(0, dp(10), 0, dp(10));
+        row.setBackground(ripple(null));
+        row.setFocusable(true);
+        row.setOnClickListener(v -> onClick.run());
+
+        if (linkIcon != null) {
+            ImageView icon = new ImageView(activity);
+            icon.setImageDrawable(linkIcon);
+            icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(30), dp(30));
+            params.setMarginEnd(dp(14));
+            row.addView(icon, params);
+        }
+        LinearLayout labels = new LinearLayout(activity);
+        labels.setOrientation(LinearLayout.VERTICAL);
+        labels.addView(text(title, 16, false, primary));
+        if (!TextUtils.isEmpty(summary)) {
+            TextView detail = text(summary, 13, false, secondary);
+            detail.setPadding(0, dp(3), 0, 0);
+            detail.setBreakStrategy(Layout.BREAK_STRATEGY_BALANCED);
+            if (Build.VERSION.SDK_INT >= 33) {
+                detail.setLineBreakWordStyle(LineBreakConfig.LINE_BREAK_WORD_STYLE_PHRASE);
+            }
+            labels.addView(detail);
+        }
+        row.addView(labels, new LinearLayout.LayoutParams(0, -2, 1f));
+        boolean rtl = activity.getResources().getConfiguration().getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+        TextView chevron = linkIcon == null ? text(rtl ? "‹" : "›", 22, false, secondary)
+                : text("↗︎", 17, false, secondary);
+        chevron.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        chevron.setPaddingRelative(dp(12), 0, 0, 0);
+        row.addView(chevron);
+        parent.addView(row);
     }
 
     public Switch addSwitchRow(LinearLayout parent, String title, String summary, boolean checked, Consumer<Boolean> onChanged) {
