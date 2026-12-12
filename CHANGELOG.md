@@ -1,3 +1,9 @@
+## [1.13.0-dev.3](https://github.com/Nich87/nich87-patches/compare/v1.13.0-dev.2...v1.13.0-dev.3) (2026-12-12)
+
+### ✨ New Features
+
+* Add a previous track button to Apple Music's phone mini-player ([4892248](https://github.com/Nich87/nich87-patches/commit/4892248f34cc4190ac2a3d04ac61501c29aa3bcd))
+
 ## [1.13.0-dev.2](https://github.com/Nich87/nich87-patches/compare/v1.13.0-dev.1...v1.13.0-dev.2) (2026-12-12)
 
 ### 🐛 Bug Fixes

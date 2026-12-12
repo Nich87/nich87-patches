@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-12T01:27:01",
-  "description": "## [1.13.0-dev.2](https://github.com/Nich87/nich87-patches/compare/v1.13.0-dev.1...v1.13.0-dev.2) (2026-12-12)\n\n### 🐛 Bug Fixes\n\n* Disable auto-hide and keep screen on by default in the Apple Music immersive player ([325e1d5](https://github.com/Nich87/nich87-patches/commit/325e1d5be2d75b5fe0eaf103c157a6ee3ebfb9ca))",
-  "download_url": "https://github.com/Nich87/nich87-patches/releases/download/v1.13.0-dev.2/patches-1.13.0-dev.2.mpp",
+  "created_at": "2026-12-12T02:25:41",
+  "description": "## [1.13.0-dev.3](https://github.com/Nich87/nich87-patches/compare/v1.13.0-dev.2...v1.13.0-dev.3) (2026-12-12)\n\n### ✨ New Features\n\n* Add a previous track button to Apple Music's phone mini-player ([4892248](https://github.com/Nich87/nich87-patches/commit/4892248f34cc4190ac2a3d04ac61501c29aa3bcd))",
+  "download_url": "https://github.com/Nich87/nich87-patches/releases/download/v1.13.0-dev.3/patches-1.13.0-dev.3.mpp",
   "signature_download_url": "",
-  "version": "1.13.0-dev.2"
+  "version": "1.13.0-dev.3"
 }
