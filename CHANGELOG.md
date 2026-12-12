@@ -1,3 +1,9 @@
+## [1.13.0-dev.10](https://github.com/Nich87/nich87-patches/compare/v1.13.0-dev.9...v1.13.0-dev.10) (2026-12-12)
+
+### ✨ New Features
+
+* Add customizable blur and opacity controls for Apple Music Liquid Glass ([c874080](https://github.com/Nich87/nich87-patches/commit/c874080dd644db84c05bfbac1668b7c85e77bdf4)), closes [#50](https://github.com/Nich87/nich87-patches/issues/50)
+
 ## [1.13.0-dev.9](https://github.com/Nich87/nich87-patches/compare/v1.13.0-dev.8...v1.13.0-dev.9) (2026-12-12)
 
 ### 🐛 Bug Fixes
