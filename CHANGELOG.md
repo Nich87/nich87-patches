@@ -1,3 +1,10 @@
+## [1.13.0-dev.5](https://github.com/Nich87/nich87-patches/compare/v1.13.0-dev.4...v1.13.0-dev.5) (2026-12-12)
+
+### 🐛 Bug Fixes
+
+* Apply Liquid Glass to Apple Music playlist action buttons ([5bac49e](https://github.com/Nich87/nich87-patches/commit/5bac49ec2cb44ffa9d73e74de519ad7d2e83244e)), closes [#49](https://github.com/Nich87/nich87-patches/issues/49)
+* Preserve Apple Music playlist audio badges and update dates on refresh ([05c64c2](https://github.com/Nich87/nich87-patches/commit/05c64c2a983ee0f67a874ef1d7e756e332c725c6)), closes [#49](https://github.com/Nich87/nich87-patches/issues/49)
+
 ## [1.13.0-dev.4](https://github.com/Nich87/nich87-patches/compare/v1.13.0-dev.3...v1.13.0-dev.4) (2026-12-12)
 
 ### 🐛 Bug Fixes
