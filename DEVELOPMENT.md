@@ -79,6 +79,17 @@ applying the patches. Each patch can be selected independently.
 Android 13+ provides live refraction. Older versions retain the native blur;
 that fallback has not been verified on a device.
 
+### Apple Music clone support
+
+Select `Apple Music clone support` together with Morphe's `Clone app`. Morphe
+orders patches by name and finalizes them in reverse: `Clone app` renames the
+package, the support patch reads the actual manifest provider authorities, and its
+bytecode dependency then rebinds the library artwork URI, the provider's static
+URI matcher and the diagnostic attachment FileProvider. This avoids a runtime
+context lookup during class initialization and honors `updateProviders=false`.
+Without a rename the patch leaves the original authorities, shared UID and
+layout behaviors intact.
+
 ### Mini-player previous button
 
 `Mini-player previous button` keeps the phone layout and uses Apple Music's
