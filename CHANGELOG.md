@@ -1,3 +1,9 @@
+## [1.13.0-dev.2](https://github.com/Nich87/nich87-patches/compare/v1.13.0-dev.1...v1.13.0-dev.2) (2026-12-12)
+
+### 🐛 Bug Fixes
+
+* Disable auto-hide and keep screen on by default in the Apple Music immersive player ([325e1d5](https://github.com/Nich87/nich87-patches/commit/325e1d5be2d75b5fe0eaf103c157a6ee3ebfb9ca))
+
 ## [1.13.0-dev.1](https://github.com/Nich87/nich87-patches/compare/v1.12.0...v1.13.0-dev.1) (2026-12-12)
 
 ### ✨ New Features
