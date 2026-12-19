@@ -4,7 +4,7 @@
 
 - JDK 21 for Gradle, matching the upstream release workflow.
 - Android SDK Platform 36, Android SDK Build Tools 36.0.0, and an Android NDK
-  installation (for compiling `libvoidhack_usb_audio.so`). The Morphe extension
+  installation (for compiling `libvoidhack_usb_audio.so` and `libvoidhack_sing_fft.so`). The Morphe extension
   plugin currently selects `compileSdk = 36`.
 - Git, GitHub CLI, and a GitHub account with access to GitHub Packages.
 - Optional: Android Studio or IntelliJ IDEA with Kotlin support, jadx,
@@ -328,15 +328,53 @@ bypassed when the device provides a platform `MediaCodec` decoder so decoded
 PCM flows through `SingAudioProcessor`; multichannel streams run one MDX-Net
 pass on the stereo downmix and apply per-bin Wiener masks to all audible
 non-LFE channels (skipping silent channels) to preserve spatial placement and
-subwoofer bass without extra neural inference passes. On first model preparation, calibration prefers GPU-free low-load CPU
-(2 threads at `nice +6`, escalating to 4 threads if needed) whenever CPU
-inference comfortably meets real-time, avoiding shared mobile GPU contention
-with `SurfaceFlinger` and system UI rendering. Only when CPU alone exceeds the
-real-time budget does Android 10+ probe hardware accelerators (NNAPI FP16 with
-CPU disabled, then WebGPU over Vulkan batched with `maxNumPendingDispatches=16`
-and capped at 1.2 s) against the CPU reference output, caching the verified
-backend per OS build, blocking accelerators that fail or crash natively, and
-falling back to CPU at runtime on failure. Memory pattern allocation is disabled
+subwoofer bass without extra neural inference passes.
+
+Under Nich87 Patches → Audio → Vocal separation CPU threads, Automatic
+uses the calibration below by default. Adaptive starts from the cached CPU
+choice or two threads and adjusts between one and four workers. Fixed
+modes request one to four workers, capped by the available processors.
+Changes apply before the next active inference window and preserve the
+automatic calibration cache. Switching back to Automatic without a cached
+result runs calibration once.
+
+The dedicated inference thread sets its Linux nice value to +15 before
+creating the ONNX Runtime pool. This gives interactive work priority without
+pinning workers to specific cores. If the native helper is unavailable, the
+worker uses Android nice +9. AudioTrack and the UI keep their own priorities.
+
+On devices with at least four cores, calibration starts with two CPU threads.
+A probe over 2.9 s and at most 3.9 s runs once more in the same session to
+account for cold starts. If two threads remain in that range, calibration
+tries three before four. Slower results go straight to four. If two threads
+meet the 2.9 s budget, calibration also tries a single thread. The single
+worker must reproduce the reference output exactly and meet the same budget
+at lower estimated CPU cost. Its CPU time is bounded by elapsed time to
+exclude excess process CPU usage from concurrent playback and rendering.
+Older multi-thread CPU choices are rechecked once, retaining verified single
+workers and blocked accelerators.
+
+Playback allows 3.2 s per 4.92 s stride, including resampling and surround
+processing. In Adaptive mode two consecutive windows over 3.2 s or one at
+least 3.9 s add a worker. Six consecutive windows projected to take at most
+2.6 s with one fewer worker remove one. Automatic uses the same recovery
+rules between one and two workers when calibration selected a single thread.
+A temporary slowdown leaves the saved choice intact.
+
+On arm64, `libvoidhack_sing_fft.so` runs the radix-2 stages of the forward
+and inverse FFTs. The kernel uses the Java sine and cosine coefficients and
+disables floating-point contraction to preserve rounding. It copies one FFT
+into bounded native scratch so that preemption does not hold a JNI critical
+section across a scheduling delay. The Java FFT remains available if the
+native library cannot load.
+
+To avoid GPU contention with `SurfaceFlinger` and system UI rendering,
+Android 10+ probes hardware accelerators only if CPU inference exceeds the
+budget. It compares NNAPI FP16 with CPU disabled, then WebGPU over Vulkan
+with `maxNumPendingDispatches=16` and a 1.2 s cap, against the CPU reference
+output. It caches the verified backend per OS build, blocks accelerators
+that fail or crash natively, and falls back to CPU on runtime failure.
+Memory pattern allocation is disabled
 to avoid duplicate large buffers while keeping the CPU/NNAPI arena warm during
 playback to prevent per-window page-fault stalls. Playback paces output frames
 against decoded input to preserve lookahead pipelining across 1024/1536-frame
@@ -363,6 +401,18 @@ downsample pass therefore offsets its output tile inside the capture and moves
 the capture back by the same amount. This keeps the atlas coordinates fixed
 while refreshing the first affected half-resolution column and the top row of
 the adjacent mip stack when a child scrolls inside a stationary source.
+
+Animated artwork can dirty just one card while both bottom bars stay still.
+On a dirty backdrop frame, the visible bars re-record their existing capture
+before drawing. This refreshes all sampled tiles without rebuilding the filter
+chain or scheduling another frame. To check this, pause a song and scroll
+Home until the animated New Music card sits behind both bars. Stop scrolling
+and watch a full loop. The glass should follow the artwork across the width
+of the card, with no vertical seam, flashes or frozen text from earlier frames.
+In a wide window, open the sidebar over an animated station in Top Picks
+and leave it still. The artwork should keep moving through the glass without
+flashing. Close and reopen the sidebar, then repeat over static album covers.
+
 In compact mode only solid off-target gutters
 are cropped; the sampling grid and edge padding stay fixed. During a row
 animation eight alpha texels below the tiles carry four little-endian 16-bit
@@ -449,17 +499,24 @@ The two appearance patches can be selected independently in Morphe.
 ### Tablet split-view Now Playing
 
 Select `Tablet split-view Now Playing` to let Apple Music follow the device's
-rotation setting. Landscape phones with at least 480 dp of available width and
-a smallest width of 320 dp put artwork beside track details and playback controls,
-with an embedded native lyrics preview above the track metadata when lyrics are
-available. Opening lyrics or Up Next places that panel beside the artwork and
-track details. Playback buttons sit directly below the timeline, all three Now
-Playing views (song, lyrics and Up Next) share the same 5-button bottom row
+rotation setting and adapt to the current app window in fullscreen, split-screen
+and freeform modes. A window wider than it is tall uses the tablet drawer,
+top tabs and two-column player. Square and taller windows use the phone's
+bottom tabs and single-column player. The patch compares window bounds in
+pixels so rounding to dp cannot change the decision near a square. It requests
+recreation only when a retained window crosses that boundary. Android still
+reloads size-specific resources as needed, including compact player controls.
+
+Compact wide windows put artwork beside track details and playback controls.
+On phones, an embedded native lyrics preview appears above the track metadata
+when lyrics are available. Opening lyrics or Up Next places that panel beside
+the artwork and track details. Playback buttons sit directly below the timeline.
+All three Now Playing views (song, lyrics and Up Next) share the same 5-button bottom row
 (translation/pronunciation, lyrics, cast, Up Next and vocal separation), and the
 translation/pronunciation menu opens above the button when anchored at the
 bottom edge. The lyrics source button sits below the lyrics.
 
-Landscape tablets with at least 720 dp of available width and a smallest width
+Wide windows with at least 720 dp of available width and a smallest width
 of 600 dp show the same unified 5-button row on the song view and in the left
 column of both lyrics and Up Next, giving the right-hand lyrics and Up Next
 panels full top-to-bottom height with a compact 12 dp edge fade and a centered

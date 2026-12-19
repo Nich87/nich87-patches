@@ -1,3 +1,33 @@
+## [1.14.0-dev.4](https://github.com/Nich87/nich87-patches/compare/v1.14.0-dev.3...v1.14.0-dev.4) (2026-12-19)
+
+### 🐛 Bug Fixes
+
+* Prevent Liquid Glass sidebar flicker over animated Apple Music artwork ([8cc2cb8](https://github.com/Nich87/nich87-patches/commit/8cc2cb85cac67215a73cd5e3cc64b15880fb72a2)), closes [#57](https://github.com/Nich87/nich87-patches/issues/57)
+
+## [1.14.0-dev.3](https://github.com/Nich87/nich87-patches/compare/v1.14.0-dev.2...v1.14.0-dev.3) (2026-12-19)
+
+### ✨ New Features
+
+* Adapt Apple Music navigation and Now Playing to window shape ([750b61d](https://github.com/Nich87/nich87-patches/commit/750b61d83c4d334915e77b7784b9cc2b8202514b)), closes [#59](https://github.com/Nich87/nich87-patches/issues/59)
+
+## [1.14.0-dev.2](https://github.com/Nich87/nich87-patches/compare/v1.14.0-dev.1...v1.14.0-dev.2) (2026-12-19)
+
+### 🐛 Bug Fixes
+
+* Reduce system stutter during Apple Music vocal separation ([7aab0c8](https://github.com/Nich87/nich87-patches/commit/7aab0c81f6c9f49f88a9838c66bc5b7797f9e5dd)), closes [#60](https://github.com/Nich87/nich87-patches/issues/60)
+
+## [1.14.0-dev.1](https://github.com/Nich87/nich87-patches/compare/v1.13.1-dev.1...v1.14.0-dev.1) (2026-12-18)
+
+### ✨ New Features
+
+* Optimize Apple Music vocal separation and add CPU thread controls ([58f8c9c](https://github.com/Nich87/nich87-patches/commit/58f8c9c53b6aed337b369ba7db32e3299f0635e3)), closes [#60](https://github.com/Nich87/nich87-patches/issues/60)
+
+## [1.13.1-dev.1](https://github.com/Nich87/nich87-patches/compare/v1.13.0...v1.13.1-dev.1) (2026-12-18)
+
+### 🐛 Bug Fixes
+
+* Prevent Apple Music Liquid Glass flicker over animated artwork ([603a149](https://github.com/Nich87/nich87-patches/commit/603a1499d35bbb789511af009874ec3c1bdb0036)), closes [#57](https://github.com/Nich87/nich87-patches/issues/57)
+
 ## [1.13.0](https://github.com/Nich87/nich87-patches/compare/v1.12.0...v1.13.0) (2026-12-17)
 
 ### ✨ New Features
