@@ -1,3 +1,9 @@
+## [1.15.0-dev.4](https://github.com/Nich87/nich87-patches/compare/v1.15.0-dev.3...v1.15.0-dev.4) (2026-12-26)
+
+### ✨ New Features
+
+* add keep playing after closing patch for Apple Music ([34ba52b](https://github.com/Nich87/nich87-patches/commit/34ba52bafe15fee0a87e8769692f691f982a027a))
+
 ## [1.15.0-dev.3](https://github.com/Nich87/nich87-patches/compare/v1.15.0-dev.2...v1.15.0-dev.3) (2026-12-26)
 
 ### ✨ New Features
