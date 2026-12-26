@@ -22,6 +22,8 @@
     <string name="voidhack_settings_glass_reset">Restore defaults</string>
     <string name="voidhack_settings_lyrics">Lyrics</string>
     <string name="voidhack_settings_audio">Audio</string>
+    <string name="voidhack_settings_background_playback">Keep playing after closing</string>
+    <string name="voidhack_settings_background_playback_summary">Keep music playing when you swipe Apple Music away from recent apps.</string>
     <string name="voidhack_settings_library">Library</string>
     <string name="voidhack_settings_backup">Backup and restore</string>
     <string name="voidhack_settings_services">Connected services</string>

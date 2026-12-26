@@ -22,6 +22,8 @@
     <string name="voidhack_settings_glass_reset">デフォルトに戻す</string>
     <string name="voidhack_settings_lyrics">歌詞</string>
     <string name="voidhack_settings_audio">オーディオ</string>
+    <string name="voidhack_settings_background_playback">アプリを閉じても再生を続ける</string>
+    <string name="voidhack_settings_background_playback_summary">最近使ったアプリの一覧からApple Musicをスワイプして消しても、音楽の再生を続けます。</string>
     <string name="voidhack_settings_library">ライブラリ</string>
     <string name="voidhack_settings_backup">バックアップと復元</string>
     <string name="voidhack_settings_services">外部サービス</string>

@@ -187,6 +187,7 @@ tasks.named<JavaCompile>("compileTestJava") {
     source(project(":extensions:extension").fileTree("src/main/java/app/voidhack/extension/applemusic") {
         include("analysis/TempoKeyPolicy.java", "analysis/TempoKeyText.java", "library/AppleAudioAnalysis.java")
         include("gestures/NowPlayingGesturePolicy.java")
+        include("playback/BackgroundPlaybackPolicy.java")
         include("predictiveback/BackPolicy.java")
         include("discord/DiscordActivity.java", "discord/DiscordArtwork.java", "discord/DiscordArtworkCache.java",
             "library/DiscordStorefront.java", "recommendations/DiscordLookup.java")

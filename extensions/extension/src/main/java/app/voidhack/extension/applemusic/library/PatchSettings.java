@@ -21,6 +21,7 @@ import app.voidhack.extension.applemusic.glass.GlassSettings;
 import app.voidhack.extension.applemusic.immersive.ImmersiveSettings;
 import app.voidhack.extension.applemusic.lyrics.LrclibController;
 import app.voidhack.extension.applemusic.lyrics.LyricsFeatures;
+import app.voidhack.extension.applemusic.playback.BackgroundPlayback;
 import app.voidhack.extension.applemusic.quality.AudioQualityFeatures;
 import app.voidhack.extension.applemusic.quality.BinauralSettings;
 
@@ -50,6 +51,7 @@ public final class PatchSettings {
     static boolean nowPlayingGestures() { return false; }
     static boolean lyrics() { return false; }
     static boolean sing() { return false; }
+    static boolean backgroundPlayback() { return false; }
     static boolean libraryTools() { return false; }
     static boolean metadataRepair() { return false; }
     static boolean unavailableRepair() { return false; }
@@ -118,7 +120,7 @@ public final class PatchSettings {
     }
 
     private static boolean hasAudio() {
-        return BinauralSettings.available() || sing();
+        return BinauralSettings.available() || sing() || backgroundPlayback();
     }
 
     private static boolean hasLibrary() {
@@ -179,6 +181,13 @@ public final class PatchSettings {
                     entry(audio, BinauralSettings.title(activity), () -> BinauralSettings.open(activity));
                 }
                 if (sing()) entry(audio, SingSettings.title(activity), () -> SingSettings.open(activity));
+                if (backgroundPlayback()) {
+                    separateRows(audio);
+                    Switch control = addSwitchRow(audio, label(activity, "background_playback"),
+                            label(activity, "background_playback_summary"), BackgroundPlayback.enabled(activity),
+                            checked -> BackgroundPlayback.setEnabled(activity, checked));
+                    ((View) control.getParent()).setPadding(0, dp(10), 0, dp(10));
+                }
             }
             if (hasLibrary()) {
                 LinearLayout library = section("library");
