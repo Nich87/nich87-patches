@@ -24,7 +24,7 @@
 <p align="center">
   <strong>Custom patches by Nich87 for use with <a href="https://morphe.software">Morphe</a>.</strong><br>
   This is an independent project based on the <a href="https://github.com/MorpheApp/morphe-patches-template">Morphe patches template</a>.<br>
-  Customize playback quality, lyrics, Now Playing and your library in Apple Music for Android, or share what you're listening to on Discord. For Twitter/X, mute individual speakers on your device during live Spaces and replays.
+  Customize playback quality, lyrics, Now Playing and your library in Apple Music for Android, or share what you're listening to with Discord Rich Presence. Translate messages in Discord or mute individual speakers on your device during live Twitter/X Spaces and replays.
 </p>
 
 </div>
@@ -47,9 +47,9 @@ https://github.com/user-attachments/assets/85db8424-fd96-4523-a3c8-d5f4a4a7e504
 
 ## Patches
 
-<!-- PATCHES_START EXPANDED -->
+<!-- PATCHES_START -->
 > **[v1.15.0-dev.7](https://github.com/Nich87/nich87-patches/releases/tag/v1.15.0-dev.7)**&nbsp;&nbsp;•&nbsp;&nbsp;`dev`&nbsp;&nbsp;•&nbsp;&nbsp;46 patches total
-<details open>
+<details>
 <summary>📦 Apple Music&nbsp;&nbsp;•&nbsp;&nbsp;44 patches</summary>
 <br>
 
@@ -109,7 +109,7 @@ https://github.com/user-attachments/assets/85db8424-fd96-4523-a3c8-d5f4a4a7e504
 
 </details>
 
-<details open>
+<details>
 <summary>📦 Discord&nbsp;&nbsp;•&nbsp;&nbsp;1 patch</summary>
 <br>
 
@@ -126,7 +126,7 @@ https://github.com/user-attachments/assets/85db8424-fd96-4523-a3c8-d5f4a4a7e504
 
 </details>
 
-<details open>
+<details>
 <summary>📦 Twitter&nbsp;&nbsp;•&nbsp;&nbsp;1 patch</summary>
 <br>
 
@@ -165,7 +165,20 @@ For setup, validation and release rules, see [DEVELOPMENT.md](DEVELOPMENT.md). C
 
 [![Contributors to Nich87 Patches](https://contrib.rocks/image?repo=Nich87/nich87-patches)](https://github.com/Nich87/nich87-patches/graphs/contributors)
 
-For bug reports and patch contributions, see [CONTRIBUTING.md](CONTRIBUTING.md).
+Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening an issue or pull request.
+
+- **Complete, detailed descriptions are required.** Include the target app and version, reproduction steps or use case, and verification results for code changes. Incomplete submissions may be closed without review.
+- We immediately close requests and contributions that bypass subscriptions, billing, paywalls or platform restrictions, or involve unauthorized or unofficial access to third-party services or APIs. In malicious, abusive or repeated cases, we lock the conversation and block the user.
+
+## Disclaimer
+
+Nich87 Patches is a completely independent project created **strictly for educational and learning purposes**.
+It is **not affiliated with, endorsed by, or associated with Apple Inc.**, Discord Inc., X Corp., or any other third-party app or service owner.
+All trademarks, logos and brand names belong to their respective owners.
+
+This software is provided “as is” without warranty of any kind.
+The author and contributors assume no responsibility or liability for any damages, losses, account restrictions or other issues arising from its use.
+**Use it entirely at your own risk.**
 
 ## License
 
