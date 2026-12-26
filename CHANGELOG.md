@@ -1,3 +1,9 @@
+## [1.15.0-dev.6](https://github.com/Nich87/nich87-patches/compare/v1.15.0-dev.5...v1.15.0-dev.6) (2026-12-26)
+
+### ✨ New Features
+
+* animate Back button, toolbar arrows, and Settings pages in predictive back ([3e07d93](https://github.com/Nich87/nich87-patches/commit/3e07d9347baab77eea94d42b62ab9e98ed20d8a0))
+
 ## [1.15.0-dev.5](https://github.com/Nich87/nich87-patches/compare/v1.15.0-dev.4...v1.15.0-dev.5) (2026-12-26)
 
 ### ✨ New Features

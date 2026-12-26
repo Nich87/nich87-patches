@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "1.15.0-dev.5",
+  "version": "1.15.0-dev.6",
   "patches": [
     {
       "name": "Add a song to multiple playlists",
@@ -3326,7 +3326,7 @@
     },
     {
       "name": "Predictive back gesture",
-      "description": "Preview the previous page or collapse Now Playing as you swipe back. Requires Android 14 or later.",
+      "description": "Slide back with a swipe, the Back button or the toolbar arrow. Swipe back to collapse Now Playing. Requires Android 14 or later.",
       "default": false,
       "category": null,
       "compatiblePackages": [
