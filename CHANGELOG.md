@@ -1,3 +1,9 @@
+## [1.15.0-dev.1](https://github.com/Nich87/nich87-patches/compare/v1.14.0...v1.15.0-dev.1) (2026-12-26)
+
+### ✨ New Features
+
+* add song tempo and key display on Now Playing ([a1d0976](https://github.com/Nich87/nich87-patches/commit/a1d09769c76b5f47d03cd4e82ac40bde9b5136d8))
+
 ## [1.14.0](https://github.com/Nich87/nich87-patches/compare/v1.13.0...v1.14.0) (2026-12-25)
 
 ### ✨ New Features
