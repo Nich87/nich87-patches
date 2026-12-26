@@ -95,15 +95,22 @@ private fun BytecodePatchContext.requestBinauralStreams() {
 private fun BytecodePatchContext.selectCachedRendition() {
     val format = mutableClassDefBy("${PLAYER}HlsFormat;")
     val extensions = mutableClassDefBy(BINAURAL)
-    for ((stub, getter) in listOf("cachedAudioGroup" to "getAudioGroupId", "cachedCodecs" to "getCodecs")) {
+    for ((stub, getter) in listOf(
+        "cachedAudioGroup" to "getAudioGroupId",
+        "cachedCodecs" to "getCodecs",
+        "cachedSampleRate" to "getSampleRate",
+        "cachedBitrate" to "getBitrate",
+    )) {
+        val target = extensions.methods.single { it.name == stub }
+        val suffix = if (target.returnType == "I") "" else "-object"
         val method = format.methods.single {
-            it.name == getter && it.parameterTypes.isEmpty() && it.returnType == "Ljava/lang/String;"
+            it.name == getter && it.parameterTypes.isEmpty() && it.returnType == target.returnType
         }
-        extensions.methods.single { it.name == stub }.addInstructions(0, """
+        target.addInstructions(0, """
             check-cast p0, ${format.type}
             invoke-virtual {p0}, $method
-            move-result-object p0
-            return-object p0
+            move-result$suffix p0
+            return$suffix p0
         """)
     }
 
@@ -114,15 +121,15 @@ private fun BytecodePatchContext.selectCachedRendition() {
         it.name == "getPlaylistManifestPreferred" && it.parameterTypes == listOf("J", "Ljava/util/Map;", "I") &&
             it.returnType == "Ljava/lang/String;"
     }
-    check(preferred.implementation!!.registerCount >= 9)
+    check(preferred.implementation!!.registerCount >= 10)
     preferred.addInstructions(0, """
         move-object/from16 v0, p0
-        iget-object v0, v0, ${cache.type}->playerContext:$CONTEXT
-        invoke-static {v0}, $PREFER_BINAURAL
+        iget-object v4, v0, ${cache.type}->playerContext:$CONTEXT
+        invoke-static {v4}, $PREFER_BINAURAL
         move-result v0
         move-object/from16 v1, p3
         move-wide/from16 v2, p1
-        invoke-static {v2, v3, v1, v0}, $BINAURAL->cachedVariants(JLjava/util/Map;Z)Ljava/util/Map;
+        invoke-static {v2, v3, v1, v0, v4}, $BINAURAL->cachedVariants(JLjava/util/Map;ZLjava/lang/Object;)Ljava/util/Map;
         move-result-object p3
     """)
 }

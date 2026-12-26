@@ -185,6 +185,10 @@ sourceSets["test"].java.srcDir(project(":extensions:extension").file("src/test/j
 tasks.named<JavaCompile>("compileTestJava") {
     options.release.set(11)
     source(project(":extensions:extension").fileTree("src/main/java/app/voidhack/extension/applemusic") {
+        include("analysis/TempoKeyPolicy.java", "analysis/TempoKeyText.java", "library/AppleAudioAnalysis.java")
+        include("gestures/NowPlayingGesturePolicy.java")
+        include("playback/BackgroundPlaybackPolicy.java")
+        include("predictiveback/BackPolicy.java")
         include("discord/DiscordActivity.java", "discord/DiscordArtwork.java", "discord/DiscordArtworkCache.java",
             "library/DiscordStorefront.java", "recommendations/DiscordLookup.java")
     })
@@ -226,7 +230,7 @@ tasks.named<JavaCompile>("compileTestJava") {
         include("ReplayBundleRewriter.java")
     })
     source(project(":extensions:extension").fileTree("src/main/java/app/voidhack/extension/applemusic/quality") {
-        include("AudioQualityModels.java", "PlaybackBadge.java", "UsbAudioDescriptorParser.java", "Uac2Clock.java", "UsbDirectLifecyclePolicy.java")
+        include("AudioQualityModels.java", "PlaybackQualityPolicy.java", "PlaybackBadge.java", "UsbAudioDescriptorParser.java", "Uac2Clock.java", "UsbDirectLifecyclePolicy.java")
     })
     source(project(":extensions:extension").fileTree("src/main/java/app/voidhack/extension/twitter/spaces/mute") {
         include("SpaceLocalMuteLogic.java")

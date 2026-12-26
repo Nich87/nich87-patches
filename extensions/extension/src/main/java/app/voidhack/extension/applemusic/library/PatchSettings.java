@@ -14,12 +14,14 @@ import android.widget.LinearLayout;
 import android.widget.Switch;
 import android.widget.Toast;
 
+import app.voidhack.extension.applemusic.analysis.TempoKeyController;
 import app.voidhack.extension.applemusic.appearance.SettingsPage;
 import app.voidhack.extension.applemusic.font.FontController;
 import app.voidhack.extension.applemusic.glass.GlassSettings;
 import app.voidhack.extension.applemusic.immersive.ImmersiveSettings;
 import app.voidhack.extension.applemusic.lyrics.LrclibController;
 import app.voidhack.extension.applemusic.lyrics.LyricsFeatures;
+import app.voidhack.extension.applemusic.playback.BackgroundPlayback;
 import app.voidhack.extension.applemusic.quality.AudioQualityFeatures;
 import app.voidhack.extension.applemusic.quality.BinauralSettings;
 
@@ -31,6 +33,8 @@ import java.util.List;
 public final class PatchSettings {
     public static final String MINIMIZE_BOTTOM_BAR = "minimize_bottom_bar";
     public static final String MINIMIZED_LEFT_TAB = "minimized_left_tab";
+    public static final String SWIPE_TRACKS = "now_playing_swipe_tracks";
+    public static final String SWIPE_UP = "now_playing_swipe_up";
     private static final String TITLE = "Nich87 Patches";
     private static final String GITHUB_PROFILE = "https://github.com/Nich87";
     private static WeakReference<Activity> owner = new WeakReference<>(null);
@@ -42,9 +46,12 @@ public final class PatchSettings {
     static boolean navigation() { return false; }
     static boolean liquidGlass() { return false; }
     static boolean minimizeBottomBar() { return false; }
+    static boolean tempoKey() { return false; }
     static boolean immersive() { return false; }
+    static boolean nowPlayingGestures() { return false; }
     static boolean lyrics() { return false; }
     static boolean sing() { return false; }
+    static boolean backgroundPlayback() { return false; }
     static boolean libraryTools() { return false; }
     static boolean metadataRepair() { return false; }
     static boolean unavailableRepair() { return false; }
@@ -90,7 +97,8 @@ public final class PatchSettings {
     }
 
     private static boolean hasAppearance(Context context) {
-        return customFont() || navigation() || hasGlass() || hasBottomBarMinimizer(context) || immersive();
+        return customFont() || navigation() || hasGlass() || hasBottomBarMinimizer(context)
+                || immersive() || nowPlayingGestures() || tempoKey();
     }
 
     private static boolean hasBottomBarMinimizer(Context context) {
@@ -112,7 +120,7 @@ public final class PatchSettings {
     }
 
     private static boolean hasAudio() {
-        return BinauralSettings.available() || sing();
+        return BinauralSettings.available() || sing() || backgroundPlayback();
     }
 
     private static boolean hasLibrary() {
@@ -125,6 +133,37 @@ public final class PatchSettings {
 
     static String backLabel(Context context) {
         return label(context, "back");
+    }
+
+    private static final class GesturePage extends SettingsPage {
+        private final SharedPreferences preferences;
+        private final LinearLayout choices;
+
+        GesturePage(Activity activity) {
+            super(activity, label(activity, "now_playing_gestures"), backLabel(activity));
+            preferences = appearancePreferences(activity);
+            LinearLayout body = createScrollBody();
+            LinearLayout tracks = card();
+            body.addView(tracks, cardParams());
+            addSwitchRow(tracks, label(activity, SWIPE_TRACKS), null, preferences.getBoolean(SWIPE_TRACKS, true),
+                    enabled -> preferences.edit().putBoolean(SWIPE_TRACKS, enabled).apply());
+            body.addView(sectionHeader(label(activity, SWIPE_UP)));
+            choices = card();
+            body.addView(choices, cardParams());
+            showChoices(preferences.getString(SWIPE_UP, "lyrics"));
+        }
+
+        private void showChoices(String selected) {
+            choices.removeAllViews();
+            for (String key : new String[]{"lyrics", "queue", "off"}) {
+                if (choices.getChildCount() > 0) choices.addView(separator(), sepParams());
+                View row = addRadioRow(choices, label(activity, key), null, key.equals(selected), () -> {
+                    preferences.edit().putString(SWIPE_UP, key).apply();
+                    showChoices(key);
+                });
+                row.setMinimumHeight(dp(48));
+            }
+        }
     }
 
     private static final class Page extends SettingsPage {
@@ -142,6 +181,13 @@ public final class PatchSettings {
                     entry(audio, BinauralSettings.title(activity), () -> BinauralSettings.open(activity));
                 }
                 if (sing()) entry(audio, SingSettings.title(activity), () -> SingSettings.open(activity));
+                if (backgroundPlayback()) {
+                    separateRows(audio);
+                    Switch control = addSwitchRow(audio, label(activity, "background_playback"),
+                            label(activity, "background_playback_summary"), BackgroundPlayback.enabled(activity),
+                            checked -> BackgroundPlayback.setEnabled(activity, checked));
+                    ((View) control.getParent()).setPadding(0, dp(10), 0, dp(10));
+                }
             }
             if (hasLibrary()) {
                 LinearLayout library = section("library");
@@ -210,9 +256,19 @@ public final class PatchSettings {
                 ((View) control.getParent()).setPadding(0, dp(10), 0, dp(10));
                 if (enabled) MenuSettings.addMinimizedLeftTabRow(this, group, refresh);
             }
+            if (tempoKey()) {
+                separateRows(group);
+                Switch control = addSwitchRow(group, label(activity, "tempo_key"),
+                        label(activity, "tempo_key_description"), TempoKeyController.enabled(activity),
+                        checked -> TempoKeyController.setEnabled(activity, checked));
+                ((View) control.getParent()).setPadding(0, dp(10), 0, dp(10));
+            }
             if (immersive()) {
                 addActionRow(group, ImmersiveSettings.settingsTitle(activity), ImmersiveSettings.summary(activity),
                         () -> ImmersiveSettings.open(activity, refresh));
+            }
+            if (nowPlayingGestures()) {
+                entry(group, label(activity, "now_playing_gestures"), () -> new GesturePage(activity));
             }
         }
 

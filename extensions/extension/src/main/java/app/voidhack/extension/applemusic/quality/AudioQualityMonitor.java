@@ -24,6 +24,7 @@ import android.media.AudioTrack;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.provider.Settings;
 
 import java.lang.ref.WeakReference;
@@ -34,6 +35,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArraySet;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Observes live Apple Music playback state (ExoMediaPlayer, SVAudioRendererV2,
@@ -90,7 +92,9 @@ public final class AudioQualityMonitor {
     private static volatile int sinkConfigOutputChannelConfig = 0;
     private static volatile WeakReference<AudioTrack> activeTrackRef = new WeakReference<>(null);
 
-    // Process-wide USB hot-plug observer + sheet-scoped live routing observer
+    // Playback filtering needs route changes even when the quality sheet is closed.
+    private static final Runnable REFRESH_ROUTE = PlaybackQualitySwitch::onOutputRouteChanged;
+    private static final AtomicReference<OutputRate> OUTPUT_RATE = new AtomicReference<>();
     private static volatile boolean globalDeviceCallbackRegistered = false;
     private static AudioManager subscribedAudioManager;
     private static AudioDeviceCallback activeDeviceCallback;
@@ -119,6 +123,7 @@ public final class AudioQualityMonitor {
     }
 
     static void notifyUsbDirectStateChanged() {
+        outputRouteChanged();
         notifyListeners();
     }
 
@@ -170,6 +175,7 @@ public final class AudioQualityMonitor {
     static synchronized long onSinkConfiguration(boolean isInputPcm, int rate, int encoding, int channelConfig) {
         boolean changed = sinkIsInputPcm != isInputPcm || sinkConfigOutputSampleRate != rate
                 || sinkConfigOutputEncoding != encoding || sinkConfigOutputChannelConfig != channelConfig;
+        if (changed) invalidateOutputRate();
         sinkIsInputPcm = isInputPcm;
         sinkConfigOutputSampleRate = rate;
         sinkConfigOutputEncoding = encoding;
@@ -189,6 +195,7 @@ public final class AudioQualityMonitor {
         onSinkConfiguration(isInputPcm, configOutputSampleRate, configOutputEncoding, configOutputChannelConfig);
         sinkConfigInputSampleRate = configInputSampleRate;
         activeTrackRef = new WeakReference<>(audioTrack);
+        outputRouteChanged();
         rebindTrackRoutingListener(audioTrack);
         notifyListeners();
     }
@@ -202,6 +209,7 @@ public final class AudioQualityMonitor {
         }
         if (currentReleased) {
             activeTrackRef = new WeakReference<>(null);
+            invalidateOutputRate();
             rebindTrackRoutingListener(null);
             notifyListeners();
         }
@@ -229,6 +237,7 @@ public final class AudioQualityMonitor {
             am.registerAudioDeviceCallback(new AudioDeviceCallback() {
                 @Override
                 public void onAudioDevicesAdded(AudioDeviceInfo[] addedDevices) {
+                    outputRouteChanged();
                     if (addedDevices != null) {
                         for (AudioDeviceInfo dev : addedDevices) {
                             if (dev != null && dev.isSink() && AudioQualityModels.isUsbDeviceType(dev.getType())) {
@@ -241,6 +250,7 @@ public final class AudioQualityMonitor {
 
                 @Override
                 public void onAudioDevicesRemoved(AudioDeviceInfo[] removedDevices) {
+                    outputRouteChanged();
                     if (removedDevices != null) {
                         for (AudioDeviceInfo dev : removedDevices) {
                             if (dev != null && dev.isSink() && AudioQualityModels.isUsbDeviceType(dev.getType())) {
@@ -356,6 +366,7 @@ public final class AudioQualityMonitor {
                 }
                 lastActiveBtKey = primaryKey;
                 lastActiveBtCodec = probe;
+                outputRouteChanged();
                 notifyListeners();
             } else if (BluetoothA2dp.ACTION_CONNECTION_STATE_CHANGED.equals(action)) {
                 int state = intent.getIntExtra(BluetoothProfile.EXTRA_STATE, -1);
@@ -375,6 +386,7 @@ public final class AudioQualityMonitor {
                         lastActiveBtKey = "";
                         lastActiveBtCodec = BluetoothCodecProbe.EMPTY;
                     }
+                    outputRouteChanged();
                     notifyListeners();
                 }
             }
@@ -411,22 +423,30 @@ public final class AudioQualityMonitor {
     }
 
     // =========================================================================
-    // Live Listener Management (only active while the UI sheet is open)
+    // Hardware subscriptions shared by the sheet and optional playback filter
     // =========================================================================
 
-    static void addLiveListener(Context context, Runnable listener) {
+    static synchronized void setOutputRateMonitoring(Context app, boolean enabled) {
+        if ((OUTPUT_RATE.get() != null) == enabled) return;
+        OUTPUT_RATE.set(enabled ? new OutputRate(-1, -1, 0) : null);
+        if (!LIVE_LISTENERS.isEmpty()) return;
+        if (enabled) startHardwareSubscriptions(app);
+        else stopHardwareSubscriptions();
+    }
+
+    static synchronized void addLiveListener(Context context, Runnable listener) {
         if (listener == null) return;
         boolean wasEmpty = LIVE_LISTENERS.isEmpty();
         LIVE_LISTENERS.add(listener);
-        if (wasEmpty && context != null) {
+        if (wasEmpty && OUTPUT_RATE.get() == null && context != null) {
             startHardwareSubscriptions(context.getApplicationContext());
         }
     }
 
-    static void removeLiveListener(Runnable listener) {
+    static synchronized void removeLiveListener(Runnable listener) {
         if (listener == null) return;
         LIVE_LISTENERS.remove(listener);
-        if (LIVE_LISTENERS.isEmpty()) {
+        if (LIVE_LISTENERS.isEmpty() && OUTPUT_RATE.get() == null) {
             stopHardwareSubscriptions();
         }
     }
@@ -440,15 +460,17 @@ public final class AudioQualityMonitor {
         ensureBluetoothCodecReceiverRegistered(appContext);
         try {
             AudioManager am = (AudioManager) appContext.getSystemService(Context.AUDIO_SERVICE);
-            if (am != null) {
+            if (am != null && !globalDeviceCallbackRegistered) {
                 activeDeviceCallback = new AudioDeviceCallback() {
                     @Override
                     public void onAudioDevicesAdded(AudioDeviceInfo[] addedDevices) {
+                        outputRouteChanged();
                         notifyListeners();
                     }
 
                     @Override
                     public void onAudioDevicesRemoved(AudioDeviceInfo[] removedDevices) {
+                        outputRouteChanged();
                         notifyListeners();
                     }
                 };
@@ -460,8 +482,8 @@ public final class AudioQualityMonitor {
         rebindTrackRoutingListener(activeTrackRef.get());
     }
 
-    private static void rebindTrackRoutingListener(AudioTrack track) {
-        if (LIVE_LISTENERS.isEmpty()) return;
+    private static synchronized void rebindTrackRoutingListener(AudioTrack track) {
+        if (LIVE_LISTENERS.isEmpty() && OUTPUT_RATE.get() == null) return;
         try {
             AudioTrack prev = subscribedTrackRef.get();
             if (prev != null && activeRoutingListener != null) {
@@ -473,7 +495,10 @@ public final class AudioQualityMonitor {
             subscribedTrackRef = new WeakReference<>(null);
             activeRoutingListener = null;
             if (track != null && isTrackAlive(track)) {
-                AudioRouting.OnRoutingChangedListener l = routing -> notifyListeners();
+                AudioRouting.OnRoutingChangedListener l = routing -> {
+                    outputRouteChanged();
+                    notifyListeners();
+                };
                 track.addOnRoutingChangedListener(l, MAIN);
                 subscribedTrackRef = new WeakReference<>(track);
                 activeRoutingListener = l;
@@ -786,6 +811,70 @@ public final class AudioQualityMonitor {
         }
         AudioAttributes configured = usbDacEnabled ? AudioQualityBitPerfect.getLastConfiguredAudioAttributes() : null;
         return configured != null ? configured : MUSIC_ATTRIBUTES;
+    }
+
+    private static final class OutputRate {
+        final int deviceId, type, maxHz;
+        final long measuredAt;
+
+        OutputRate(int deviceId, int type, int maxHz) {
+            this.deviceId = deviceId;
+            this.type = type;
+            this.maxHz = maxHz;
+            this.measuredAt = SystemClock.elapsedRealtime();
+        }
+    }
+
+    private static void outputRouteChanged() {
+        invalidateOutputRate();
+        if (OUTPUT_RATE.get() == null) return;
+        // Device, routing and USB callbacks often describe the same switch.
+        MAIN.removeCallbacks(REFRESH_ROUTE);
+        MAIN.postDelayed(REFRESH_ROUTE, 250);
+    }
+
+    private static void invalidateOutputRate() {
+        // A fresh marker prevents an in-flight probe from repopulating a stale route.
+        OUTPUT_RATE.updateAndGet(previous -> previous == null ? null : new OutputRate(-1, -1, 0));
+    }
+
+    /** Maximum sample rate for the current output, or zero if unknown. */
+    static int outputMaxRateHz(Context context) {
+        OutputRate cached = OUTPUT_RATE.get();
+        if (cached == null) return 0;
+        try {
+            AudioManager am = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
+            // Prefer the live track's route over the list of all connected devices.
+            AudioTrack liveTrack = activeTrackRef.get();
+            if (liveTrack != null && !isTrackAlive(liveTrack)) liveTrack = null;
+            AudioDeviceInfo device = resolveActiveOutputDevice(am, liveTrack);
+            int deviceId = device == null ? -2 : device.getId();
+            int type = device == null ? -2 : device.getType();
+            if (cached.deviceId == deviceId && cached.type == type
+                    && SystemClock.elapsedRealtime() - cached.measuredAt < 2000 && OUTPUT_RATE.get() == cached) {
+                return cached.maxHz;
+            }
+            int max = 0;
+            if (device != null) {
+                for (int rate : collectSupportedSampleRates(device)) max = Math.max(max, rate);
+            }
+            if (AudioQualityFeatures.usbDacOutput() && UsbDirectAudioEngine.isEnabled(context)) {
+                UsbDirectAudioEngine.StatusSnapshot direct = UsbDirectAudioEngine.captureStatus(context);
+                if (direct.streamActive && direct.maxSampleRateHz > 0) max = direct.maxSampleRateHz;
+            }
+            if (max == 0 && device != null && type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP) {
+                BluetoothCodecProbe codec = probeBluetoothCodecSafely(context, device.getAddress(),
+                        String.valueOf(device.getProductName()));
+                if (codec.sampleRateHz > 0) max = codec.sampleRateHz;
+            }
+            if (OUTPUT_RATE.compareAndSet(cached, new OutputRate(deviceId, type, max))) return max;
+            // A route change or a concurrent probe superseded this measurement.
+            OutputRate latest = OUTPUT_RATE.get();
+            return latest != null && latest.deviceId == deviceId && latest.type == type ? latest.maxHz : 0;
+        } catch (Throwable ignored) {
+            invalidateOutputRate();
+            return 0;
+        }
     }
 
     private static AudioDeviceInfo resolveActiveOutputDevice(AudioManager am, AudioTrack liveTrack) {

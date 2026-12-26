@@ -126,7 +126,7 @@ public final class UnavailableRepair extends Fragment {
         if (!visible || getActivity() == null || getActivity().isFinishing()) return;
         dismiss();
         page = new UnavailableRepairPage(getActivity(),
-                label(screen == Screen.CONFIRM ? "confirm_title" : "page_title"), this::back);
+                label(screen == Screen.CONFIRM ? "confirm_title" : "page_title"), screen != Screen.CONFIRM, this::back);
         if (busy) {
             page.progress(progressText, this::stop);
             return;

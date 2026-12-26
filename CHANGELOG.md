@@ -1,3 +1,45 @@
+## [1.15.0-dev.7](https://github.com/Nich87/nich87-patches/compare/v1.15.0-dev.6...v1.15.0-dev.7) (2026-12-26)
+
+### ✨ New Features
+
+* add lightweight swipe motion to Now Playing track gestures ([a074ae4](https://github.com/Nich87/nich87-patches/commit/a074ae437434c37fbc352a2cbe5a30e02af2a379))
+
+## [1.15.0-dev.6](https://github.com/Nich87/nich87-patches/compare/v1.15.0-dev.5...v1.15.0-dev.6) (2026-12-26)
+
+### ✨ New Features
+
+* animate Back button, toolbar arrows, and Settings pages in predictive back ([3e07d93](https://github.com/Nich87/nich87-patches/commit/3e07d9347baab77eea94d42b62ab9e98ed20d8a0))
+
+## [1.15.0-dev.5](https://github.com/Nich87/nich87-patches/compare/v1.15.0-dev.4...v1.15.0-dev.5) (2026-12-26)
+
+### ✨ New Features
+
+* add app quality cap and output sample-rate limit to playback quality switch ([b3be016](https://github.com/Nich87/nich87-patches/commit/b3be016325e3b11f66b2ed46ab4ba862a26f9c36)), closes [#85](https://github.com/Nich87/nich87-patches/issues/85)
+
+## [1.15.0-dev.4](https://github.com/Nich87/nich87-patches/compare/v1.15.0-dev.3...v1.15.0-dev.4) (2026-12-26)
+
+### ✨ New Features
+
+* add keep playing after closing patch for Apple Music ([34ba52b](https://github.com/Nich87/nich87-patches/commit/34ba52bafe15fee0a87e8769692f691f982a027a))
+
+## [1.15.0-dev.3](https://github.com/Nich87/nich87-patches/compare/v1.15.0-dev.2...v1.15.0-dev.3) (2026-12-26)
+
+### ✨ New Features
+
+* add predictive back gesture support for Apple Music ([5e6e56e](https://github.com/Nich87/nich87-patches/commit/5e6e56e46ec77c3a0c94d999fa6ddd00b3b9f38c))
+
+## [1.15.0-dev.2](https://github.com/Nich87/nich87-patches/compare/v1.15.0-dev.1...v1.15.0-dev.2) (2026-12-26)
+
+### ✨ New Features
+
+* add Now Playing swipe gestures for tracks, lyrics, and queue ([0cef9bf](https://github.com/Nich87/nich87-patches/commit/0cef9bf1f0f67f507dc929c29b16bf066a027d9f)), closes [#77](https://github.com/Nich87/nich87-patches/issues/77)
+
+## [1.15.0-dev.1](https://github.com/Nich87/nich87-patches/compare/v1.14.0...v1.15.0-dev.1) (2026-12-26)
+
+### ✨ New Features
+
+* add song tempo and key display on Now Playing ([a1d0976](https://github.com/Nich87/nich87-patches/commit/a1d09769c76b5f47d03cd4e82ac40bde9b5136d8))
+
 ## [1.14.0](https://github.com/Nich87/nich87-patches/compare/v1.13.0...v1.14.0) (2026-12-25)
 
 ### ✨ New Features

@@ -104,7 +104,8 @@ public final class MetadataRepair extends Fragment {
     private void render() {
         if (!visible || getActivity() == null || getActivity().isFinishing()) return;
         dismiss();
-        page = new MetadataRepairPage(getActivity(), label(screen == Screen.CONFIRM ? "confirm_title" : "page_title"), this::back);
+        page = new MetadataRepairPage(getActivity(), label(screen == Screen.CONFIRM ? "confirm_title" : "page_title"),
+                screen != Screen.CONFIRM, this::back);
         if (busy) { page.progress(progressText, this::stop); return; }
         switch (screen) {
             case INTRO: page.message(label("intro"), label("scan"), this::startScan); break;

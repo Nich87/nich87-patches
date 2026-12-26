@@ -32,6 +32,7 @@ import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowManager;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.animation.DecelerateInterpolator;
 import android.view.animation.PathInterpolator;
 import android.widget.FrameLayout;
@@ -45,9 +46,11 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import app.voidhack.extension.applemusic.appearance.MaterialYouAccent;
+import app.voidhack.extension.applemusic.predictiveback.PredictiveBack;
 
 import java.lang.ref.WeakReference;
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * Shows the current output and the signal path, with output controls and alternatives on demand.
@@ -639,6 +642,7 @@ final class AudioQualitySheet {
         currentDialog = new WeakReference<>(dialog);
         AudioQualityMonitor.addLiveListener(activity, liveRefresh);
         dialog.show();
+        PredictiveBack.attachSheet(dialog, sheet, () -> !dismissing, this::dismissAnimated);
         if (window != null) {
             window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
         }
@@ -661,6 +665,7 @@ final class AudioQualitySheet {
     private void dismissAnimated() {
         if (dismissing) return;
         dismissing = true;
+        PredictiveBack.cancel(dialog);
         AudioQualityMonitor.removeLiveListener(liveRefresh);
         float targetY = Math.max(sheet.getHeight(), dp(260));
         scrim.animate()
@@ -1600,6 +1605,64 @@ final class AudioQualitySheet {
         spatialOption.setOnClickListener(v -> chooseSpatialMode());
         bestOption.setOnClickListener(v -> selectPlaybackMode(PlaybackQualitySwitch.BEST_QUALITY));
         updatePlaybackModes();
+
+        LinearLayout limits = new LinearLayout(activity);
+        limits.setOrientation(LinearLayout.VERTICAL);
+        limits.setBackground(flatRounded(SURFACE_CARD, STROKE_HAIRLINE, 16));
+        limits.setPadding(dp(16), 0, dp(16), 0);
+        addQualityToggle(limits, "respect_app_cap", PlaybackQualitySwitch.respectAppCap(),
+                PlaybackQualitySwitch::setRespectAppCap);
+        View divider = new View(activity);
+        divider.setBackgroundColor(STROKE_HAIRLINE);
+        limits.addView(divider, new LinearLayout.LayoutParams(-1, 1));
+        addQualityToggle(limits, "match_output_rate", PlaybackQualitySwitch.matchOutputSampleRate(),
+                PlaybackQualitySwitch::setMatchOutputSampleRate);
+        LinearLayout.LayoutParams limitParams = new LinearLayout.LayoutParams(-1, -2);
+        limitParams.bottomMargin = dp(10);
+        body.addView(limits, limitParams);
+    }
+
+    private void addQualityToggle(LinearLayout card, String key, boolean enabled, Consumer<Boolean> change) {
+        String title = AudioQualityStrings.text(activity, key + "_title");
+        String description = AudioQualityStrings.text(activity, key + "_desc");
+        AppleSwitchView toggle = new AppleSwitchView(activity);
+        toggle.setChecked(enabled);
+        toggle.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+
+        LinearLayout row = new LinearLayout(activity);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setMinimumHeight(dp(48));
+        row.setPadding(0, dp(12), 0, dp(12));
+        row.setFocusable(true);
+        row.setContentDescription(title + ", " + description);
+        row.setAccessibilityDelegate(new View.AccessibilityDelegate() {
+            @Override
+            public void onInitializeAccessibilityNodeInfo(View host, AccessibilityNodeInfo info) {
+                super.onInitializeAccessibilityNodeInfo(host, info);
+                info.setClassName(android.widget.Switch.class.getName());
+                info.setCheckable(true);
+                info.setChecked(toggle.checked);
+            }
+        });
+
+        LinearLayout labels = new LinearLayout(activity);
+        labels.setOrientation(LinearLayout.VERTICAL);
+        labels.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        labels.addView(label(title, 14, fontSemibold, TEXT_PRIMARY));
+        TextView subtitle = label(description, 12.5f, fontRegular, TEXT_SECONDARY);
+        subtitle.setLineSpacing(dp(2), 1f);
+        subtitle.setPadding(0, dp(3), 0, 0);
+        labels.addView(subtitle);
+        LinearLayout.LayoutParams textParams = new LinearLayout.LayoutParams(0, -2, 1f);
+        textParams.setMarginEnd(dp(12));
+        row.addView(labels, textParams);
+        row.addView(toggle, new LinearLayout.LayoutParams(dp(46), dp(28)));
+        row.setOnClickListener(v -> {
+            useLiveSource = true;
+            toggle.setChecked(!toggle.checked);
+            change.accept(toggle.checked);
+        });
+        card.addView(row, new LinearLayout.LayoutParams(-1, -2));
     }
 
     private boolean trackHasAtmos() {
@@ -1695,6 +1758,7 @@ final class AudioQualitySheet {
         final float[] downY = {0f};
         final boolean[] dragging = {false};
         handle.setOnTouchListener((v, event) -> {
+            if (dismissing) return true;
             switch (event.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
                     downY[0] = event.getRawY();
@@ -1702,7 +1766,10 @@ final class AudioQualitySheet {
                     return true;
                 case MotionEvent.ACTION_MOVE:
                     float dy = event.getRawY() - downY[0];
-                    if (dy > touchSlop) dragging[0] = true;
+                    if (!dragging[0] && dy > touchSlop) {
+                        PredictiveBack.cancel(dialog);
+                        dragging[0] = true;
+                    }
                     if (dragging[0]) {
                         float clamped = Math.max(0f, dy);
                         sheet.setTranslationY(clamped);
@@ -1920,7 +1987,7 @@ final class AudioQualitySheet {
 
             float pad = h * 0.08f;
             float thumbRadius = r - pad;
-            float cx = checked ? (w - r) : r;
+            float cx = checked != (getLayoutDirection() == LAYOUT_DIRECTION_RTL) ? (w - r) : r;
             canvas.drawCircle(cx, r, thumbRadius, thumbPaint);
         }
     }

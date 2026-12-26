@@ -18,6 +18,7 @@ import android.widget.TextView;
 import java.util.function.Consumer;
 
 import app.voidhack.extension.applemusic.library.SmartPlaylistIcon.Symbol;
+import app.voidhack.extension.applemusic.predictiveback.PredictiveBack;
 
 final class SmartPlaylistSheet {
     static final class Action {
@@ -62,7 +63,10 @@ final class SmartPlaylistSheet {
         card.setClickable(true);
         int inset = ui.dp(12);
         scroll.setPadding(inset, 0, inset, inset);
-        scroll.setOnClickListener(v -> dialog.cancel());
+        scroll.setOnClickListener(v -> {
+            PredictiveBack.cancel(dialog);
+            dialog.cancel();
+        });
         card.setBackground(ui.shape(ui.card, 24, ui.rim));
         card.setClipToOutline(true);
         card.setPadding(ui.dp(1), ui.dp(9), ui.dp(1), ui.dp(10));
@@ -91,6 +95,7 @@ final class SmartPlaylistSheet {
             if (dismissed != null) dismissed.accept(dialog);
         });
         dialog.show();
+        PredictiveBack.attachSheet(dialog, card);
         dialog.getWindow().setLayout(-1, -2);
         card.setTranslationY(ui.dp(32));
         card.setAlpha(0);
@@ -162,6 +167,7 @@ final class SmartPlaylistSheet {
         view.setFocusable(true);
         view.setOnClickListener(v -> {
             if (!dialog.isShowing()) return;
+            PredictiveBack.cancel(dialog);
             dialog.dismiss();
             if (ready(ui.activity)) action.run();
         });

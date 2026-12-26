@@ -36,8 +36,20 @@ public final class HeadphoneBinaural {
         return null;
     }
 
-    public static Map<?, ?> cachedVariants(long catalogId, Map<?, ?> variants, boolean preferBinaural) {
-        boolean requireAtmos = PlaybackQualitySwitch.mode() == PlaybackQualitySwitch.ATMOS
+    private static int cachedSampleRate(Object format) {
+        return 0;
+    }
+
+    private static int cachedBitrate(Object format) {
+        return 0;
+    }
+
+    public static Map<?, ?> cachedVariants(long catalogId, Map<?, ?> variants, boolean preferBinaural,
+                                           Object playerContext) {
+        PlaybackQualityPolicy policy = PlaybackQualitySwitch.currentPolicy();
+        int appVariant = policy.respectAppCap ? PlaybackQualitySwitch.stereoVariant(playerContext) : 0;
+        int outputLimit = PlaybackQualitySwitch.outputLimit(policy);
+        boolean requireAtmos = policy.mode == PlaybackQualitySwitch.ATMOS
                 && PlaybackQualitySwitch.isDolbyAtmosAvailable();
         boolean hasBinaural = false;
         Map<Object, Object> matching = null;
@@ -49,6 +61,15 @@ public final class HeadphoneBinaural {
             // returning to Atmos so the native cache lookup cannot pin ordinary AAC.
             boolean matches = requireAtmos ? "ec+3".equals(cachedCodecs(entry.getValue()))
                     : binaural == preferBinaural;
+            // Online cache hits can pin a single rendition before PlayerTrackSelector runs.
+            if (matches && !binaural && !requireAtmos && (policy.respectAppCap || policy.matchOutputSampleRate)) {
+                Object format = entry.getValue();
+                String codec = cachedCodecs(format);
+                if ("alac".equals(codec) || (codec != null && codec.startsWith("mp4a"))) {
+                    matches = policy.allowsCachedStereo(appVariant, "alac".equals(codec),
+                            cachedSampleRate(format), cachedBitrate(format), outputLimit);
+                }
+            }
             if (!matches) {
                 if (matching == null) matching = new LinkedHashMap<>(variants);
                 matching.remove(entry.getKey());
