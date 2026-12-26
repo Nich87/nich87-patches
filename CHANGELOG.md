@@ -1,3 +1,9 @@
+## [1.15.0-dev.2](https://github.com/Nich87/nich87-patches/compare/v1.15.0-dev.1...v1.15.0-dev.2) (2026-12-26)
+
+### ✨ New Features
+
+* add Now Playing swipe gestures for tracks, lyrics, and queue ([0cef9bf](https://github.com/Nich87/nich87-patches/commit/0cef9bf1f0f67f507dc929c29b16bf066a027d9f)), closes [#77](https://github.com/Nich87/nich87-patches/issues/77)
+
 ## [1.15.0-dev.1](https://github.com/Nich87/nich87-patches/compare/v1.14.0...v1.15.0-dev.1) (2026-12-26)
 
 ### ✨ New Features
