@@ -42,6 +42,87 @@ public class NowPlayingGesturePolicyTest {
         assertEquals(PREVIOUS, up(70, 10, 250));
     }
 
+    @Test public void dragStartsAtActualLockSampleAndClampsOnReversal() {
+        assertEquals(0, gesture.dragOffset(20, 400), 0);
+        assertTrue(move(-39, 2));
+        assertEquals(0, gesture.dragOffset(61, 400), 0);
+        float near = gesture.dragOffset(51, 400);
+        assertTrue(near < 0 && near > -10);
+        assertFalse(move(-60, 0));
+        float far = gesture.dragOffset(41, 400);
+        assertTrue(far < near && far > 2 * near);
+        assertEquals(near, gesture.dragOffset(51, 400), 0);
+        assertEquals(0, gesture.dragOffset(62, 400), 0);
+        assertEquals(0, gesture.dragOffset(200, 400), 0);
+        assertEquals(NONE, up(100, 0, 200));
+    }
+
+    @Test public void motionUsesPhysicalDirectionRegardlessOfLayoutDirection() {
+        for (int sign : new int[]{-1, 1}) {
+            down();
+            assertTrue(move(sign * 20, 0));
+            assertEquals(sign, gesture.trackDirection());
+            assertEquals(0, gesture.dragOffset(100, 400), 0);
+            assertEquals(sign * 44f, gesture.dragOffset(100 + sign * 108, 400), .001f);
+            float limit = sign * gesture.dragOffset(sign * 1000000, 400);
+            assertTrue(limit > 87 && limit <= 88);
+            assertEquals(sign < 0 ? NEXT : PREVIOUS, up(sign * 100, 0, 180));
+            assertEquals(sign * 128f, gesture.exitOffset(400), .001f);
+            assertEquals(-sign * 96f, gesture.enterOffset(400), .001f);
+            assertEquals(2 * gesture.exitOffset(400), gesture.exitOffset(800), .001f);
+            assertEquals(2 * gesture.enterOffset(400), gesture.enterOffset(800), .001f);
+        }
+    }
+
+    @Test public void dragFadeIsSymmetricAndBoundedEvenForZeroWidth() {
+        assertTrue(move(20, 0));
+        assertEquals(0, gesture.dragOffset(160, 0), 0);
+        assertEquals(1, NowPlayingGesturePolicy.dragAlpha(100, 0), 0);
+        assertEquals(1, NowPlayingGesturePolicy.dragAlpha(0, 400), 0);
+        float previous = 1;
+        for (int dx : new int[]{1, 10, 30, 50, 100, 400, 1000}) {
+            float alpha = NowPlayingGesturePolicy.dragAlpha(dx, 400);
+            assertTrue(alpha >= .85f && alpha <= previous);
+            assertEquals(alpha, NowPlayingGesturePolicy.dragAlpha(-dx, 400), 0);
+            previous = alpha;
+        }
+        assertEquals(.85f, previous, .001f);
+    }
+
+    @Test public void verticalLocksNeverMoveTracks() {
+        for (String page : new String[]{"lyrics", "queue"}) {
+            start(true, page);
+            assertTrue(move(0, -20));
+            assertEquals(0, gesture.trackDirection());
+            assertEquals(0, gesture.dragOffset(-50, 400), 0);
+            assertEquals(0, gesture.exitOffset(400), 0);
+            assertEquals(0, gesture.enterOffset(400), 0);
+            assertEquals(page.equals("lyrics") ? LYRICS : QUEUE, up(2, -70, 150));
+        }
+    }
+
+    @Test public void interruptedDragAndRapidFlicksDoNotReuseTheOldLock() {
+        for (int reason = 0; reason < 3; reason++) {
+            down();
+            assertTrue(move(-25, 0));
+            assertTrue(gesture.dragOffset(20, 400) < 0);
+            gesture.checkInput(reason != 0, reason == 1, reason == 2);
+            assertEquals(0, gesture.dragOffset(20, 400), 0);
+            assertEquals(NONE, up(-90, 0, 100));
+            assertTrue(gesture.claimed());
+        }
+        down();
+        assertEquals(0, gesture.trackDirection());
+        assertEquals(PREVIOUS, up(45, 0, 55));
+        assertEquals(1, gesture.trackDirection());
+        assertEquals(NONE, up(45, 0, 56));
+        down();
+        assertTrue(move(-18, 0));
+        assertEquals(0, gesture.dragOffset(82, 400), 0);
+        assertEquals(NEXT, up(-50, 0, 70));
+        assertEquals(NONE, up(-50, 0, 71));
+    }
+
     @Test public void upOpensOnlyTheConfiguredPage() {
         assertTrue(move(1, -16));
         assertEquals(LYRICS, up(4, -80, 150));
@@ -129,6 +210,50 @@ public class NowPlayingGesturePolicyTest {
         assertTrue(move(-30, 0));
         assertEquals(NONE, gesture.release(30, 500, 1090, target -> false));
         assertTrue(gesture.claimed());
+    }
+
+    @Test public void chromeTakeoverDisarmsEvenIfControlsReturnBeforeRelease() {
+        gesture.cancel();
+        assertFalse(move(-30, 0));
+        assertFalse(gesture.claimed());
+        down();
+        assertTrue(move(-30, 0));
+        gesture.cancel();
+        assertTrue(gesture.claimed());
+        assertEquals(0, gesture.dragOffset(0, 400), 0);
+        assertEquals(NONE, up(-90, 0, 100));
+        down();
+        assertEquals(NEXT, up(-90, 0, 100));
+    }
+
+    @Test public void staticSquareSlidesEvenWithAnOpaqueVideoSurfaceBehindIt() {
+        assertTrue(NowPlayingGesturePolicy.staticCover(1, 1, 0, 1, true, false));
+        assertTrue(NowPlayingGesturePolicy.staticCover(1, 1, 0, 1, false, true));
+        assertTrue(NowPlayingGesturePolicy.staticCover(1, 1, 0, 0, false, false));
+    }
+
+    @Test public void hiddenMotionSwitcherCanRetainTexturesButVisibleTallMotionBlocksSliding() {
+        // Only the video surface listener participates in square motion detection.
+        assertTrue(NowPlayingGesturePolicy.staticCover(1, 1, .05f, 1, true, false));
+        assertFalse(NowPlayingGesturePolicy.staticCover(1, 1, .051f, 1, true, false));
+        assertFalse(NowPlayingGesturePolicy.staticCover(1, 1, 1, 0, false, false));
+    }
+
+    @Test public void immersiveBackdropAndHiddenArtworkLeaveOnlyLabels() {
+        assertFalse(NowPlayingGesturePolicy.staticCover(0, 1, 0, 1, true, false));
+        assertFalse(NowPlayingGesturePolicy.staticCover(.5f, 1, 0, 0, false, false));
+        assertFalse(NowPlayingGesturePolicy.staticCover(1, 0, 0, 0, false, false));
+    }
+
+    @Test public void detailSquareBlocksSlidingEvenBeforeTheTextureFadesIn() {
+        assertFalse(NowPlayingGesturePolicy.staticCover(1, 1, 0, 0, true, true));
+        assertFalse(NowPlayingGesturePolicy.staticCover(1, 1, 0, 1, true, true));
+    }
+
+    @Test public void musicVideoBlocksSlidingOnceTheImageStartsFadingOut() {
+        assertTrue(NowPlayingGesturePolicy.staticCover(1, .99f, 0, 1, false, true));
+        assertFalse(NowPlayingGesturePolicy.staticCover(1, .98f, 0, .06f, false, true));
+        assertFalse(NowPlayingGesturePolicy.staticCover(1, 0, 0, 1, false, true));
     }
 
     @Test public void upperArtworkAllowsTracksButNotUpwardSwipes() {

@@ -12,7 +12,7 @@ final class NowPlayingGesturePolicy {
     private final float distance;
     private final float flickDistance;
     private final float flickVelocity;
-    private float startX, startY;
+    private float startX, startY, lockX;
     private long startTime;
     private boolean tracks, disarmed;
     private Action upward, locked = Action.NONE;
@@ -49,10 +49,37 @@ final class NowPlayingGesturePolicy {
     boolean claimed() { return locked != Action.NONE; }
     boolean pending() { return !disarmed && !claimed(); }
 
+    // Physical left/right follows the finger even in RTL layouts.
+    int trackDirection() { return locked == Action.NEXT ? -1 : locked == Action.PREVIOUS ? 1 : 0; }
+
+    float dragOffset(float x, int width) {
+        if (disarmed || width <= 0) return 0;
+        int sign = trackDirection();
+        float travel = Math.max(0, sign * (x - lockX));
+        return sign * travel / (1f + travel / (.22f * width));
+    }
+
+    static float dragAlpha(float offset, int width) {
+        return width <= 0 ? 1f : 1f - Math.min(.15f, Math.abs(offset) / width * .7f);
+    }
+
+    static boolean staticCover(float card, float image, float motion, float video,
+                               boolean fullscreenGone, boolean videoTextureBound) {
+        // The static image can fully cover an opaque video surface. Match ImmersivePolicy.media.
+        boolean squareMotion = fullscreenGone && videoTextureBound;
+        boolean musicVideo = video > .05f && image < .99f;
+        return card >= .99f && image > .05f && motion <= .05f && !squareMotion && !musicVideo;
+    }
+
+    float exitOffset(int width) { return trackDirection() * .32f * width; }
+    float enterOffset(int width) { return -trackDirection() * .24f * width; }
+
     // Keep consuming a claimed stream after interruption. Its native target already received CANCEL.
     void checkInput(boolean singleTouch, boolean canceled, boolean flagged) {
-        if (!singleTouch || canceled || flagged) disarmed = true;
+        if (!singleTouch || canceled || flagged) cancel();
     }
+
+    void cancel() { disarmed = true; }
 
     private Action direction(float dx, float dy) {
         if (Math.abs(dx) >= 1.5f * Math.abs(dy) && tracks) return dx < 0 ? Action.NEXT : Action.PREVIOUS;
@@ -77,6 +104,7 @@ final class NowPlayingGesturePolicy {
             return false;
         }
         locked = action;
+        lockX = x;
         return true;
     }
 

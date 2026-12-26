@@ -1,5 +1,6 @@
 package app.voidhack.extension.applemusic.gestures;
 
+import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.content.SharedPreferences;
 import android.graphics.Insets;
@@ -24,7 +25,7 @@ import java.util.HashMap;
 import java.util.WeakHashMap;
 import java.util.function.Predicate;
 
-public final class NowPlayingGestures {
+public final class NowPlayingGestures implements View.OnAttachStateChangeListener {
     private static final String[] EXCLUDED = {
             "seek_bar_controls", "progress", "live_radio_container", "voidhack_landscape_lyrics",
             "lyrics_main_content", "queue_main_content", "vocal_ctrl", "vocal_ctrl_drag_limits",
@@ -34,11 +35,15 @@ public final class NowPlayingGestures {
     private static final WeakHashMap<Activity, NowPlayingGestures> active = new WeakHashMap<>();
 
     private final WeakReference<View> song;
+    private final WeakReference<Activity> owner;
     private final NowPlayingGesturePolicy policy;
-    private boolean sendingCancel;
+    private TrackSwipeMotion motion;
+    private boolean sendingCancel, released;
 
-    private NowPlayingGestures(View page, MotionEvent event, SharedPreferences prefs, boolean allowUp) {
+    private NowPlayingGestures(Activity activity, View page, MotionEvent event, SharedPreferences prefs, boolean allowUp) {
+        owner = new WeakReference<>(activity);
         song = new WeakReference<>(page);
+        page.addOnAttachStateChangeListener(this);
         policy = new NowPlayingGesturePolicy(ViewConfiguration.get(page.getContext()).getScaledTouchSlop(),
                 page.getResources().getDisplayMetrics().density, ViewConfiguration.getLongPressTimeout());
         policy.start(event.getX(), event.getY(), event.getEventTime(),
@@ -47,8 +52,26 @@ public final class NowPlayingGestures {
     }
 
     public static void clear(Activity activity) {
-        active.remove(activity);
+        NowPlayingGestures current = active.get(activity);
+        if (current != null) current.finish(activity, false);
     }
+
+    public static void cancelForChrome(Activity activity, View page) {
+        NowPlayingGestures current = active.get(activity);
+        if (current == null || current.song.get() != page) return;
+        current.policy.cancel();
+        if (current.motion != null) current.motion.stop(false);
+    }
+
+    private void finish(Activity activity, boolean commit) {
+        if (!active.remove(activity, this)) return;
+        View page = song.get();
+        if (page != null) page.removeOnAttachStateChangeListener(this);
+        if (motion != null) motion.stop(commit);
+    }
+
+    @Override public void onViewAttachedToWindow(View view) {}
+    @Override public void onViewDetachedFromWindow(View view) { finish(owner.get(), false); }
 
     public static boolean onTouch(Activity activity, MotionEvent event) {
         int action = event.getActionMasked();
@@ -56,7 +79,8 @@ public final class NowPlayingGestures {
                 && action != MotionEvent.ACTION_POINTER_DOWN;
         boolean flagged = (event.getFlags() & MotionEvent.FLAG_CANCELED) != 0;
         if (action == MotionEvent.ACTION_DOWN) {
-            clear(activity);
+            NowPlayingGestures prior = active.get(activity);
+            if (prior != null) prior.finish(activity, single && !flagged);
             if (!single || flagged) return false;
             NowPlayingGestures gesture = start(activity, event);
             if (gesture != null) active.put(activity, gesture);
@@ -67,32 +91,55 @@ public final class NowPlayingGestures {
         if (current == null || current.sendingCancel) return false;
         NowPlayingGesturePolicy policy = current.policy;
         policy.checkInput(single, action == MotionEvent.ACTION_CANCEL, flagged);
-        if (action == MotionEvent.ACTION_CANCEL) {
-            clear(activity);
+        if (!single || flagged || action == MotionEvent.ACTION_CANCEL) {
+            if (action == MotionEvent.ACTION_CANCEL || action == MotionEvent.ACTION_UP) current.finish(activity, false);
+            else if (current.motion != null) current.motion.stop(false);
             return policy.claimed();
         }
+        if (current.released) return false;
         boolean release = action == MotionEvent.ACTION_UP;
-        if (!release && (action != MotionEvent.ACTION_MOVE || !policy.pending())) return policy.claimed();
+        if (!release && (action != MotionEvent.ACTION_MOVE || !policy.pending())) {
+            if (action == MotionEvent.ACTION_MOVE && current.motion != null) current.motion.drag(event.getX());
+            return policy.claimed();
+        }
 
         boolean wasClaimed = policy.claimed();
         Predicate<Action> available = target -> current.button(activity, target) != null;
         for (int i = 0; i < event.getHistorySize() && policy.pending(); i++) {
             policy.move(event.getHistoricalX(i), event.getHistoricalY(i), event.getHistoricalEventTime(i), available);
         }
-        Action target = Action.NONE;
-        if (release) {
-            target = policy.release(event.getX(), event.getY(), event.getEventTime(), available);
-        } else if (policy.pending()) {
-            policy.move(event.getX(), event.getY(), event.getEventTime(), available);
-        }
+        if (!release && policy.pending()) policy.move(event.getX(), event.getY(), event.getEventTime(), available);
+        Action target = release ? policy.release(event.getX(), event.getY(), event.getEventTime(), available) : Action.NONE;
         // Keep the gesture registered until the reentrant CANCEL has reached the native target.
-        if (!wasClaimed && policy.claimed()) current.cancelNativeTouch(activity, event);
-        if (release) clear(activity);
-        if (target != Action.NONE) {
-            View button = current.button(activity, target);
-            if (button != null) button.performClick();
+        if (!wasClaimed && policy.claimed()) {
+            current.cancelNativeTouch(activity, event);
+            View page = current.song.get();
+            if (active.get(activity) != current || page == null || !page.isAttachedToWindow()) return true;
+            if (policy.trackDirection() != 0 && ValueAnimator.areAnimatorsEnabled()
+                    && !ImmersivePlayerController.ownsChrome(page)) {
+                current.motion = new TrackSwipeMotion(page, policy, () -> {
+                    current.motion = null;
+                    if (current.released) current.finish(activity, false);
+                    else current.policy.cancel();
+                });
+                if (!release) current.motion.drag(event.getX());
+            }
+        }
+        if (release) {
+            current.released = true;
+            if (current.motion != null) {
+                current.motion.release(target == Action.NONE ? null : () -> current.click(activity, target));
+            } else {
+                current.finish(activity, false);
+                if (target != Action.NONE) current.click(activity, target);
+            }
         }
         return policy.claimed();
+    }
+
+    private boolean click(Activity activity, Action target) {
+        View button = button(activity, target);
+        return button != null && button.isAttachedToWindow() && button.performClick();
     }
 
     private void cancelNativeTouch(Activity activity, MotionEvent event) {
@@ -115,13 +162,13 @@ public final class NowPlayingGestures {
                 root.getResources().getIdentifier(key, "id", root.getContext().getPackageName()));
     }
 
-    private static View find(View root, String name) {
+    static View find(View root, String name) {
         if (root == null) return null;
         int key = id(root, name);
         return key == 0 ? null : root.findViewById(key);
     }
 
-    private static float opacity(View view) {
+    static float opacity(View view) {
         return view.getAlpha() * (Build.VERSION.SDK_INT >= 29 ? view.getTransitionAlpha() : 1f);
     }
 
@@ -149,7 +196,7 @@ public final class NowPlayingGestures {
     private static View visibleControls(View page) {
         View controls = find(page, "player_controls");
         if (controls == null || !controls.isShown() || opacity(controls) <= .01f
-                || ImmersivePlayerController.hidesChrome(controls)) return null;
+                || ImmersivePlayerController.ownsChrome(page)) return null;
         return controls;
     }
 
@@ -211,7 +258,7 @@ public final class NowPlayingGestures {
         int centerY = hit.centerY();
         if (excluded(page, (int) x, (int) y, hit) || !controls.getGlobalVisibleRect(hit)) return null;
         boolean allowUp = NowPlayingGesturePolicy.inUpwardZone(y, centerY, hit.contains((int) x, (int) y));
-        return new NowPlayingGestures(page, event, PatchSettings.appearancePreferences(activity), allowUp);
+        return new NowPlayingGestures(activity, page, event, PatchSettings.appearancePreferences(activity), allowUp);
     }
 
     private static boolean excluded(View view, int x, int y, Rect hit) {

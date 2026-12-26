@@ -18,6 +18,7 @@ import android.view.accessibility.AccessibilityManager;
 import android.widget.ImageView;
 import android.widget.TextView;
 
+import app.voidhack.extension.applemusic.gestures.NowPlayingGestures;
 import app.voidhack.extension.applemusic.glass.PlayerCollapseDeadZone;
 
 import java.util.ArrayList;
@@ -445,6 +446,8 @@ public final class ImmersivePlayerController implements ViewTreeObserver.OnPreDr
         hidden = hide;
         if (animation != null) animation.cancel();
         if (hide && chrome.isEmpty()) {
+            // Restore swipe transforms before Chrome captures the native label alphas.
+            NowPlayingGestures.cancelForChrome(activity, song);
             float highestZ = 0;
             for (int i = 0; i < song.getChildCount(); i++) {
                 View child = song.getChildAt(i);
@@ -474,6 +477,10 @@ public final class ImmersivePlayerController implements ViewTreeObserver.OnPreDr
         if (view == null || !view.isShown() || !view.getGlobalVisibleRect(hit)) return false;
         song.getRootView().getLocationOnScreen(origin);
         return hit.contains((int)(rawX - origin[0]), (int)(rawY - origin[1]));
+    }
+
+    public static boolean ownsChrome(View song) {
+        return current != null && current.song == song && (current.hidden || !current.chrome.isEmpty());
     }
 
     public static boolean hidesChrome(View view) {
