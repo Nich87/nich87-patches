@@ -269,16 +269,35 @@ public final class PredictiveBack implements Application.ActivityLifecycleCallba
         }
     }
 
-    public static void opened(Object fragment, View page) {
-        if (!enabled() || fragment == null || page == null) return;
-        Context context = page.getContext();
+    private static Window windowOf(View view) {
+        Context context = view.getContext();
         while (context instanceof ContextWrapper && !(context instanceof Activity)) {
             context = ((ContextWrapper) context).getBaseContext();
         }
-        if (!(context instanceof Activity activity) || activity.isDestroyed()) return;
-        Window window = activity.getWindow();
-        histories.computeIfAbsent(window, ignored -> new History()).opened(window, fragment, page);
+        return context instanceof Activity activity && !activity.isDestroyed() ? activity.getWindow() : null;
     }
+
+    public static void opened(Object fragment, View page) {
+        if (!enabled() || fragment == null || page == null) return;
+        Window window = windowOf(page);
+        if (window != null) histories.computeIfAbsent(window, ignored -> new History()).opened(window, fragment, page);
+    }
+
+    public static boolean toolbarUp(View view, View.OnClickListener click) {
+        if (!enabled()) return false;
+        WeakReference<ActivityBack> ref = windows.get(windowOf(view));
+        ActivityBack back = ref == null ? null : ref.get();
+        // Bypass only while synchronously replaying the deferred toolbar click.
+        return back != null && !back.replaying && view.getRootView() == back.decor
+                && back.button(() -> click.onClick(view));
+    }
+
+    public static void composeUp(View view, Object controller) {
+        if (!toolbarUp(view, ignored -> navigateUp(controller))) navigateUp(controller);
+    }
+
+    // Bound to the same NavController.navigateUp() call as the Compose arrow.
+    private static void navigateUp(Object controller) {}
 
     // Each fragment needs a distinct preview key, even for consecutive playlists.
     private static final class Page {
@@ -355,7 +374,10 @@ public final class PredictiveBack implements Application.ActivityLifecycleCallba
             // Request the last presented frame before the new view draws. Never
             // intercept touches or render a second view hierarchy on the UI thread.
             View decor = window.peekDecorView();
-            if (decor == null || !decor.hasWindowFocus() || !decor.isHardwareAccelerated() || host.getRootView() != decor
+            // PopupWindow and bottom-sheet overlays can own focus while MainActivity stays resumed.
+            // PixelCopy targets the activity window surface, so focus is not a capture prerequisite.
+            if (!windows.containsKey(window) || decor == null || !decor.isAttachedToWindow()
+                    || !decor.isHardwareAccelerated() || host.getRootView() != decor
                     || !host.isAttachedToWindow() || host.getWidth() <= 0 || host.getHeight() <= 0
                     || (window.getAttributes().flags & WindowManager.LayoutParams.FLAG_SECURE) != 0) return;
             int[] location = new int[2];
@@ -434,6 +456,8 @@ public final class PredictiveBack implements Application.ActivityLifecycleCallba
         private WeakReference<View> playerRef = new WeakReference<>(null);
         private View moving;
         private boolean registered;
+        private boolean replaying;
+        private boolean disposed;
         private boolean vertical;
         private int direction;
         private float origin;
@@ -461,11 +485,12 @@ public final class PredictiveBack implements Application.ActivityLifecycleCallba
         }
 
         void dispose() {
+            disposed = true;
             decor.removeOnAttachStateChangeListener(this);
             ViewTreeObserver observer = decor.getViewTreeObserver();
             if (observer.isAlive()) observer.removeOnPreDrawListener(this);
-            register(false);
             cancelHandoff();
+            register(false);
             reset();
             playerRef.clear();
         }
@@ -569,15 +594,21 @@ public final class PredictiveBack implements Application.ActivityLifecycleCallba
 
         @Override public void onBackStarted(BackEvent event) {
             if (!registered || !gesture.start(history.generation)) return;
+            prepareSlide(event.getSwipeEdge());
+        }
+
+        private void prepareSlide(int edge) {
             cancelHandoff();
             clearMotion();
-            moving = target(true);
-            if (moving == null) return;
+            View target = target(true);
+            // Button presses leave Now Playing's native sheet collapse untouched.
+            if (target == null || (edge == BackPolicy.EDGE_NONE && target == playerRef.get())) return;
+            moving = target;
             moving.addOnAttachStateChangeListener(detached);
             vertical = moving == playerRef.get();
             origin = vertical ? moving.getTranslationY() : moving.getTranslationX();
             if (vertical || !(moving.getParent() instanceof ViewGroup parent)) return;
-            direction = direction(moving, event.getSwipeEdge());
+            direction = direction(moving, edge);
             host = parent;
             Preview frame = history.previews.get(history.pages.get(moving));
             if (frame != null && canSlide(frame)) {
@@ -681,23 +712,32 @@ public final class PredictiveBack implements Application.ActivityLifecycleCallba
             else clearMotion();
         }
 
+        private boolean button(Runnable action) {
+            if (gesture.closing()) return true;
+            if (!gesture.idle()) return false;
+            prepareSlide(BackPolicy.EDGE_NONE);
+            if (!gesture.beginButton(history.generation, host != null && validTarget())) {
+                clearMotion();
+                return false;
+            }
+            animate(1f, () -> dispatch(action));
+            return true;
+        }
+
         @Override public void onBackInvoked() {
             if (!registered || gesture.closing()) return;
-            if (gesture.idle()) {
-                cancelHandoff();
-                clearMotion();
-            }
+            if (gesture.idle() && button(null)) return;
             if (!gesture.beginClose(history.generation)) {
                 reset();
                 return;
             }
             if (host != null && !backdropReady()) clearPreview();
-            if (host == null || !validTarget()) dispatch();
-            else animate(1f, this::dispatch);
+            if (host == null || !validTarget()) dispatch(null);
+            else animate(1f, () -> dispatch(null));
         }
 
         @SuppressWarnings("deprecation")
-        private void dispatch() {
+        private void dispatch(Runnable action) {
             // Search may have opened during the gesture or its completion animation.
             // Only the original page may fall back to native Back.
             boolean valid = validTarget();
@@ -714,9 +754,24 @@ public final class PredictiveBack implements Application.ActivityLifecycleCallba
             int startTop = sheet == null ? 0 : sheet.getTop();
             if (host != null && !backdropReady()) clearPreview();
             if (host != null) finishSlide();
-            register(false);
-            owner.onBackPressed();
-            gesture.reset();
+            boolean systemBack = action == null;
+            if (systemBack) register(false);
+            replaying = true;
+            try {
+                if (systemBack) owner.onBackPressed();
+                else action.run();
+            } finally {
+                replaying = false;
+                if (handoff != null) {
+                    // Absorb repeated Back button/arrow input until the cover handoff finishes.
+                    gesture.beginHandoff();
+                    if (!disposed && decor.isAttachedToWindow() && !owner.isFinishing() && !owner.isDestroyed()) {
+                        register(true);
+                    }
+                } else {
+                    gesture.reset();
+                }
+            }
             if (offset > 0f && moving == sheet && sheet.isAttachedToWindow()) {
                 followSheet(sheet, startTop, offset);
             } else clearMotion();
@@ -844,6 +899,7 @@ public final class PredictiveBack implements Application.ActivityLifecycleCallba
             private void finish() {
                 if (handoff != this) return;
                 handoff = null;
+                gesture.endHandoff();
                 parent.removeCallbacks(timeout);
                 parent.removeOnAttachStateChangeListener(this);
                 if (observer.isAlive()) observer.removeOnPreDrawListener(this);
@@ -855,6 +911,10 @@ public final class PredictiveBack implements Application.ActivityLifecycleCallba
                 outgoing.restore();
                 if (cover != null) parent.getOverlay().remove(cover);
                 history.overlayRemoved(decor);
+                if (!disposed && decor.isAttachedToWindow() && !owner.isFinishing() && !owner.isDestroyed()
+                        && gesture.idle()) {
+                    register(target(false) != null);
+                }
             }
         }
 

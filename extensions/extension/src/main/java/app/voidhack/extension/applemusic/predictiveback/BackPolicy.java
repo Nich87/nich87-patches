@@ -54,7 +54,19 @@ final class BackPolicy {
             MUSIC + "settings2.fragment.SettingsFragment",
             MUSIC + "settings2.fragment.AccountSettingsFragment",
             MUSIC + "settings2.fragment.AudioQualitySettingsFragment",
-            MUSIC + "settings2.fragment.CellularDataSettingsFragment");
+            MUSIC + "settings2.fragment.CellularDataSettingsFragment",
+            MUSIC + "settings2.fragment.AudioQualityOptionsSettingsFragment",
+            MUSIC + "settings2.fragment.CrossfadeSettingsFragment",
+            MUSIC + "settings2.fragment.MotionSettingsFragment",
+            MUSIC + "settings2.fragment.NotificationsSettingsFragment",
+            MUSIC + "settings2.fragment.SDKLinkedAppsSettingsFragment",
+            MUSIC + "settings2.fragment.ListPreferenceFragment",
+            MUSIC + "settings2.fragment.DiagnosticsFragment",
+            MUSIC + "settings2.fragment.InternalDebugSettingsFragment",
+            MUSIC + "settings2.fragment.AccountSettingsSubscriptionFragment",
+            MUSIC + "settings.fragment.DolbyAtmosSettingsFragment",
+            MUSIC + "settings.fragment.KaraokeSettingsFragment",
+            MUSIC + "settings.fragment.UserDebugSettingsFragment");
 
     // The shared base hook also sees editors and settings pages that consume Back.
     static boolean supportsPage(String type) {
@@ -173,12 +185,12 @@ final class BackPolicy {
 
     /** A cancelled target must consume its pending invocation without popping a new page. */
     static final class Gesture {
-        private enum State { IDLE, TRACKING, INVALID, CLOSING, DISPATCHED }
+        private enum State { IDLE, TRACKING, INVALID, CLOSING, DISPATCHED, HANDOFF }
         private State state = State.IDLE;
         private int generation;
 
         boolean closing() {
-            return state == State.CLOSING || state == State.DISPATCHED;
+            return state == State.CLOSING || state == State.DISPATCHED || state == State.HANDOFF;
         }
 
         boolean idle() {
@@ -200,6 +212,10 @@ final class BackPolicy {
             state = state == State.TRACKING ? State.INVALID : State.IDLE;
         }
 
+        boolean beginButton(int current, boolean backdropReady) {
+            return idle() && backdropReady && beginClose(current);
+        }
+
         boolean beginClose(int current) {
             if (state == State.IDLE) generation = current; // Invocation without progress.
             else if (!tracking() || generation != current) return false;
@@ -211,6 +227,14 @@ final class BackPolicy {
             if (state != State.CLOSING || generation != current || !validTarget) return false;
             state = State.DISPATCHED;
             return true;
+        }
+
+        void beginHandoff() {
+            state = State.HANDOFF;
+        }
+
+        void endHandoff() {
+            if (state == State.HANDOFF) state = State.IDLE;
         }
 
         void reset() {

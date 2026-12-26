@@ -43,6 +43,43 @@ public class BackPolicyTest {
         }
     }
 
+    @Test public void buttonSlidesFromRestToTheLayoutEndAndDispatchesOnce() {
+        for (boolean rtl : new boolean[]{false, true}) {
+            BackPolicy.Gesture gesture = new BackPolicy.Gesture();
+            assertTrue(gesture.beginButton(7, true));
+            int direction = BackPolicy.direction(BackPolicy.EDGE_NONE, rtl);
+            assertEquals(0f, BackPolicy.slide(1080, direction, 0f), 0f);
+            assertEquals(rtl ? -1080f : 1080f, BackPolicy.slide(1080, direction, 1f), 0f);
+            assertTrue(gesture.closing());
+            assertFalse(gesture.beginButton(7, true));
+            assertFalse(gesture.beginClose(7));
+            assertFalse(gesture.start(7));
+            assertTrue(gesture.claimDispatch(7, true));
+            assertFalse(gesture.beginButton(7, true));
+            assertFalse(gesture.claimDispatch(7, true));
+        }
+    }
+
+    @Test public void buttonCannotPopAReplacementOrDetachedPage() {
+        BackPolicy.Gesture gesture = new BackPolicy.Gesture();
+        assertTrue(gesture.beginButton(1, true));
+        gesture.invalidate();
+        assertFalse(gesture.claimDispatch(1, true));
+        assertTrue(gesture.beginButton(2, true));
+        assertFalse(gesture.claimDispatch(3, true));
+        assertFalse(gesture.claimDispatch(2, false));
+    }
+
+    @Test public void missingButtonPreviewLeavesNativeBackAvailable() {
+        BackPolicy.Gesture gesture = new BackPolicy.Gesture();
+        assertFalse(gesture.beginButton(1, BackPolicy.canSlide(0, 0, 1080, 2400, false)));
+        assertTrue(gesture.idle());
+        assertTrue(gesture.beginClose(1));
+        assertTrue(gesture.claimDispatch(1, true));
+        gesture.reset();
+        assertTrue(gesture.beginButton(2, BackPolicy.canSlide(0, 0, 1080, 2400, true)));
+    }
+
     @Test public void horizontalExitRequiresUsableFrameOrVerifiedLivePage() {
         assertFalse(BackPolicy.canSlide(0, 0, 1080, 2400, false));
         assertFalse(BackPolicy.canSlide(540, 0, 1080, 2400, false));
@@ -211,10 +248,21 @@ public class BackPolicyTest {
         assertTrue(BackPolicy.supportsPage(music + "collection2.fragment.AlbumPageFragment"));
         assertTrue(BackPolicy.supportsPage(music + "settings2.fragment.SettingsFragment"));
         assertTrue(BackPolicy.supportsPage(music + "settings2.fragment.AudioQualitySettingsFragment"));
+        for (String name : new String[]{"AudioQualityOptionsSettingsFragment", "CrossfadeSettingsFragment",
+                "MotionSettingsFragment", "NotificationsSettingsFragment", "SDKLinkedAppsSettingsFragment",
+                "ListPreferenceFragment", "DiagnosticsFragment", "InternalDebugSettingsFragment",
+                "AccountSettingsSubscriptionFragment"}) {
+            assertTrue(BackPolicy.supportsPage(music + "settings2.fragment." + name));
+        }
+        for (String name : new String[]{"DolbyAtmosSettingsFragment", "KaraokeSettingsFragment",
+                "UserDebugSettingsFragment"}) {
+            assertTrue(BackPolicy.supportsPage(music + "settings.fragment." + name));
+        }
         for (String name : new String[]{"DownloadedMusicFragment", "RestrictionsSettingsFragment",
                 "DownloadLocationSettingsFragment", "UnknownSettingsFragment"}) {
             assertFalse(BackPolicy.supportsPage(music + "settings2.fragment." + name));
         }
+        assertFalse(BackPolicy.supportsPage(music + "settings.fragment.SettingsDetailWebviewFragment"));
         for (String name : new String[]{"PlaylistEditFragment", "PlaylistEditCoverFragment",
                 "NewPlaylistFragment", "AddMusicPickerSheetFragment"}) {
             assertFalse(BackPolicy.supportsPage(music + "collection.mediaapi.fragment." + name));
@@ -276,6 +324,22 @@ public class BackPolicyTest {
         assertEquals(60f, handoff.step(2, 60, 32), 0f);
         assertEquals(0f, handoff.step(2, 59, 48), 0f);
         assertEquals(0f, handoff.step(2, 61, 64), 0f);
+    }
+
+    @Test public void handoffAbsorbsRepeatedButtonsAndGesturesUntilCompletion() {
+        BackPolicy.Gesture gesture = new BackPolicy.Gesture();
+        assertTrue(gesture.beginButton(10, true));
+        assertTrue(gesture.claimDispatch(10, true));
+        gesture.beginHandoff();
+        assertTrue(gesture.closing());
+        assertFalse(gesture.idle());
+        assertFalse(gesture.beginButton(11, true));
+        assertFalse(gesture.beginClose(11));
+        assertFalse(gesture.start(11));
+        gesture.endHandoff();
+        assertFalse(gesture.closing());
+        assertTrue(gesture.idle());
+        assertTrue(gesture.beginButton(11, true));
     }
 
     @Test public void playerReleasesAfterConsecutiveStallsOrTimeoutEvenWhileMoving() {
