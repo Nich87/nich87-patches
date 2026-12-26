@@ -7,6 +7,7 @@ import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.view.Gravity;
@@ -15,6 +16,8 @@ import android.view.Window;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.LinearLayout;
+
+import app.voidhack.extension.applemusic.predictiveback.PredictiveBack;
 
 /**
  * Compact native action sheet shown when long-pressing a shareable timed lyric line
@@ -63,6 +66,11 @@ final class LyricsEditSheet {
             background.setCornerRadii(new float[]{radius, radius, radius, radius, 0, 0, 0, 0});
             window.setBackgroundDrawable(background);
         }
+        if (PredictiveBack.enabled()) {
+            Drawable background = window.getDecorView().getBackground();
+            PredictiveBack.prepare(dialog);
+            root.setBackground(background);
+        }
         int animations = LrclibStrings.id(context, "style", "AppTheme.DialogFlowDialog.WindowAnimations");
         if (animations != 0) window.setWindowAnimations(animations);
         window.setGravity(Gravity.BOTTOM);
@@ -83,6 +91,7 @@ final class LyricsEditSheet {
     private void addChoice(String label, int color, Runnable action) {
         Button row = action(label, color, false);
         row.setOnClickListener(view -> {
+            PredictiveBack.cancel(dialog);
             dialog.dismiss();
             action.run();
         });
@@ -115,6 +124,7 @@ final class LyricsEditSheet {
     private void show() {
         root.requestFocus();
         dialog.show();
+        PredictiveBack.attachSheet(dialog, root);
         Window window = dialog.getWindow();
         if (window != null) window.setLayout(-1, -2);
     }

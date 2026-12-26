@@ -45,6 +45,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import app.voidhack.extension.applemusic.appearance.MaterialYouAccent;
+import app.voidhack.extension.applemusic.predictiveback.PredictiveBack;
 
 import java.lang.ref.WeakReference;
 import java.util.List;
@@ -639,6 +640,7 @@ final class AudioQualitySheet {
         currentDialog = new WeakReference<>(dialog);
         AudioQualityMonitor.addLiveListener(activity, liveRefresh);
         dialog.show();
+        PredictiveBack.attachSheet(dialog, sheet, () -> !dismissing, this::dismissAnimated);
         if (window != null) {
             window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
         }
@@ -661,6 +663,7 @@ final class AudioQualitySheet {
     private void dismissAnimated() {
         if (dismissing) return;
         dismissing = true;
+        PredictiveBack.cancel(dialog);
         AudioQualityMonitor.removeLiveListener(liveRefresh);
         float targetY = Math.max(sheet.getHeight(), dp(260));
         scrim.animate()
@@ -1695,6 +1698,7 @@ final class AudioQualitySheet {
         final float[] downY = {0f};
         final boolean[] dragging = {false};
         handle.setOnTouchListener((v, event) -> {
+            if (dismissing) return true;
             switch (event.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
                     downY[0] = event.getRawY();
@@ -1702,7 +1706,10 @@ final class AudioQualitySheet {
                     return true;
                 case MotionEvent.ACTION_MOVE:
                     float dy = event.getRawY() - downY[0];
-                    if (dy > touchSlop) dragging[0] = true;
+                    if (!dragging[0] && dy > touchSlop) {
+                        PredictiveBack.cancel(dialog);
+                        dragging[0] = true;
+                    }
                     if (dragging[0]) {
                         float clamped = Math.max(0f, dy);
                         sheet.setTranslationY(clamped);

@@ -39,6 +39,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import app.voidhack.extension.applemusic.appearance.MaterialYouAccent;
+import app.voidhack.extension.applemusic.predictiveback.PredictiveBack;
 
 import java.lang.ref.WeakReference;
 import java.util.Locale;
@@ -557,6 +558,7 @@ final class ReplayStyleSheet {
         }
         currentDialog = new WeakReference<>(dialog);
         dialog.show();
+        PredictiveBack.attachSheet(dialog, sheet, () -> !dismissing, () -> dismissAnimated(null));
         if (window != null) {
             window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
         }
@@ -581,6 +583,7 @@ final class ReplayStyleSheet {
             return;
         }
         dismissing = true;
+        PredictiveBack.cancel(dialog);
         float targetY = Math.max(sheet.getHeight(), dp(280));
         scrim.animate()
                 .alpha(0f)
@@ -613,6 +616,7 @@ final class ReplayStyleSheet {
         final float[] downY = {0f};
         final boolean[] dragging = {false};
         handle.setOnTouchListener((v, event) -> {
+            if (dismissing) return true;
             switch (event.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
                     downY[0] = event.getRawY();
@@ -620,7 +624,8 @@ final class ReplayStyleSheet {
                     return true;
                 case MotionEvent.ACTION_MOVE:
                     float dy = event.getRawY() - downY[0];
-                    if (dy > touchSlop) {
+                    if (!dragging[0] && dy > touchSlop) {
+                        PredictiveBack.cancel(dialog);
                         dragging[0] = true;
                     }
                     if (dragging[0]) {

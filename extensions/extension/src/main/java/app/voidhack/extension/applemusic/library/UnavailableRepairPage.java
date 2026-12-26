@@ -44,6 +44,7 @@ import android.widget.Switch;
 import android.widget.TextView;
 
 import app.voidhack.extension.applemusic.appearance.MaterialYouAccent;
+import app.voidhack.extension.applemusic.predictiveback.PredictiveBack;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
@@ -77,9 +78,10 @@ final class UnavailableRepairPage {
     private final int background, primary, secondary, accent, fill, separator;
     private final Typeface regular, semibold;
     private TextView progress;
+    private boolean busy;
     private volatile boolean dismissed;
 
-    UnavailableRepairPage(Activity activity, String title, Runnable back) {
+    UnavailableRepairPage(Activity activity, String title, boolean previewBack, Runnable back) {
         this.activity = activity;
         background = color("background_color");
         primary = color("label_color");
@@ -117,7 +119,7 @@ final class UnavailableRepairPage {
         close.setImageTintList(ColorStateList.valueOf(accent));
         close.setBackground(ripple(null));
         close.setContentDescription(label("back"));
-        close.setOnClickListener(view -> back.run());
+        close.setOnClickListener(view -> PredictiveBack.close(dialog, back));
         toolbar.addView(close, new FrameLayout.LayoutParams(dp(52), -1, Gravity.START));
         root.addView(toolbar, new LinearLayout.LayoutParams(-1, dp(52)));
         root.addView(line(), new LinearLayout.LayoutParams(-1, 1));
@@ -134,8 +136,10 @@ final class UnavailableRepairPage {
                 | WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
         window.setStatusBarColor(Color.TRANSPARENT);
         window.setNavigationBarColor(background);
+        if (previewBack) PredictiveBack.prepare(dialog);
         dialog.show();
         window.setLayout(-1, -1);
+        if (previewBack) PredictiveBack.attach(dialog, root, () -> !busy);
         boolean light = Color.luminance(background) > 0.5;
         window.getInsetsController().setSystemBarsAppearance(light
                         ? WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS : 0,
@@ -159,6 +163,7 @@ final class UnavailableRepairPage {
     }
 
     void progress(String message, Runnable stop) {
+        busy = true;
         dialog.setCancelable(false);
         LinearLayout content = new LinearLayout(activity);
         content.setOrientation(LinearLayout.VERTICAL);
