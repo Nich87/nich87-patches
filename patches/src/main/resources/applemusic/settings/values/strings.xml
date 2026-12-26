@@ -2,6 +2,8 @@
     <string name="voidhack_settings_back">Back</string>
     <string name="voidhack_settings_appearance">Appearance and controls</string>
     <string name="voidhack_settings_glass">Liquid Glass</string>
+    <string name="voidhack_settings_tempo_key">Show tempo and key</string>
+    <string name="voidhack_settings_tempo_key_description">Show BPM and musical key below the audio quality badge in Now Playing.</string>
     <string name="voidhack_settings_minimize_bottom_bar">Minimize bottom bar on scroll</string>
     <string name="voidhack_settings_minimize_bottom_bar_summary">Scroll down to fit the tabs and mini-player in one row. Scroll up to expand.</string>
     <string name="voidhack_settings_minimized_left_tab">Left button when minimized</string>

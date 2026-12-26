@@ -2,6 +2,8 @@
     <string name="voidhack_settings_back">戻る</string>
     <string name="voidhack_settings_appearance">外観と操作</string>
     <string name="voidhack_settings_glass">Liquid Glass</string>
+    <string name="voidhack_settings_tempo_key">曲のテンポとキーを表示</string>
+    <string name="voidhack_settings_tempo_key_description">再生中の画面で、音質バッジの下にBPMとキーを表示します。</string>
     <string name="voidhack_settings_minimize_bottom_bar">スクロール時に下部バーを縮小</string>
     <string name="voidhack_settings_minimize_bottom_bar_summary">下にスクロールするとタブとミニプレーヤーが1行にまとまり、上にスクロールすると元に戻ります。</string>
     <string name="voidhack_settings_minimized_left_tab">縮小時の左端ボタン</string>

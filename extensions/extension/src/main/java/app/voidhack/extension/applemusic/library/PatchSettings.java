@@ -14,6 +14,7 @@ import android.widget.LinearLayout;
 import android.widget.Switch;
 import android.widget.Toast;
 
+import app.voidhack.extension.applemusic.analysis.TempoKeyController;
 import app.voidhack.extension.applemusic.appearance.SettingsPage;
 import app.voidhack.extension.applemusic.font.FontController;
 import app.voidhack.extension.applemusic.glass.GlassSettings;
@@ -42,6 +43,7 @@ public final class PatchSettings {
     static boolean navigation() { return false; }
     static boolean liquidGlass() { return false; }
     static boolean minimizeBottomBar() { return false; }
+    static boolean tempoKey() { return false; }
     static boolean immersive() { return false; }
     static boolean lyrics() { return false; }
     static boolean sing() { return false; }
@@ -90,7 +92,7 @@ public final class PatchSettings {
     }
 
     private static boolean hasAppearance(Context context) {
-        return customFont() || navigation() || hasGlass() || hasBottomBarMinimizer(context) || immersive();
+        return customFont() || navigation() || hasGlass() || hasBottomBarMinimizer(context) || immersive() || tempoKey();
     }
 
     private static boolean hasBottomBarMinimizer(Context context) {
@@ -209,6 +211,13 @@ public final class PatchSettings {
                         });
                 ((View) control.getParent()).setPadding(0, dp(10), 0, dp(10));
                 if (enabled) MenuSettings.addMinimizedLeftTabRow(this, group, refresh);
+            }
+            if (tempoKey()) {
+                separateRows(group);
+                Switch control = addSwitchRow(group, label(activity, "tempo_key"),
+                        label(activity, "tempo_key_description"), TempoKeyController.enabled(activity),
+                        checked -> TempoKeyController.setEnabled(activity, checked));
+                ((View) control.getParent()).setPadding(0, dp(10), 0, dp(10));
             }
             if (immersive()) {
                 addActionRow(group, ImmersiveSettings.settingsTitle(activity), ImmersiveSettings.summary(activity),
