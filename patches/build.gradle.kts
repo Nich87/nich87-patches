@@ -30,7 +30,6 @@ dependencies {
     compileOnly(libs.gson)
     patchListGeneratorClasspath(libs.gson)
     testImplementation(libs.junit)
-    testImplementation(libs.json)
     add(kuromojiNotices.name, libs.kuromoji.ipadic)
 
     val onnxRuntime = libs.onnxruntime.android.get()
@@ -180,69 +179,6 @@ sourceSets["main"].resources.srcDir(
         flags = listOf("-O3", "-ffp-contract=off"),
     ),
 )
-
-sourceSets["test"].java.srcDir(project(":extensions:extension").file("src/test/java"))
-tasks.named<JavaCompile>("compileTestJava") {
-    options.release.set(11)
-    source(project(":extensions:extension").fileTree("src/main/java/app/voidhack/extension/applemusic") {
-        include("analysis/TempoKeyPolicy.java", "analysis/TempoKeyText.java", "library/AppleAudioAnalysis.java")
-        include("gestures/NowPlayingGesturePolicy.java")
-        include("playback/BackgroundPlaybackPolicy.java")
-        include("predictiveback/BackPolicy.java")
-        include("discord/DiscordActivity.java", "discord/DiscordArtwork.java", "discord/DiscordArtworkCache.java",
-            "library/DiscordStorefront.java", "recommendations/DiscordLookup.java")
-    })
-    source(project(":extensions:extension").fileTree("src/main/java/app/voidhack/extension/applemusic/recommendations") {
-        include("RecommendationEngine.java", "RecommendationHttp.java", "AppleMusicSearch.java",
-            "ListeningProfile.java", "SongFeed.java", "SongCache.java", "RecommendationFeedback.java")
-    })
-    source(project(":extensions:extension").file("src/main/java/app/voidhack/extension/applemusic/menus/BottomBarMinimizePolicy.java"))
-    source(project(":extensions:extension").fileTree("src/main/java/app/voidhack/extension/applemusic/glass") {
-        include("GlassSpring.java", "GlassPlayerGesture.java", "GlassPlayerMorph.java", "GlassTabletPolicy.java",
-            "GlassAppearance.java", "CompactBarLayout.java", "GlassPyramidLayout.java")
-    })
-    source(project(":extensions:extension").fileTree("src/main/java/app/voidhack/extension/applemusic/library") {
-        include("PlaylistSelection.java", "LicenseDocument.java", "LibraryBackup.java", "LibraryImportPlan.java", "LibraryFailure.java", "DaapCodec.java",
-            "LibraryDaap.java", "MusicReflection.java", "MusicLibrary.java", "MetadataField.java", "MetadataCatalog.java", "LibraryMetadata.java",
-            "UnavailableModels.java", "UnavailableMatcher.java", "UnavailableCatalog.java", "RecentPlayback.java",
-            "SmartRules.java", "SmartPlaylistDraft.java", "SmartPlaylist.java", "SmartPlaylistPinPolicy.java",
-            "SmartPlaylistDownloadPolicy.java", "SmartPlaylistBackupArchive.java", "SmartPlaylistCollage.java",
-            "SmartPlaylistCoverPalette.java", "SmartPlaylistExample.java", "SmartPlaylistQueue.java", "SmartPlaylistLibrary.java")
-    })
-    source(project(":extensions:extension").fileTree("src/main/java/app/voidhack/extension/applemusic/lyrics") {
-        include("LrclibModels.java", "LrclibMatcher.java", "TrackPickerModel.java", "PlaybackTrackReader.java", "LrclibParser.java", "LrclibApiClient.java",
-            "LocalLrcParser.java", "LocalLrcMatcher.java", "LocalTtmlLyrics.java", "LyricsLrcExporter.java",
-            "OfficialLyricsTtml.java", "LyricsEditTtml.java", "LyricsEditorModel.java", "LyricsInterludes.java",
-            "LyricsFeatures.java", "ExternalLyricsPolicy.java", "LyricsBlurPolicy.java", "TimedPronunciation.java", "LyricsScrollHost.java",
-            "LyricsScrollSyncPolicy.java", "LyricsPillVisibilityPolicy.java", "LyricsFrameRatePolicy.java")
-    })
-    source(project(":extensions:extension").file("src/main/java/app/voidhack/extension/applemusic/immersive/ImmersivePolicy.java"))
-    source(project(":extensions:extension").fileTree("src/main/java/app/voidhack/extension/applemusic/tablet") {
-        include("SplitControlsPolicy.java")
-    })
-    source(project(":extensions:extension").fileTree("src/main/java/app/voidhack/extension/applemusic/font") {
-        include("FontInspector.java")
-    })
-    source(project(":extensions:extension").fileTree("src/main/java/app/voidhack/extension/applemusic/playlist") {
-        include("ClassicPlaylistArtwork.java")
-    })
-    source(project(":extensions:extension").fileTree("src/main/java/app/voidhack/extension/applemusic/replay") {
-        include("ReplayBundleRewriter.java")
-    })
-    source(project(":extensions:extension").fileTree("src/main/java/app/voidhack/extension/applemusic/quality") {
-        include("AudioQualityModels.java", "PlaybackQualityPolicy.java", "PlaybackBadge.java", "UsbAudioDescriptorParser.java", "Uac2Clock.java", "UsbDirectLifecyclePolicy.java")
-    })
-    source(project(":extensions:extension").fileTree("src/main/java/app/voidhack/extension/twitter/spaces/mute") {
-        include("SpaceLocalMuteLogic.java")
-    })
-    source(project(":extensions:extension").fileTree("src/main/java/app/voidhack/extension/discord/translation") {
-        include("TranslationClient.java")
-    })
-    source(project(":extensions:sing-runtime").fileTree("src/main/java/app/voidhack/extension/applemusic/sing") {
-        include("SingBackendPolicy.java", "StereoResampler.java", "MdxSpectrum.java", "MultichannelMixer.java",
-            "SingModelFiles.java", "SingPanelState.java")
-    })
-}
 
 tasks {
     register<JavaExec>("generatePatchesList") {

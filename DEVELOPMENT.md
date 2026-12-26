@@ -884,13 +884,11 @@ in the app's private preferences.
 Build the bundle and run the tests with:
 
 ```sh
-./scripts/gradle.sh :patches:test buildAndroid
+./scripts/gradle.sh :patches:test :extensions:extension:testDebugUnitTest :extensions:sing-runtime:testDebugUnitTest buildAndroid
 ```
 
-The spring is Android-independent. The JVM patch module runs its tests against
-the actual extension source because the extension plugin disables Android unit
-test variants. Tests cover settling, collision rebound, retargeting momentum
-and agreement across refresh rates.
+This runs the JVM patch tests, the extension Android unit tests, and the
+sing-runtime Android unit tests before building the bundle.
 
 Apply only the real patch to a local APK with Morphe Desktop:
 
