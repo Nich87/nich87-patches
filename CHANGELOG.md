@@ -1,3 +1,9 @@
+## [1.15.0-dev.7](https://github.com/Nich87/nich87-patches/compare/v1.15.0-dev.6...v1.15.0-dev.7) (2026-12-26)
+
+### ✨ New Features
+
+* add lightweight swipe motion to Now Playing track gestures ([a074ae4](https://github.com/Nich87/nich87-patches/commit/a074ae437434c37fbc352a2cbe5a30e02af2a379))
+
 ## [1.15.0-dev.6](https://github.com/Nich87/nich87-patches/compare/v1.15.0-dev.5...v1.15.0-dev.6) (2026-12-26)
 
 ### ✨ New Features

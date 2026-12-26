@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-26T11:02:15",
-  "description": "## [1.15.0-dev.6](https://github.com/Nich87/nich87-patches/compare/v1.15.0-dev.5...v1.15.0-dev.6) (2026-12-26)\n\n### ✨ New Features\n\n* animate Back button, toolbar arrows, and Settings pages in predictive back ([3e07d93](https://github.com/Nich87/nich87-patches/commit/3e07d9347baab77eea94d42b62ab9e98ed20d8a0))",
-  "download_url": "https://github.com/Nich87/nich87-patches/releases/download/v1.15.0-dev.6/patches-1.15.0-dev.6.mpp",
+  "created_at": "2026-12-26T11:55:09",
+  "description": "## [1.15.0-dev.7](https://github.com/Nich87/nich87-patches/compare/v1.15.0-dev.6...v1.15.0-dev.7) (2026-12-26)\n\n### ✨ New Features\n\n* add lightweight swipe motion to Now Playing track gestures ([a074ae4](https://github.com/Nich87/nich87-patches/commit/a074ae437434c37fbc352a2cbe5a30e02af2a379))",
+  "download_url": "https://github.com/Nich87/nich87-patches/releases/download/v1.15.0-dev.7/patches-1.15.0-dev.7.mpp",
   "signature_download_url": "",
-  "version": "1.15.0-dev.6"
+  "version": "1.15.0-dev.7"
 }
