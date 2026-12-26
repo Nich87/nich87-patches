@@ -97,17 +97,17 @@ public class RecentPlaybackTest {
         assertTrue(parse(new JSONArray(), false, null).items.isEmpty());
     }
 
-    private static RecentPlayback parse(JSONArray data, boolean collections, String next) throws IOException {
+    private static RecentPlayback parse(JSONArray data, boolean collections, String next) throws Exception {
         JSONObject response = new JSONObject().put("data", data).put("next", next);
         return RecentPlayback.parse(response.toString().getBytes(StandardCharsets.UTF_8), collections, 10);
     }
 
-    private static JSONObject song(String id) {
+    private static JSONObject song(String id) throws Exception {
         return new JSONObject().put("id", id).put("type", "songs").put("attributes",
                 new JSONObject().put("name", "曲" + id).put("playParams", new JSONObject().put("id", id)));
     }
 
-    private static JSONObject collection(String type, String id, String url) {
+    private static JSONObject collection(String type, String id, String url) throws Exception {
         return new JSONObject().put("id", id).put("type", type).put("attributes",
                 new JSONObject().put("name", "Mix").put("url", url));
     }

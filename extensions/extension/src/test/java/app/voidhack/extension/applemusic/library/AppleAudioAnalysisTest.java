@@ -50,18 +50,18 @@ public class AppleAudioAnalysisTest {
         assertFalse(AppleAudioAnalysis.sameArtist(null, ""));
     }
 
-    private static JSONObject song(String id, String title, String artist, long duration) {
+    private static JSONObject song(String id, String title, String artist, long duration) throws Exception {
         JSONObject attributes = new JSONObject().put("name", title).put("artistName", artist)
                 .put("durationInMillis", duration).put("playParams", new JSONObject().put("id", id));
         return new JSONObject().put("id", id).put("attributes", attributes);
     }
 
-    private static JSONObject results(JSONObject... songs) {
+    private static JSONObject results(JSONObject... songs) throws Exception {
         JSONObject bucket = new JSONObject().put("data", new JSONArray(songs));
         return new JSONObject().put("results", new JSONObject().put("songs", bucket));
     }
 
-    @Test public void findsOnlyPlayableMatchingSongsWithinThreeSeconds() {
+    @Test public void findsOnlyPlayableMatchingSongsWithinThreeSeconds() throws Exception {
         JSONObject unavailable = song("1", "Track", "Lead", 180000);
         unavailable.getJSONObject("attributes").remove("playParams");
         JSONObject response = results(unavailable, song("2", "Track (Live)", "Lead", 180000),
@@ -71,14 +71,14 @@ public class AppleAudioAnalysisTest {
         assertNull(AppleAudioAnalysis.matchingId(response, "Track", "Lead", 173999));
     }
 
-    @Test public void rejectsMissingDurationsAndIncompleteSearchResults() {
+    @Test public void rejectsMissingDurationsAndIncompleteSearchResults() throws Exception {
         assertNull(AppleAudioAnalysis.matchingId(results(song("1", "Track", "Lead", 0)), "Track", "Lead", 1000));
         assertNull(AppleAudioAnalysis.matchingId(results(song("1", "Track", "Lead", 1000)), "Track", "Lead", 0));
         assertNull(AppleAudioAnalysis.matchingId(new JSONObject(), "Track", "Lead", 1000));
         assertNull(AppleAudioAnalysis.matchingId(results(new JSONObject()), "Track", "Lead", 1000));
     }
 
-    @Test public void ranksExactCreditsThenClosestDurationAcrossAllSongs() {
+    @Test public void ranksExactCreditsThenClosestDurationAcrossAllSongs() throws Exception {
         JSONObject response = results(song("1", "Track", "Lead & Guest", 183000),
                 song("2", "Track", " Lead ", 178000), song("3", "Track", "LEAD", 180000),
                 song("4", "Track", "Lead", 180001));

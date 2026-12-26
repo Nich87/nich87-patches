@@ -37,7 +37,7 @@ public class SmartPlaylistBackupArchiveTest {
             new DisplaySort(SortField.ARTIST, false),
             new CoverStyle(9, List.of("#F5F5F5", "#FF33BF", "#FA233B", "#990006")), true);
 
-    private static JSONObject manifest() {
+    private static JSONObject manifest() throws Exception {
         return new JSONObject().put("format", FORMAT).put("version", VERSION).put("exportedAt", 1234)
                 .put("playlists", SmartPlaylist.encodeRows(List.of(LEGACY, MIX)))
                 .put("sourcePlaylists", new JSONObject().put("-3", "Mix"))
@@ -99,7 +99,7 @@ public class SmartPlaylistBackupArchiveTest {
         assertThrows(IOException.class, () -> decode(new byte[]{(byte) 0xc3, (byte) 0xff}));
     }
 
-    @Test public void rejectsUnknownFormatsCorruptRulesDuplicateIdsAndInvalidMetadata() {
+    @Test public void rejectsUnknownFormatsCorruptRulesDuplicateIdsAndInvalidMetadata() throws Exception {
         invalid(manifest().put("format", "foreign"));
         invalid(manifest().put("version", "1"));
         invalid(manifest().put("version", 2));
@@ -121,7 +121,7 @@ public class SmartPlaylistBackupArchiveTest {
         invalid(manifest().put("sourcePlaylists", new JSONObject().put("1", " ")));
     }
 
-    @Test public void rejectsExcessPlaylistsBeforePublishingAnyBytes() {
+    @Test public void rejectsExcessPlaylistsBeforePublishingAnyBytes() throws Exception {
         List<SmartPlaylist> rules = new ArrayList<>();
         for (int i = 0; i <= MAX_PLAYLISTS; i++) {
             rules.add(new SmartPlaylist("id" + i, "Name", null, false, null, null));

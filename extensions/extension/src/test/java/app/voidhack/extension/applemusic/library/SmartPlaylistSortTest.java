@@ -83,7 +83,7 @@ public class SmartPlaylistSortTest {
         checkSort(SortField.PLAY_COUNT, Field.PLAYS, 0L, 1, 0, -1);
     }
 
-    @Test public void editingAndFreezingALegacyMixPreservesDisplayOptionsAndExclusions() {
+    @Test public void editingAndFreezingALegacyMixPreservesDisplayOptionsAndExclusions() throws Exception {
         SmartPlaylist old = new SmartPlaylist("mix", "Mix", false, List.of(1L, 2L), List.of(-3L));
         DisplaySort sort = DEFAULT.toggle(SortField.RELEASE_DATE);
         CoverStyle cover = new CoverStyle(9, COLORS);
@@ -127,7 +127,7 @@ public class SmartPlaylistSortTest {
         }
     }
 
-    @Test public void invalidDisplaySettingsAreNeverSilentlyCoerced() {
+    @Test public void invalidDisplaySettingsAreNeverSilentlyCoerced() throws Exception {
         JSONObject row = SmartPlaylist.encodeRows(List.of(
                 new SmartPlaylist("id", "Mix", null, false, null, null))).getJSONObject(0);
         for (String key : List.of("sort", "pinned", "cover")) {

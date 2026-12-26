@@ -11,4 +11,5 @@ android {
 
 dependencies {
     implementation(libs.onnxruntime.android)
+    testImplementation(libs.junit)
 }
