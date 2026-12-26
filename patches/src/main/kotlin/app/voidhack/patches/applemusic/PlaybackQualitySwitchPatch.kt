@@ -15,6 +15,7 @@ import app.morphe.patcher.util.smali.ExternalLabel
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.immutable.ImmutableField
@@ -37,6 +38,16 @@ private const val EXO = "Lcom/google/android/exoplayer2/ExoPlayer;"
 private const val EXO_PLAYER_API = "Lcom/google/android/exoplayer2/Player;"
 private const val QUEUE = "Lcom/apple/android/music/playback/queue/PlaybackQueueManager;"
 private const val QUEUE_UPDATE = "Lcom/apple/android/music/playback/queue/PlaybackQueueUpdate;"
+private const val FORMAT = "Lcom/google/android/exoplayer2/Format;"
+private const val ASSET_PERIOD = "Lcom/apple/android/music/playback/player/mediasource/PlaybackAssetMediaPeriod;"
+private const val PERIOD_ID = "Lcom/google/android/exoplayer2/source/MediaSource\$MediaPeriodId;"
+private const val GROUP = "Lcom/google/android/exoplayer2/source/TrackGroup;"
+private const val GROUPS = "Lcom/google/android/exoplayer2/source/TrackGroupArray;"
+private const val DEFAULT_SELECTOR = "Lcom/google/android/exoplayer2/trackselection/DefaultTrackSelector;"
+private const val PARAMS = "Lcom/google/android/exoplayer2/trackselection/DefaultTrackSelector\$Parameters;"
+private const val SCORE = "Lcom/google/android/exoplayer2/trackselection/DefaultTrackSelector\$AudioTrackScore;"
+private const val TRACK_FILTER = "Lapp/voidhack/extension/applemusic/quality/PlaybackQualityPolicy\$TrackFilter;"
+private const val READ_CONFIGURATION = "$SWITCH->configuration()I"
 private const val READ_MODE = "$SWITCH->mode()I"
 private const val APPLY_MODE = "$EXO_PLAYER->voidhackApplyQualityModeIfNeeded()Z"
 private const val MODE_BEST_QUALITY = 1
@@ -81,12 +92,7 @@ private object SubscriptionAsset : Fingerprint(
 private object SelectAudioTrack : Fingerprint(
     definingClass = TRACK_SELECTOR,
     name = "selectAudioTrackWithSettings",
-    parameters = listOf(
-        "Lcom/google/android/exoplayer2/source/TrackGroupArray;",
-        "[[I",
-        "Lcom/google/android/exoplayer2/trackselection/DefaultTrackSelector\$Parameters;",
-        "Lcom/google/android/exoplayer2/source/MediaSource\$MediaPeriodId;",
-    ),
+    parameters = listOf(GROUPS, "[[I", PARAMS, PERIOD_ID),
     returnType = "Landroid/util/Pair;",
 )
 
@@ -142,6 +148,22 @@ val playbackQualitySwitchPatch = bytecodePatch(
         val notify = NotifyQualityChange.method
         val qualityListener = PreferencesQualityListener.method
         val controller = NotifyQualityChange.classDef
+        val stereoVariant = controller.methods.single { it.name == "stereoVariant" }
+        check(controller.methods.remove(stereoVariant))
+        controller.addQualityHelperMethod(
+            name = stereoVariant.name,
+            parameters = listOf("Ljava/lang/Object;"),
+            returnType = "I",
+            registers = 2,
+            accessFlags = stereoVariant.accessFlags,
+            body = """
+                check-cast p0, $PLAYER_CONTEXT
+                const/4 v0, 0x0
+                invoke-interface {p0, v0}, $PLAYER_CONTEXT->getPreferredVariant(Z)I
+                move-result v0
+                return v0
+            """,
+        )
         check(controller.methods.remove(notify))
         controller.addQualityHelperMethod(
             name = notify.name,
@@ -203,7 +225,7 @@ val playbackQualitySwitchPatch = bytecodePatch(
             it.name == "getAudioQualitySetting" && it.parameterTypes.isEmpty() && it.returnType == AUDIO_QUALITY
         }
         getQuality.prefixWithDefault("""
-            invoke-static {}, $READ_MODE
+            invoke-static {}, $SWITCH->overrideAppQuality()Z
             move-result v0
             if-eqz v0, :native
             sget-object v0, $AUDIO_QUALITY->HIGH_RES_LOSSLESS:$AUDIO_QUALITY
@@ -213,7 +235,7 @@ val playbackQualitySwitchPatch = bytecodePatch(
             it.name == "isLosslessEnabled" && it.parameterTypes.isEmpty() && it.returnType == "Z"
         }
         isLosslessEnabled.prefixWithDefault("""
-            invoke-static {}, $READ_MODE
+            invoke-static {}, $SWITCH->overrideAppQuality()Z
             move-result v0
             if-eqz v0, :native
             invoke-virtual/range {p0 .. p0}, $BASE_CONTEXT->isEnhancedAudioEnabled()Z
@@ -222,6 +244,7 @@ val playbackQualitySwitchPatch = bytecodePatch(
         """)
 
         installDownloadFallback()
+        filterStreamingTracks()
         pinHighestQuality()
 
         val exoClass = ExoPreparePlayer.classDef
@@ -232,7 +255,7 @@ val playbackQualitySwitchPatch = bytecodePatch(
         ExoPreparePlayer.method.addInstructions(
             0,
             """
-                invoke-static {}, $READ_MODE
+                invoke-static {}, $READ_CONFIGURATION
                 move-result v0
                 move-object/from16 v1, p0
                 iput v0, v1, $preparedMode
@@ -258,7 +281,7 @@ val playbackQualitySwitchPatch = bytecodePatch(
             accessFlags = AccessFlags.PRIVATE.value,
             body = """
                 iget v0, p0, $preparedMode
-                invoke-static {}, $READ_MODE
+                invoke-static {}, $READ_CONFIGURATION
                 move-result v1
                 if-eq v0, v1, :unchanged
                 iget v0, p0, $EXO_PLAYER->playbackState:I
@@ -309,6 +332,7 @@ val playbackQualitySwitchPatch = bytecodePatch(
 
         // A change made while the player was preparing is retried once it reaches STATE_READY.
         val stateChanged = ExoPlayerStateChanged.method
+        stateChanged.addInstruction(0, "invoke-static/range {p2 .. p2}, $SWITCH->onPlaybackState(I)V")
         val readyCallback = stateChanged.instructions.lastIndex
         check(stateChanged.instructions[readyCallback].opcode == Opcode.RETURN_VOID)
         stateChanged.addInstruction(readyCallback, "invoke-direct/range {p0 .. p0}, $APPLY_MODE")
@@ -362,7 +386,7 @@ private fun BytecodePatchContext.installDownloadFallback() {
         name = "voidhackFindDownloadedAudio",
         parameters = listOf(MEDIA_ITEM, "I", "I"),
         returnType = ASSET_INFO,
-        registers = 6,
+        registers = 7,
         accessFlags = AccessFlags.PRIVATE.value,
         body = """
             iget v0, p0, $downloadMode
@@ -371,17 +395,34 @@ private fun BytecodePatchContext.installDownloadFallback() {
             move-result v0
             if-eqz v0, :native
             const/4 v0, 0x7
-            if-ne p3, v0, :native
-            iget-object v0, p0, $BASE_REQUEST->playerContext:$PLAYER_CONTEXT
-            invoke-interface {v0}, $PLAYER_CONTEXT->canMakeNetworkRequestWithCurrentConditions()Z
+            if-eq p3, v0, :check_download
+            # Native AAC playback can request a non-HLS asset for a downloaded spatial song.
+            invoke-static {}, $SWITCH->respectAppCap()Z
+            move-result v0
+            if-eqz v0, :native
+            invoke-interface {p1}, $MEDIA_ITEM->getType()I
+            move-result v0
+            const/4 v1, 0x1
+            if-ne v0, v1, :native
+            :check_download
+            iget-object v1, p0, $BASE_REQUEST->playerContext:$PLAYER_CONTEXT
+            invoke-interface {v1}, $PLAYER_CONTEXT->canMakeNetworkRequestWithCurrentConditions()Z
             move-result v0
             if-eqz v0, :native
             invoke-interface {p1}, $MEDIA_ITEM->getDownloadMediaAssetType()I
             move-result v0
             if-eqz v0, :native
+            # Type 1 is progressive AAC and has no HLS variant metadata.
+            const/4 v2, 0x1
+            if-ne v0, v2, :hls
+            invoke-static {}, $SWITCH->respectAppCap()Z
+            move-result v2
+            if-nez v2, :decide
+            :hls
             invoke-interface {p1}, $MEDIA_ITEM->getDownloadMediaAssetVariant()I
             move-result v0
-            invoke-static {v0}, $SWITCH->shouldStreamInstead(I)Z
+            :decide
+            invoke-static {v0, v1}, $SWITCH->shouldStreamInstead(ILjava/lang/Object;)Z
             move-result v0
             if-eqz v0, :native
             const/4 v0, 0x1
@@ -431,6 +472,135 @@ private fun BytecodePatchContext.installDownloadFallback() {
             throw v0
         """,
     )
+}
+
+private fun BytecodePatchContext.filterStreamingTracks() {
+    val selector = SelectAudioTrack.classDef
+    val select = SelectAudioTrack.method
+    val period = mutableClassDefBy(ASSET_PERIOD)
+
+    // Record the resolved asset keyed by MediaPeriodId value equality so MediaPeriodQueue
+    // ID replacements during prefetch retain the downloaded vs streamed state.
+    val create = period.methods.single {
+        it.name == "createPeriodUpstream" && it.parameterTypes == listOf(ASSET_INFO) && it.returnType == "V"
+    }
+    val periodId = period.fields.single { it.name == "id" && it.type == PERIOD_ID }
+    val type = create.instructions.mapNotNull { (it as? ReferenceInstruction)?.reference as? MethodReference }
+        .first { it.definingClass == ASSET_INFO && it.name == "getType" && it.parameterTypes.isEmpty() }
+    val assetType = mutableClassDefBy(type.returnType).fields.single { it.name == "DOWNLOADED" }
+    check(create.implementation!!.registerCount >= 4)
+    create.addInstructionsWithLabels(0, """
+        invoke-virtual/range {p1 .. p1}, $type
+        move-result-object v0
+        sget-object v1, $assetType
+        if-ne v0, v1, :stream
+        const/4 v0, 1
+        goto :record
+        :stream
+        const/4 v0, 0
+        :record
+        move-object/from16 v1, p0
+        iget-object v1, v1, $periodId
+        invoke-static {v1, v0}, $SWITCH->recordPeriodSource(Ljava/lang/Object;Z)V
+    """)
+
+    // getCurrentItem overwrites p4. Save the actual source before that call, not the queue metadata.
+    val current = select.callIndex(TRACK_SELECTOR, "getCurrentItem", listOf(PERIOD_ID), MEDIA_ITEM)
+    val lookup = select.callIndex(MEDIA_ITEM, "getDownloadMediaAssetType", emptyList(), "I")
+    val result = select.getInstruction(lookup + 1)
+    check(result.opcode == Opcode.MOVE_RESULT && select.implementation!!.registerCount == 14)
+    val metadata = (result as OneRegisterInstruction).registerA
+    check(select.instructions.subList(current, lookup + 2).none {
+        it is OneRegisterInstruction && it.registerA == 8
+    })
+    select.addInstructions(lookup + 2, """
+        invoke-static {v$metadata, v8}, $SWITCH->selectedDownloadType(IZ)I
+        move-result v$metadata
+    """)
+    select.addInstructions(current, """
+        invoke-static/range {p4 .. p4}, $SWITCH->isDownloadedPeriod(Ljava/lang/Object;)Z
+        move-result v8
+    """)
+
+    val entry = selector.methods.single {
+        it.name == "selectAudioTrack" && it.returnType == "Landroid/util/Pair;" &&
+            it.parameterTypes == listOf(GROUPS, "[[I", "I", PARAMS, "Z", PERIOD_ID)
+    }
+    check(entry.callIndex(TRACK_SELECTOR, select.name, select.parameterTypes.map { it.toString() }, select.returnType) == 0)
+    entry.callIndex(DEFAULT_SELECTOR, entry.name, entry.parameterTypes.map { it.toString() }, entry.returnType)
+
+    // Filter a private support matrix before both the Apple selector and its super fallback.
+    // Only count candidates that pass the same renderer and audio constraints as the fallback.
+    selector.addQualityHelperMethod(
+        "voidhackFilterTracks", listOf(GROUPS, "[[I", PARAMS, PERIOD_ID), "[[I", 16, AccessFlags.PRIVATE.value,
+        """
+            iget-object v0, p0, $TRACK_SELECTOR->playerContext:$PLAYER_CONTEXT
+            invoke-static/range {p4 .. p4}, $SWITCH->isDownloadedPeriod(Ljava/lang/Object;)Z
+            move-result v1
+            invoke-static {v0, v1, p2}, $SWITCH->trackFilter(Ljava/lang/Object;Z[[I)$TRACK_FILTER
+            move-result-object v0
+            if-nez v0, :filter
+            return-object p2
+            :filter
+            const/4 v1, 0
+            :group
+            iget v7, p1, $GROUPS->length:I
+            if-ge v1, v7, :done
+            invoke-virtual {p1, v1}, $GROUPS->get(I)$GROUP
+            move-result-object v7
+            aget-object v8, p2, v1
+            const/4 v2, 0
+            :track
+            iget v9, v7, $GROUP->length:I
+            if-ge v2, v9, :next_group
+            aget v9, v8, v2
+            iget-boolean v10, p3, $PARAMS->exceedRendererCapabilitiesIfNecessary:Z
+            invoke-static {v9, v10}, $DEFAULT_SELECTOR->isSupported(IZ)Z
+            move-result v10
+            if-eqz v10, :next
+            invoke-virtual {v7, v2}, $GROUP->getFormat(I)$FORMAT
+            move-result-object v10
+            iget-boolean v3, p3, $PARAMS->exceedAudioConstraintsIfNecessary:Z
+            if-nez v3, :consider
+            new-instance v3, $SCORE
+            invoke-direct {v3, v10, p3, v9}, $SCORE-><init>($FORMAT${PARAMS}I)V
+            iget-boolean v3, v3, $SCORE->isWithinConstraints:Z
+            if-eqz v3, :next
+            :consider
+            invoke-static {v10}, $TRACK_SELECTOR->isAlac($FORMAT)Z
+            move-result v3
+            invoke-static {v10}, $TRACK_SELECTOR->isAac($FORMAT)Z
+            move-result v4
+            iget v5, v10, $FORMAT->sampleRate:I
+            iget v6, v10, $FORMAT->bitrate:I
+            invoke-virtual/range {v0 .. v6}, $TRACK_FILTER->consider(IIZZII)V
+            :next
+            add-int/lit8 v2, v2, 1
+            goto :track
+            :next_group
+            add-int/lit8 v1, v1, 1
+            goto :group
+            :done
+            invoke-virtual {v0}, $TRACK_FILTER->result()[[I
+            move-result-object v0
+            return-object v0
+        """,
+    )
+    entry.addInstructions(0, """
+        invoke-direct {p0, p1, p2, p4, p6}, $TRACK_SELECTOR->voidhackFilterTracks(${GROUPS}[[I$PARAMS$PERIOD_ID)[[I
+        move-result-object p2
+    """)
+
+    // Apple's selectVariants calls isSupported but discards its result. Skip only masked entries.
+    val variants = selector.methods.single {
+        it.name == "selectVariants" && it.parameterTypes == listOf(
+            GROUP, "[I", PARAMS, "Lcom/google/android/exoplayer2/util/Predicate;",
+        )
+    }
+    val supported = variants.callIndex(DEFAULT_SELECTOR, "isSupported", listOf("I", "Z"), "Z")
+    val support = (variants.instructions[supported] as FiveRegisterInstruction).registerC
+    val next = variants.instructions.single { it.opcode == Opcode.ADD_INT_LIT8 }
+    variants.addInstructionsWithLabels(supported, "if-ltz v$support, :next", ExternalLabel("next", next))
 }
 
 private fun BytecodePatchContext.pinHighestQuality() {

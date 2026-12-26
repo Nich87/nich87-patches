@@ -9,6 +9,10 @@
     <string name="voidhack_aq_playback_mode_binaural">バイノーラル</string>
     <string name="voidhack_aq_playback_mode_check_binaural">バイノーラル版を確認</string>
     <string name="voidhack_aq_playback_mode_best">最高音質</string>
+    <string name="voidhack_aq_respect_app_cap_title">アプリの音質設定を上限にする</string>
+    <string name="voidhack_aq_respect_app_cap_desc">「最高音質」を選んだときも、ステレオのストリーミングはApple Musicで設定した音質までに制限します。</string>
+    <string name="voidhack_aq_match_output_rate_title">出力機器のサンプルレートに合わせる</string>
+    <string name="voidhack_aq_match_output_rate_desc">ハイレゾロスレスのストリーミングを、出力機器が対応する最大サンプルレートまでに制限します。</string>
     <string name="voidhack_aq_close">閉じる</string>
     <string name="voidhack_aq_info">音質の詳細</string>
     <string name="voidhack_aq_open_settings">オーディオ品質の設定</string>

@@ -9,6 +9,10 @@
     <string name="voidhack_aq_playback_mode_binaural">Binaural</string>
     <string name="voidhack_aq_playback_mode_check_binaural">Check for binaural mix</string>
     <string name="voidhack_aq_playback_mode_best">Highest Quality</string>
+    <string name="voidhack_aq_respect_app_cap_title">Respect app audio quality cap</string>
+    <string name="voidhack_aq_respect_app_cap_desc">Limit stereo streams to the quality set in Apple Music, even with Highest Quality selected.</string>
+    <string name="voidhack_aq_match_output_rate_title">Match output device sample rate</string>
+    <string name="voidhack_aq_match_output_rate_desc">Limit Hi-Res Lossless streams to the highest sample rate your output device supports.</string>
     <string name="voidhack_aq_close">Close</string>
     <string name="voidhack_aq_info">Audio details</string>
     <string name="voidhack_aq_open_settings">Audio Quality Settings</string>
