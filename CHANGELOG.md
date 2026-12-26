@@ -1,3 +1,9 @@
+## [1.15.0-dev.3](https://github.com/Nich87/nich87-patches/compare/v1.15.0-dev.2...v1.15.0-dev.3) (2026-12-26)
+
+### ✨ New Features
+
+* add predictive back gesture support for Apple Music ([5e6e56e](https://github.com/Nich87/nich87-patches/commit/5e6e56e46ec77c3a0c94d999fa6ddd00b3b9f38c))
+
 ## [1.15.0-dev.2](https://github.com/Nich87/nich87-patches/compare/v1.15.0-dev.1...v1.15.0-dev.2) (2026-12-26)
 
 ### ✨ New Features

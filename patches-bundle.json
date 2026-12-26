@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-26T05:38:16",
-  "description": "## [1.15.0-dev.2](https://github.com/Nich87/nich87-patches/compare/v1.15.0-dev.1...v1.15.0-dev.2) (2026-12-26)\n\n### ✨ New Features\n\n* add Now Playing swipe gestures for tracks, lyrics, and queue ([0cef9bf](https://github.com/Nich87/nich87-patches/commit/0cef9bf1f0f67f507dc929c29b16bf066a027d9f)), closes [#77](https://github.com/Nich87/nich87-patches/issues/77)",
-  "download_url": "https://github.com/Nich87/nich87-patches/releases/download/v1.15.0-dev.2/patches-1.15.0-dev.2.mpp",
+  "created_at": "2026-12-26T07:05:03",
+  "description": "## [1.15.0-dev.3](https://github.com/Nich87/nich87-patches/compare/v1.15.0-dev.2...v1.15.0-dev.3) (2026-12-26)\n\n### ✨ New Features\n\n* add predictive back gesture support for Apple Music ([5e6e56e](https://github.com/Nich87/nich87-patches/commit/5e6e56e46ec77c3a0c94d999fa6ddd00b3b9f38c))",
+  "download_url": "https://github.com/Nich87/nich87-patches/releases/download/v1.15.0-dev.3/patches-1.15.0-dev.3.mpp",
   "signature_download_url": "",
-  "version": "1.15.0-dev.2"
+  "version": "1.15.0-dev.3"
 }
