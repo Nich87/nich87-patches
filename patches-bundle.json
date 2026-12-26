@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-26T08:04:35",
-  "description": "## [1.15.0-dev.4](https://github.com/Nich87/nich87-patches/compare/v1.15.0-dev.3...v1.15.0-dev.4) (2026-12-26)\n\n### ✨ New Features\n\n* add keep playing after closing patch for Apple Music ([34ba52b](https://github.com/Nich87/nich87-patches/commit/34ba52bafe15fee0a87e8769692f691f982a027a))",
-  "download_url": "https://github.com/Nich87/nich87-patches/releases/download/v1.15.0-dev.4/patches-1.15.0-dev.4.mpp",
+  "created_at": "2026-12-26T08:58:09",
+  "description": "## [1.15.0-dev.5](https://github.com/Nich87/nich87-patches/compare/v1.15.0-dev.4...v1.15.0-dev.5) (2026-12-26)\n\n### ✨ New Features\n\n* add app quality cap and output sample-rate limit to playback quality switch ([b3be016](https://github.com/Nich87/nich87-patches/commit/b3be016325e3b11f66b2ed46ab4ba862a26f9c36)), closes [#85](https://github.com/Nich87/nich87-patches/issues/85)",
+  "download_url": "https://github.com/Nich87/nich87-patches/releases/download/v1.15.0-dev.5/patches-1.15.0-dev.5.mpp",
   "signature_download_url": "",
-  "version": "1.15.0-dev.4"
+  "version": "1.15.0-dev.5"
 }

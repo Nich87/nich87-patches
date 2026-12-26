@@ -1,3 +1,9 @@
+## [1.15.0-dev.5](https://github.com/Nich87/nich87-patches/compare/v1.15.0-dev.4...v1.15.0-dev.5) (2026-12-26)
+
+### ✨ New Features
+
+* add app quality cap and output sample-rate limit to playback quality switch ([b3be016](https://github.com/Nich87/nich87-patches/commit/b3be016325e3b11f66b2ed46ab4ba862a26f9c36)), closes [#85](https://github.com/Nich87/nich87-patches/issues/85)
+
 ## [1.15.0-dev.4](https://github.com/Nich87/nich87-patches/compare/v1.15.0-dev.3...v1.15.0-dev.4) (2026-12-26)
 
 ### ✨ New Features
