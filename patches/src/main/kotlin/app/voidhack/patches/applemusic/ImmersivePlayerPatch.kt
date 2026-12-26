@@ -7,6 +7,7 @@ import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLa
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.methodCall
+import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.util.smali.ExternalLabel
 import com.android.tools.smali.dexlib2.AccessFlags
@@ -42,7 +43,7 @@ private object SongPlayerEvents : Fingerprint(
     filters = listOf(methodCall(name = "getPlaybackState"), methodCall(name = "getPlayWhenReady")),
 )
 
-// Both optional patches share one Activity override. The outer method observes taps even
+// Player patches share one Activity override. The outer method observes taps even
 // when Glass handles a control drag. The inner method preserves the native dispatch chain.
 internal val playerTouchDispatch = bytecodePatch {
     execute {
@@ -59,6 +60,19 @@ internal val playerTouchDispatch = bytecodePatch {
             return v0
         """)
     }
+}
+
+internal fun BytecodePatchContext.bindPlayerSheetState(controller: String) {
+    val behavior = mutableClassDefBy(BEHAVIOR)
+    val stateField = behavior.methods.single { it.name == "N" && it.parameterTypes == listOf("I") }
+        .instructions.first { it.opcode == Opcode.IGET }.let { (it as ReferenceInstruction).reference as FieldReference }
+    val fromView = behavior.methods.single { it.parameterTypes == listOf(VIEW) && it.returnType == BEHAVIOR }
+    mutableClassDefBy(controller).methods.single { it.name == "sheetState" }.addInstructions(0, """
+        invoke-static {p0}, $fromView
+        move-result-object p0
+        iget p0, p0, $stateField
+        return p0
+    """)
 }
 
 private val immersiveResources = settingsStrings("immersive", "voidhack_immersive_player")
@@ -85,16 +99,7 @@ val immersivePlayerPatch = bytecodePatch(
         ImmersiveSlide.method.addInstruction(0, "invoke-static/range {p1 .. p2}, $IMM->slide(${VIEW}F)V")
         ImmersiveSlide.classDef.methods.single { it.parameterTypes == listOf(VIEW, "I") && it.returnType == "V" }
             .addInstruction(0, "invoke-static/range {p1 .. p2}, $IMM->state(${VIEW}I)V")
-        val behavior = mutableClassDefBy(BEHAVIOR)
-        val stateField = behavior.methods.single { it.name == "N" && it.parameterTypes == listOf("I") }
-            .instructions.first { it.opcode == Opcode.IGET }.let { (it as ReferenceInstruction).reference as FieldReference }
-        val fromView = behavior.methods.single { it.parameterTypes == listOf(VIEW) && it.returnType == BEHAVIOR }
-        mutableClassDefBy(IMM).methods.single { it.name == "sheetState" }.addInstructions(0, """
-            invoke-static {p0}, $fromView
-            move-result-object p0
-            iget p0, p0, $stateField
-            return p0
-        """)
+        bindPlayerSheetState(IMM)
 
         val song = mutableClassDefBy(SONG)
         for (name in listOf("onResume", "onHiddenChanged")) {

@@ -2,6 +2,11 @@
     <string name="voidhack_settings_back">Back</string>
     <string name="voidhack_settings_appearance">Appearance and controls</string>
     <string name="voidhack_settings_glass">Liquid Glass</string>
+    <string name="voidhack_settings_now_playing_gestures">Now Playing swipe gestures</string>
+    <string name="voidhack_settings_now_playing_swipe_tracks">Swipe left/right to change tracks</string>
+    <string name="voidhack_settings_now_playing_swipe_up">Swipe up</string>
+    <string name="voidhack_settings_queue">Queue</string>
+    <string name="voidhack_settings_off">Off</string>
     <string name="voidhack_settings_tempo_key">Show tempo and key</string>
     <string name="voidhack_settings_tempo_key_description">Show BPM and musical key below the audio quality badge in Now Playing.</string>
     <string name="voidhack_settings_minimize_bottom_bar">Minimize bottom bar on scroll</string>

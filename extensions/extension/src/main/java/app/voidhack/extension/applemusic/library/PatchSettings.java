@@ -32,6 +32,8 @@ import java.util.List;
 public final class PatchSettings {
     public static final String MINIMIZE_BOTTOM_BAR = "minimize_bottom_bar";
     public static final String MINIMIZED_LEFT_TAB = "minimized_left_tab";
+    public static final String SWIPE_TRACKS = "now_playing_swipe_tracks";
+    public static final String SWIPE_UP = "now_playing_swipe_up";
     private static final String TITLE = "Nich87 Patches";
     private static final String GITHUB_PROFILE = "https://github.com/Nich87";
     private static WeakReference<Activity> owner = new WeakReference<>(null);
@@ -45,6 +47,7 @@ public final class PatchSettings {
     static boolean minimizeBottomBar() { return false; }
     static boolean tempoKey() { return false; }
     static boolean immersive() { return false; }
+    static boolean nowPlayingGestures() { return false; }
     static boolean lyrics() { return false; }
     static boolean sing() { return false; }
     static boolean libraryTools() { return false; }
@@ -92,7 +95,8 @@ public final class PatchSettings {
     }
 
     private static boolean hasAppearance(Context context) {
-        return customFont() || navigation() || hasGlass() || hasBottomBarMinimizer(context) || immersive() || tempoKey();
+        return customFont() || navigation() || hasGlass() || hasBottomBarMinimizer(context)
+                || immersive() || nowPlayingGestures() || tempoKey();
     }
 
     private static boolean hasBottomBarMinimizer(Context context) {
@@ -127,6 +131,37 @@ public final class PatchSettings {
 
     static String backLabel(Context context) {
         return label(context, "back");
+    }
+
+    private static final class GesturePage extends SettingsPage {
+        private final SharedPreferences preferences;
+        private final LinearLayout choices;
+
+        GesturePage(Activity activity) {
+            super(activity, label(activity, "now_playing_gestures"), backLabel(activity));
+            preferences = appearancePreferences(activity);
+            LinearLayout body = createScrollBody();
+            LinearLayout tracks = card();
+            body.addView(tracks, cardParams());
+            addSwitchRow(tracks, label(activity, SWIPE_TRACKS), null, preferences.getBoolean(SWIPE_TRACKS, true),
+                    enabled -> preferences.edit().putBoolean(SWIPE_TRACKS, enabled).apply());
+            body.addView(sectionHeader(label(activity, SWIPE_UP)));
+            choices = card();
+            body.addView(choices, cardParams());
+            showChoices(preferences.getString(SWIPE_UP, "lyrics"));
+        }
+
+        private void showChoices(String selected) {
+            choices.removeAllViews();
+            for (String key : new String[]{"lyrics", "queue", "off"}) {
+                if (choices.getChildCount() > 0) choices.addView(separator(), sepParams());
+                View row = addRadioRow(choices, label(activity, key), null, key.equals(selected), () -> {
+                    preferences.edit().putString(SWIPE_UP, key).apply();
+                    showChoices(key);
+                });
+                row.setMinimumHeight(dp(48));
+            }
+        }
     }
 
     private static final class Page extends SettingsPage {
@@ -222,6 +257,9 @@ public final class PatchSettings {
             if (immersive()) {
                 addActionRow(group, ImmersiveSettings.settingsTitle(activity), ImmersiveSettings.summary(activity),
                         () -> ImmersiveSettings.open(activity, refresh));
+            }
+            if (nowPlayingGestures()) {
+                entry(group, label(activity, "now_playing_gestures"), () -> new GesturePage(activity));
             }
         }
 
