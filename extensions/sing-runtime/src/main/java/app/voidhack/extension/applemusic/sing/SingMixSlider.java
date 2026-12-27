@@ -28,11 +28,7 @@ final class SingMixSlider extends View {
     private static final int MIX_STEP = 10;
     private static final int NO_POINTER = -1;
 
-    final int touchSize;
-    final int expandedWidth;
-    final int expandedHeight;
-    private final int restingSize;
-    private final int activeHeight;
+    private final SingSliderLayout layout;
     private final int touchSlop;
     private final float density;
     private final int trackColor;
@@ -42,6 +38,7 @@ final class SingMixSlider extends View {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path clip = new Path();
     private final RectF track = new RectF();
+    private final SingSliderLayout.TrackBounds setTrack = track::set;
     private final ValueAnimator morph = ValueAnimator.ofFloat(0f, 1f);
 
     private IntConsumer listener;
@@ -61,17 +58,12 @@ final class SingMixSlider extends View {
     private float startShape;
     private float startFill;
 
-    SingMixSlider(Context context, int icon, int trackColor, int fillColor) {
+    SingMixSlider(Context context, int icon, int trackColor, int fillColor, SingSliderLayout layout) {
         super(context);
         this.trackColor = trackColor;
         this.fillColor = fillColor;
         density = getResources().getDisplayMetrics().density;
-        boolean tablet = getResources().getConfiguration().smallestScreenWidthDp >= 600;
-        restingSize = dp(tablet ? 50 : 36);
-        touchSize = dp(tablet ? 58 : 48);
-        activeHeight = dp(tablet ? 96 : 78);
-        expandedWidth = dp(tablet ? 88 : 72);
-        expandedHeight = dp(tablet ? 184 : 156);
+        this.layout = layout;
         touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
         lightMic = context.getDrawable(icon).mutate();
         lightMic.setTint(fillColor);
@@ -144,10 +136,8 @@ final class SingMixSlider extends View {
     private void updateBounds() {
         ViewGroup.LayoutParams params = getLayoutParams();
         if (params == null) return;
-        float expansion = Math.max(0f, shape - 1f);
-        int width = Math.round(lerp(touchSize, expandedWidth, expansion));
-        int height = Math.round(shape <= 1f ? lerp(touchSize, activeHeight, shape)
-                : lerp(activeHeight, expandedHeight, expansion));
+        int width = layout.viewWidth(shape);
+        int height = layout.viewHeight(shape);
         if (params.width != width || params.height != height) {
             params.width = width;
             params.height = height;
@@ -159,14 +149,13 @@ final class SingMixSlider extends View {
     @Override
     protected void onDraw(Canvas canvas) {
         float expansion = Math.max(0f, shape - 1f);
-        float inset = (touchSize - restingSize) / 2f * (1f - expansion);
-        track.set(inset, inset, getWidth() - inset, getHeight() - inset);
+        layout.trackBounds(shape, getWidth(), getHeight(), getLayoutDirection() == LAYOUT_DIRECTION_RTL, setTrack);
         float radius = lerp(dp(11), dp(24), expansion);
         paint.setColor(trackColor);
         canvas.drawRoundRect(track, radius, radius, paint);
 
         float boundary = track.bottom - track.height() * fill;
-        int iconSize = Math.round(lerp(restingSize, dp(52), expansion));
+        int iconSize = Math.round(lerp(layout.restingSize, Math.max(layout.restingSize, dp(52)), expansion));
         int left = Math.round(track.centerX() - iconSize / 2f);
         int bottom = Math.round(track.bottom - dp(3) * expansion);
         lightMic.setBounds(left, bottom - iconSize, left + iconSize, bottom);
@@ -262,7 +251,7 @@ final class SingMixSlider extends View {
         }
         if (Math.abs(rawX(event, index) - startX) > touchSlop) moved = true;
         if (dragging) {
-            float value = startMix + delta * (MAX_MIX - MIN_MIX) / expandedHeight;
+            float value = startMix + delta * (MAX_MIX - MIN_MIX) / layout.expandedTrackHeight;
             if (value < MIN_MIX || value > MAX_MIX) {
                 // Reverse immediately after dragging past an endpoint.
                 startY = y;

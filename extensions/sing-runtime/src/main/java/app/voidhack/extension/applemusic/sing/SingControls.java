@@ -93,6 +93,7 @@ public final class SingControls {
         private final View loading;
         private final PlayerControls playerControls;
         private final Context context;
+        private final SingSliderLayout layout;
         private final SingMixSlider button;
         private final int platter;
         private final int foreground;
@@ -114,7 +115,14 @@ public final class SingControls {
             platter = color(context, "player_vibrant_tertiary", PLAYER_PLATTER);
             foreground = color(context, "player_vibrant_primary", PLAYER_FOREGROUND);
 
-            button = new SingMixSlider(context, icon, platter, foreground);
+            ViewGroup.LayoutParams bounds = slot.getLayoutParams();
+            ViewGroup.MarginLayoutParams margins = bounds instanceof ViewGroup.MarginLayoutParams ml ? ml : null;
+            layout = SingSliderLayout.fromSlot(bounds.width, bounds.height,
+                    slot.getPaddingStart(), slot.getPaddingTop(), slot.getPaddingEnd(), slot.getPaddingBottom(),
+                    margins == null ? 0 : margins.getMarginEnd(), margins == null ? 0 : margins.bottomMargin,
+                    slot.getResources().getDisplayMetrics().density,
+                    slot.getResources().getConfiguration().smallestScreenWidthDp >= 600);
+            button = new SingMixSlider(context, icon, platter, foreground, layout);
             button.setTag(BUTTON_TAG);
             button.setContentDescription(text(context, "title"));
             button.setOnClickListener(view -> {
@@ -136,11 +144,14 @@ public final class SingControls {
             // Keep the track's bottom end fixed while the child grows. Empty space in
             // this non-clickable slot passes touches through to the player underneath.
             slot.setPadding(0, 0, 0, 0);
-            ViewGroup.LayoutParams bounds = slot.getLayoutParams();
-            bounds.width = button.expandedWidth;
-            bounds.height = button.expandedHeight;
+            if (margins != null) {
+                if (margins.getMarginEnd() != layout.adjustedMarginEnd) margins.setMarginEnd(layout.adjustedMarginEnd);
+                margins.bottomMargin = layout.adjustedMarginBottom;
+            }
+            bounds.width = layout.slotWidth;
+            bounds.height = layout.slotHeight;
             slot.setLayoutParams(bounds);
-            slot.addView(button, new FrameLayout.LayoutParams(button.touchSize, button.touchSize,
+            slot.addView(button, new FrameLayout.LayoutParams(layout.restingViewWidth, layout.restingViewHeight,
                     Gravity.BOTTOM | Gravity.END));
             slot.addOnAttachStateChangeListener(this);
             syncButton();
@@ -231,7 +242,7 @@ public final class SingControls {
             int gap = dp(context, 8);
             int[] location = new int[2];
             button.getLocationInWindow(location);
-            int maxHeight = Math.max(dp(context, 72), location[1] - gap);
+            int maxHeight = Math.max(dp(context, 72), location[1] + layout.topInset - gap);
             View content = statusContent(mode);
             content.measure(View.MeasureSpec.makeMeasureSpec(root.getWidth(), View.MeasureSpec.AT_MOST),
                     View.MeasureSpec.makeMeasureSpec(maxHeight, View.MeasureSpec.AT_MOST));
@@ -252,15 +263,15 @@ public final class SingControls {
             });
             panel = mode;
             popup = window;
-            int offset = -height - button.getHeight() - gap;
-            window.showAsDropDown(button, 0, offset, Gravity.END);
+            boolean rtl = button.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+            int offset = -height - button.getHeight() + layout.topInset - gap;
+            window.showAsDropDown(button, rtl ? layout.endInset : -layout.endInset, offset, Gravity.END);
             if ((mode == Panel.PREPARING) && playerControls != null) {
                 playerControls.voidhackShowControls();
             }
             syncButton();
 
-            content.setPivotX(slot.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL
-                    ? button.getWidth() / 2f : width - button.getWidth() / 2f);
+            content.setPivotX(rtl ? layout.restingSize / 2f : width - layout.restingSize / 2f);
             content.setPivotY(height);
             content.setScaleY(0.91f);
             content.setAlpha(0f);

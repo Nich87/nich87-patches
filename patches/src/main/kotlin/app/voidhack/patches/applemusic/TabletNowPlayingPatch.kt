@@ -24,6 +24,7 @@ import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 import org.w3c.dom.Element
 
 private const val DIVIDER = "@id/artwork_guideline_end"
+private const val SING_ANCHOR = "@id/voidhack_sing_anchor"
 private const val LYRICS_FOOTER = "voidhack_split_lyrics_footer"
 private const val TABLET_CONTROLS = "app.voidhack.extension.applemusic.tablet.SplitControls"
 private const val SPLIT_LAYOUT = "layout-sw600dp-w720dp-land"
@@ -93,6 +94,29 @@ private fun Element.addTranslationsButton(
     appendChild(btn)
 }
 
+// Resolve the mirrored bias against the resting button, even when the slider expands.
+private fun Element.addSingAnchor(
+    startTo: String,
+    endAttr: String,
+    endTo: String,
+    bottomTo: String,
+    marginBottom: String,
+    bias: String,
+    size: String,
+) {
+    val anchor = ownerDocument.createElement("Space")
+    anchor.android("id", "@+id/voidhack_sing_anchor")
+    anchor.android("importantForAccessibility", "no")
+    anchor.width(size)
+    anchor.height(size)
+    anchor.android("layout_marginBottom", marginBottom)
+    anchor.constraint("Start_toStartOf", startTo)
+    anchor.constraint(endAttr, endTo)
+    anchor.constraint("Bottom_toBottomOf", bottomTo)
+    anchor.constraint("Horizontal_bias", bias)
+    appendChild(anchor)
+}
+
 private fun Element.addSingSlot(
     controlsId: String,
     marginBottom: String,
@@ -100,16 +124,14 @@ private fun Element.addSingSlot(
     size: String = "48dp",
     padding: String = "6dp",
 ) {
+    addSingAnchor(controlsId, "End_toEndOf", controlsId, controlsId, marginBottom, bias, size)
     val slot = ownerDocument.createElement("FrameLayout")
     slot.android("id", "@+id/voidhack_sing_slot")
     slot.width(size)
     slot.height(size)
     slot.android("padding", padding)
-    slot.android("layout_marginBottom", marginBottom)
-    slot.constraint("Start_toStartOf", controlsId)
-    slot.constraint("End_toEndOf", controlsId)
-    slot.constraint("Bottom_toBottomOf", controlsId)
-    slot.constraint("Horizontal_bias", bias)
+    slot.constraint("End_toEndOf", SING_ANCHOR)
+    slot.constraint("Bottom_toBottomOf", SING_ANCHOR)
     appendChild(slot)
 }
 
@@ -279,6 +301,15 @@ private fun Element.splitSheet(lyrics: Boolean, compact: Boolean) {
             scaleType = translationScale,
         )
     }
+    addSingAnchor(
+        startTo = "parent",
+        endAttr = "End_toStartOf",
+        endTo = DIVIDER,
+        bottomTo = "@id/controls",
+        marginBottom = actionMargin,
+        bias = if (compact) "0.96" else "0.94",
+        size = actionSize,
+    )
     divider()
 }
 
@@ -607,11 +638,8 @@ private val tabletNowPlayingResources = resourcePatch {
                     android:layout_width="$size"
                     android:layout_height="$size"
                     android:padding="${if (compact) "6dp" else EDGE_PADDING}"
-                    android:layout_marginBottom="${if (compact) "4dp" else ROW_MARGIN}"
-                    app:layout_constraintStart_toStartOf="parent"
-                    app:layout_constraintEnd_toStartOf="$DIVIDER"
-                    app:layout_constraintBottom_toBottomOf="@id/controls"
-                    app:layout_constraintHorizontal_bias="${if (compact) "0.96" else "0.94"}" />
+                    app:layout_constraintEnd_toEndOf="$SING_ANCHOR"
+                    app:layout_constraintBottom_toBottomOf="$SING_ANCHOR" />
             """.trimIndent())
         }
         // Stock pronunciation and translation views inherit a fixed 20sp title style.
