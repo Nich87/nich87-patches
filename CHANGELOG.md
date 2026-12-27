@@ -1,3 +1,9 @@
+## [1.15.0-dev.9](https://github.com/Nich87/nich87-patches/compare/v1.15.0-dev.8...v1.15.0-dev.9) (2026-12-27)
+
+### 🐛 Bug Fixes
+
+* prevent immersive player artwork flicker when switching tracks ([c75337d](https://github.com/Nich87/nich87-patches/commit/c75337d65a9602174498b8839f9f926d89298747)), closes [#89](https://github.com/Nich87/nich87-patches/issues/89)
+
 ## [1.15.0-dev.8](https://github.com/Nich87/nich87-patches/compare/v1.15.0-dev.7...v1.15.0-dev.8) (2026-12-27)
 
 ### 🐛 Bug Fixes
