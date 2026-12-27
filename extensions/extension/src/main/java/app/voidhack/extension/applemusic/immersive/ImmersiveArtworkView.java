@@ -8,6 +8,9 @@ import android.os.SystemClock;
 import android.util.Log;
 import android.view.View;
 
+import app.voidhack.extension.applemusic.immersive.ImmersivePolicy.ArtworkSource;
+import app.voidhack.extension.applemusic.immersive.ImmersivePolicy.ArtworkSource.Action;
+
 import java.util.function.BooleanSupplier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -22,13 +25,14 @@ final class ImmersiveArtworkView extends View {
     private final RectF bounds = new RectF(), hero = new RectF();
     private final Rect titleBand = new Rect();
     private final BooleanSupplier ownerActive;
+    private final Runnable onStateChanged;
+    private final ArtworkSource state = new ArtworkSource();
+    private final Runnable clearMissing = this::clearMissing;
     private Frame current, previous;
     private final Runnable finishFade = () -> {
         previous = null;
         invalidate();
     };
-    private Bitmap requested;
-    private int generation;
     private Future<?> job;
     private boolean crop, split, rtl, hidden;
     private float splitFraction = .5f;
@@ -37,29 +41,59 @@ final class ImmersiveArtworkView extends View {
     private float quiet, fromQuiet, titleProgress;
     private long quietSince;
 
-    ImmersiveArtworkView(Context context, BooleanSupplier ownerActive) {
+    ImmersiveArtworkView(Context context, BooleanSupplier ownerActive, Runnable onStateChanged) {
         super(context);
         this.ownerActive = ownerActive;
+        this.onStateChanged = onStateChanged;
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         setVisibility(INVISIBLE);
     }
 
-    boolean ready() { return current != null; }
+    boolean ready() { return state.ready(); }
 
     void source(Bitmap bitmap) {
-        if (requested == bitmap) return;
-        requested = bitmap;
-        int ticket = ++generation;
+        if (bitmap != null && bitmap.isRecycled()) bitmap = null;
+        int gen = bitmap == null ? 0 : bitmap.getGenerationId();
+        Action action = state.onSource(bitmap, gen);
+        if (action == Action.NONE) return;
+        cancelJob();
+        updateMissingTimeout(action);
+        if (action == Action.PREPARE) prepare(bitmap, gen, state.ticket());
+    }
+
+    void clear() {
+        boolean wasReady = state.onClear();
+        cancelJob();
+        MAIN.removeCallbacks(clearMissing);
+        if (!wasReady) return;
+        dropFrames();
+    }
+
+    private void cancelJob() {
         if (job != null) job.cancel(true);
         job = null;
-        if (bitmap == null) {
-            MAIN.removeCallbacks(finishFade);
-            coverPaint.setShader(null);
-            scrimPaint.setShader(null);
-            current = previous = null;
-            invalidate();
-            return;
-        }
+    }
+
+    private void updateMissingTimeout(Action action) {
+        MAIN.removeCallbacks(clearMissing);
+        if (action == Action.HOLD) MAIN.postDelayed(clearMissing, ImmersivePolicy.MISSING_ARTWORK_GRACE_MS);
+    }
+
+    private void clearMissing() {
+        if (!ownerActive.getAsBoolean() || !state.onMissingTimeout()) return;
+        dropFrames();
+        onStateChanged.run();
+    }
+
+    private void dropFrames() {
+        MAIN.removeCallbacks(finishFade);
+        coverPaint.setShader(null);
+        scrimPaint.setShader(null);
+        current = previous = null;
+        invalidate();
+    }
+
+    private void prepare(Bitmap bitmap, int gen, int ticket) {
         int limit = Math.min(1440, Math.max(getWidth(), getHeight()));
         if (limit <= 0) limit = Math.min(1440, getResources().getDisplayMetrics().widthPixels);
         final int displayLimit = Math.max(1, limit);
@@ -67,20 +101,27 @@ final class ImmersiveArtworkView extends View {
             ImmersiveBlur data;
             try {
                 data = ImmersiveBlur.prepare(bitmap, displayLimit);
-            } catch (IllegalStateException | IllegalArgumentException error) {
+            } catch (RuntimeException error) {
                 Log.d("ImmersivePlayer", "Artwork loader released bitmap", error);
                 data = null;
             }
             ImmersiveBlur result = data;
             MAIN.post(() -> {
-                if (generation != ticket || !ownerActive.getAsBoolean()) return;
+                if (!ownerActive.getAsBoolean()) return;
+                boolean wasReady = ready();
+                Action action = state.onPrepared(ticket, bitmap, gen, result != null);
+                if (action == Action.NONE) return;
                 job = null;
+                updateMissingTimeout(action);
+                if (action != Action.APPLY) return;
                 MAIN.removeCallbacks(finishFade);
-                previous = result == null ? null : current;
+                long now = SystemClock.uptimeMillis();
+                if (previous == null || now - changed >= 160L) previous = current;
                 if (previous != null) MAIN.postDelayed(finishFade, 320);
-                current = result == null ? null : new Frame(result);
-                changed = SystemClock.uptimeMillis();
+                current = new Frame(result);
+                changed = now;
                 rebuild();
+                if (!wasReady) onStateChanged.run();
             });
         });
     }

@@ -148,7 +148,7 @@ public final class ImmersivePlayerController implements ViewTreeObserver.OnPreDr
             Object browser = call(fragment, "getMediaBrowser");
             if (browser != null) playing = (Boolean) call(browser, "isPlaying");
         } catch (ReflectiveOperationException ignored) { /* PlayerListener supplies subsequent state. */ }
-        backdrop = new ImmersiveArtworkView(activity, this::isCurrent);
+        backdrop = new ImmersiveArtworkView(activity, this::isCurrent, this::refresh);
         root.addView(backdrop, root.indexOfChild(motion), new ViewGroup.LayoutParams(-1, -1));
         // Hidden controls cannot receive a DOWN (some seek bars act before UP).
         // Parent interception stays enabled throughout the stream.
@@ -291,7 +291,7 @@ public final class ImmersivePlayerController implements ViewTreeObserver.OnPreDr
         if (!wants) {
             drawable = null;
             seenDrawable = false;
-            backdrop.source(null);
+            backdrop.clear();
         }
         if (wants && image != null && (!seenDrawable || drawable != image.getDrawable())) {
             drawable = image.getDrawable();
@@ -688,7 +688,7 @@ public final class ImmersivePlayerController implements ViewTreeObserver.OnPreDr
             observer.removeOnPreDrawListener(this);
             observer.removeOnWindowFocusChangeListener(this);
         }
-        backdrop.source(null);
+        backdrop.clear();
         Runnable removeViews = () -> {
             root.removeView(backdrop);
             song.removeView(tapShield);

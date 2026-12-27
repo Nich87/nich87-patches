@@ -1,8 +1,10 @@
 package app.voidhack.extension.applemusic.immersive;
 
 import org.junit.Test;
+import app.voidhack.extension.applemusic.immersive.ImmersivePolicy.ArtworkSource;
 import static org.junit.Assert.*;
 import static app.voidhack.extension.applemusic.immersive.ImmersivePolicy.Artwork.*;
+import static app.voidhack.extension.applemusic.immersive.ImmersivePolicy.ArtworkSource.Action.*;
 import static app.voidhack.extension.applemusic.immersive.ImmersivePolicy.Media.*;
 
 public final class ImmersivePolicyTest {
@@ -21,6 +23,170 @@ public final class ImmersivePolicyTest {
             assertEquals(NATIVE, ImmersivePolicy.artwork(true, false, STATIC, split));
             assertEquals(NATIVE, ImmersivePolicy.artwork(false, true, STATIC, split));
         }
+    }
+
+    private static ArtworkSource displaying(Object bitmap) {
+        ArtworkSource source = new ArtworkSource();
+        assertEquals(PREPARE, source.onSource(bitmap, 1));
+        assertFalse(source.ready());
+        assertEquals(APPLY, source.onPrepared(source.ticket(), bitmap, 1, true));
+        assertTrue(source.ready());
+        return source;
+    }
+
+    @Test public void missingWithoutAFrameDoesNotStartGrace() {
+        ArtworkSource source = new ArtworkSource();
+        assertEquals(NONE, source.onSource(null, 0));
+        assertFalse(source.onMissingTimeout());
+        assertFalse(source.ready());
+    }
+
+    @Test public void sameAlbumReturnsWithoutAnotherBlurOrFade() {
+        Object a = new Object();
+        ArtworkSource source = displaying(a);
+        assertEquals(HOLD, source.onSource(null, 0));
+        assertTrue(source.ready());
+        assertEquals(REUSE, source.onSource(a, 1));
+        assertEquals(NONE, source.onSource(a, 1));
+        assertFalse(source.onMissingTimeout());
+        assertTrue(source.ready());
+    }
+
+    @Test public void repeatedPlaceholdersDoNotExtendGraceAndTimeoutRestoresNativeCard() {
+        Object a = new Object();
+        ArtworkSource source = displaying(a);
+        assertEquals(HOLD, source.onSource(null, 0));
+        assertEquals(NONE, source.onSource(null, 0));
+        assertEquals(NONE, source.onSource(null, 0));
+        assertEquals(COVER, ImmersivePolicy.artwork(true, source.ready(), STATIC, false));
+        assertTrue(source.onMissingTimeout());
+        assertEquals(NATIVE, ImmersivePolicy.artwork(true, source.ready(), STATIC, false));
+        assertFalse(source.onMissingTimeout());
+        assertEquals(NONE, source.onSource(null, 0));
+        assertEquals(PREPARE, source.onSource(a, 1));
+    }
+
+    @Test public void pooledBitmapWithNewPixelsNeedsANewFrame() {
+        Object a = new Object();
+        ArtworkSource source = displaying(a);
+        assertEquals(HOLD, source.onSource(null, 0));
+        assertEquals(PREPARE, source.onSource(a, 2));
+        assertTrue(source.ready());
+        int ticket = source.ticket();
+        assertEquals(NONE, source.onSource(a, 2));
+        assertEquals(APPLY, source.onPrepared(ticket, a, 2, true));
+        assertEquals(PREPARE, source.onSource(a, 3));
+    }
+
+    @Test public void replacementKeepsPreviousFrameEvenIfPreparationOutlastsGrace() {
+        Object a = new Object(), b = new Object();
+        ArtworkSource source = displaying(a);
+        assertEquals(HOLD, source.onSource(null, 0));
+        assertEquals(PREPARE, source.onSource(b, 1));
+        assertFalse(source.onMissingTimeout());
+        assertTrue(source.ready());
+        assertEquals(APPLY, source.onPrepared(source.ticket(), b, 1, true));
+        assertTrue(source.ready());
+        assertEquals(HOLD, source.onSource(null, 0));
+        assertEquals(REUSE, source.onSource(b, 1));
+    }
+
+    @Test public void missingDuringInitialLoadCancelsTheWorkerWithoutGrace() {
+        ArtworkSource source = new ArtworkSource();
+        Object a = new Object();
+        assertEquals(PREPARE, source.onSource(a, 1));
+        int ticket = source.ticket();
+        assertEquals(CANCEL, source.onSource(null, 0));
+        assertEquals(NONE, source.onPrepared(ticket, a, 1, true));
+        assertFalse(source.onMissingTimeout());
+        assertFalse(source.ready());
+    }
+
+    @Test public void supersededWorkerCannotReplaceOrCancelNewerRequest() {
+        ArtworkSource source = new ArtworkSource();
+        Object a = new Object(), b = new Object();
+        assertEquals(PREPARE, source.onSource(a, 1));
+        int first = source.ticket();
+        assertEquals(PREPARE, source.onSource(b, 1));
+        int second = source.ticket();
+        assertEquals(NONE, source.onPrepared(first, a, 1, true));
+        assertFalse(source.ready());
+        assertEquals(APPLY, source.onPrepared(second, b, 1, true));
+        assertEquals(NONE, source.onPrepared(first, a, 1, false));
+        assertEquals(NONE, source.onSource(b, 1));
+    }
+
+    @Test public void failedReplacementAllowsRetryAndOnlyDropsFrameAfterGrace() {
+        Object a = new Object(), b = new Object();
+        ArtworkSource source = displaying(a);
+        assertEquals(PREPARE, source.onSource(b, 1));
+        assertEquals(HOLD, source.onPrepared(source.ticket(), b, 1, false));
+        assertTrue(source.ready());
+        assertEquals(NONE, source.onSource(null, 0));
+        assertEquals(PREPARE, source.onSource(b, 1));
+        assertFalse(source.onMissingTimeout());
+        assertEquals(HOLD, source.onPrepared(source.ticket(), b, 1, false));
+        assertTrue(source.ready());
+        assertTrue(source.onMissingTimeout());
+        assertFalse(source.ready());
+    }
+
+    @Test public void failedInitialLoadCanRetryWithoutGrace() {
+        Object a = new Object();
+        ArtworkSource source = new ArtworkSource();
+        assertEquals(PREPARE, source.onSource(a, 1));
+        assertEquals(CANCEL, source.onPrepared(source.ticket(), a, 1, false));
+        assertFalse(source.onMissingTimeout());
+        assertFalse(source.ready());
+        assertEquals(PREPARE, source.onSource(a, 1));
+    }
+
+    @Test public void skippingBackReusesDisplayedArtworkAndRejectsLateReplacement() {
+        Object a = new Object(), b = new Object();
+        ArtworkSource source = displaying(a);
+        assertEquals(PREPARE, source.onSource(b, 1));
+        int ticket = source.ticket();
+        assertEquals(HOLD, source.onSource(null, 0));
+        assertEquals(REUSE, source.onSource(a, 1));
+        assertEquals(NONE, source.onPrepared(ticket, b, 1, true));
+        assertFalse(source.onMissingTimeout());
+        assertTrue(source.ready());
+        assertEquals(NONE, source.onSource(a, 1));
+    }
+
+    @Test public void reuseWithoutPlaceholderAlsoCancelsPendingReplacement() {
+        Object a = new Object(), b = new Object();
+        ArtworkSource source = displaying(a);
+        assertEquals(PREPARE, source.onSource(b, 1));
+        int ticket = source.ticket();
+        assertEquals(REUSE, source.onSource(a, 1));
+        assertEquals(NONE, source.onPrepared(ticket, b, 1, false));
+        assertFalse(source.onMissingTimeout());
+        assertTrue(source.ready());
+    }
+
+    @Test public void explicitClearImmediatelyDiscardsFrameAndPendingTimeout() {
+        Object a = new Object();
+        ArtworkSource source = displaying(a);
+        assertEquals(HOLD, source.onSource(null, 0));
+        assertTrue(source.onClear());
+        assertFalse(source.ready());
+        assertFalse(source.onMissingTimeout());
+        assertFalse(source.onClear());
+        assertEquals(PREPARE, source.onSource(a, 1));
+    }
+
+    @Test public void explicitClearInvalidatesPreparationAndForgetsRequest() {
+        Object b = new Object();
+        ArtworkSource source = displaying(new Object());
+        assertEquals(PREPARE, source.onSource(b, 1));
+        int ticket = source.ticket();
+        assertTrue(source.onClear());
+        assertFalse(source.ready());
+        assertEquals(PREPARE, source.onSource(b, 1));
+        assertEquals(NONE, source.onPrepared(ticket, b, 1, true));
+        assertFalse(source.ready());
+        assertFalse(source.onClear());
     }
 
     @Test public void phoneLandscapeDisablesTheTimerRegardlessOfSplitLayout() {

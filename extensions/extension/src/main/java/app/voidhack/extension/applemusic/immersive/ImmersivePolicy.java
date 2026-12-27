@@ -1,6 +1,8 @@
 package app.voidhack.extension.applemusic.immersive;
 
 final class ImmersivePolicy {
+    static final long MISSING_ARTWORK_GRACE_MS = 750L;
+
     enum Artwork { NATIVE, COVER, SPLIT_COVER }
 
     enum Media { STATIC, SQUARE_MOTION, TALL_MOTION, MUSIC_VIDEO }
@@ -79,6 +81,74 @@ final class ImmersivePolicy {
     static Artwork artwork(boolean enabled, boolean ready, Media media, boolean split) {
         if (!enabled || !ready || media != Media.STATIC) return Artwork.NATIVE;
         return split ? Artwork.SPLIT_COVER : Artwork.COVER;
+    }
+
+    // Glide clears the image between tracks and may reuse the same bitmap with new pixels.
+    static final class ArtworkSource {
+        enum Action { NONE, CANCEL, HOLD, REUSE, PREPARE, APPLY }
+
+        private Object displayedToken, requestedToken;
+        private int displayedGen, requestedGen, generation;
+        private boolean hasFrame, inFlight, missingPending;
+
+        boolean ready() { return hasFrame; }
+        int ticket() { return generation; }
+
+        Action onSource(Object token, int gen) {
+            if (token == null) {
+                if (requestedToken == null && !inFlight && (!hasFrame || missingPending)) return Action.NONE;
+                generation++;
+                inFlight = false;
+                return missing();
+            }
+            if (requestedToken == token && requestedGen == gen) return Action.NONE;
+            requestedToken = token;
+            requestedGen = gen;
+            missingPending = false;
+            generation++;
+            inFlight = !(hasFrame && displayedToken == token && displayedGen == gen);
+            return inFlight ? Action.PREPARE : Action.REUSE;
+        }
+
+        Action onPrepared(int ticket, Object token, int gen, boolean succeeded) {
+            if (generation != ticket || !inFlight) return Action.NONE;
+            inFlight = false;
+            if (!succeeded) return missing();
+            missingPending = false;
+            hasFrame = true;
+            displayedToken = token;
+            displayedGen = gen;
+            return Action.APPLY;
+        }
+
+        private Action missing() {
+            requestedToken = null;
+            requestedGen = 0;
+            missingPending = hasFrame;
+            return missingPending ? Action.HOLD : Action.CANCEL;
+        }
+
+        boolean onMissingTimeout() {
+            if (!missingPending || requestedToken != null || inFlight) return false;
+            dropFrame();
+            return true;
+        }
+
+        boolean onClear() {
+            boolean wasReady = hasFrame;
+            generation++;
+            requestedToken = null;
+            requestedGen = 0;
+            inFlight = false;
+            dropFrame();
+            return wasReady;
+        }
+
+        private void dropFrame() {
+            missingPending = hasFrame = false;
+            displayedToken = null;
+            displayedGen = 0;
+        }
     }
 
     static boolean expanded(boolean active, int state, float offset, boolean previouslyExpanded) {
