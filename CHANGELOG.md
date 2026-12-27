@@ -1,3 +1,9 @@
+## [1.15.0-dev.8](https://github.com/Nich87/nich87-patches/compare/v1.15.0-dev.7...v1.15.0-dev.8) (2026-12-27)
+
+### 🐛 Bug Fixes
+
+* align Apple Music Sing button with lyrics translation controls ([6193df6](https://github.com/Nich87/nich87-patches/commit/6193df600b1181fdf3145553cf9d557c9802ae20)), closes [#88](https://github.com/Nich87/nich87-patches/issues/88)
+
 ## [1.15.0-dev.7](https://github.com/Nich87/nich87-patches/compare/v1.15.0-dev.6...v1.15.0-dev.7) (2026-12-26)
 
 ### ✨ New Features
