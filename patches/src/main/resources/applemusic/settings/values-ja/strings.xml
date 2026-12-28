@@ -1,6 +1,8 @@
 <resources>
     <string name="voidhack_settings_back">戻る</string>
-    <string name="voidhack_settings_appearance">外観と操作</string>
+    <string name="voidhack_settings_appearance">外観</string>
+    <string name="voidhack_settings_navigation">ナビゲーション</string>
+    <string name="voidhack_settings_now_playing">再生中の画面</string>
     <string name="voidhack_settings_glass">Liquid Glass</string>
     <string name="voidhack_settings_now_playing_gestures">再生中の画面でのスワイプ操作</string>
     <string name="voidhack_settings_now_playing_swipe_tracks">左右にスワイプして曲を切り替える</string>
@@ -21,7 +23,7 @@
     <string name="voidhack_settings_glass_opacity_hint">不透明度を上げると、ガラスがライトモードでは明るく、ダークモードでは暗くなります。</string>
     <string name="voidhack_settings_glass_reset">デフォルトに戻す</string>
     <string name="voidhack_settings_lyrics">歌詞</string>
-    <string name="voidhack_settings_audio">オーディオ</string>
+    <string name="voidhack_settings_audio">オーディオと再生</string>
     <string name="voidhack_settings_background_playback">アプリを閉じても再生を続ける</string>
     <string name="voidhack_settings_background_playback_summary">最近使ったアプリの一覧からApple Musicをスワイプして消しても、音楽の再生を続けます。</string>
     <string name="voidhack_settings_library">ライブラリ</string>

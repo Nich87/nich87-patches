@@ -1,6 +1,8 @@
 <resources>
     <string name="voidhack_settings_back">Back</string>
-    <string name="voidhack_settings_appearance">Appearance and controls</string>
+    <string name="voidhack_settings_appearance">Appearance</string>
+    <string name="voidhack_settings_navigation">Navigation</string>
+    <string name="voidhack_settings_now_playing">Now Playing</string>
     <string name="voidhack_settings_glass">Liquid Glass</string>
     <string name="voidhack_settings_now_playing_gestures">Now Playing swipe gestures</string>
     <string name="voidhack_settings_now_playing_swipe_tracks">Swipe left/right to change tracks</string>
@@ -21,7 +23,7 @@
     <string name="voidhack_settings_glass_opacity_hint">Higher opacity makes the glass lighter in light mode and darker in dark mode.</string>
     <string name="voidhack_settings_glass_reset">Restore defaults</string>
     <string name="voidhack_settings_lyrics">Lyrics</string>
-    <string name="voidhack_settings_audio">Audio</string>
+    <string name="voidhack_settings_audio">Audio &amp; Playback</string>
     <string name="voidhack_settings_background_playback">Keep playing after closing</string>
     <string name="voidhack_settings_background_playback_summary">Keep music playing when you swipe Apple Music away from recent apps.</string>
     <string name="voidhack_settings_library">Library</string>
