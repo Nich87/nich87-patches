@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-27T02:45:18",
-  "description": "## [1.15.0-dev.9](https://github.com/Nich87/nich87-patches/compare/v1.15.0-dev.8...v1.15.0-dev.9) (2026-12-27)\n\n### 🐛 Bug Fixes\n\n* prevent immersive player artwork flicker when switching tracks ([c75337d](https://github.com/Nich87/nich87-patches/commit/c75337d65a9602174498b8839f9f926d89298747)), closes [#89](https://github.com/Nich87/nich87-patches/issues/89)",
-  "download_url": "https://github.com/Nich87/nich87-patches/releases/download/v1.15.0-dev.9/patches-1.15.0-dev.9.mpp",
+  "created_at": "2026-12-28T04:17:05",
+  "description": "## [1.15.0-dev.10](https://github.com/Nich87/nich87-patches/compare/v1.15.0-dev.9...v1.15.0-dev.10) (2026-12-28)\n\n### ✨ New Features\n\n* modularize extensions, organize patch/settings categories, and fix playlist add crash ([6f46013](https://github.com/Nich87/nich87-patches/commit/6f46013c54831b5a2ab219554af309a6b7a5181c))",
+  "download_url": "https://github.com/Nich87/nich87-patches/releases/download/v1.15.0-dev.10/patches-1.15.0-dev.10.mpp",
   "signature_download_url": "",
-  "version": "1.15.0-dev.9"
+  "version": "1.15.0-dev.10"
 }

@@ -1,3 +1,9 @@
+## [1.15.0-dev.10](https://github.com/Nich87/nich87-patches/compare/v1.15.0-dev.9...v1.15.0-dev.10) (2026-12-28)
+
+### ✨ New Features
+
+* modularize extensions, organize patch/settings categories, and fix playlist add crash ([6f46013](https://github.com/Nich87/nich87-patches/commit/6f46013c54831b5a2ab219554af309a6b7a5181c))
+
 ## [1.15.0-dev.9](https://github.com/Nich87/nich87-patches/compare/v1.15.0-dev.8...v1.15.0-dev.9) (2026-12-27)
 
 ### 🐛 Bug Fixes
