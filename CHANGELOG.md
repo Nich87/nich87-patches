@@ -1,3 +1,9 @@
+## [1.15.0-dev.11](https://github.com/Nich87/nich87-patches/compare/v1.15.0-dev.10...v1.15.0-dev.11) (2026-12-29)
+
+### ✨ New Features
+
+* add version info and debug/crash logs to Apple Music patch settings ([a2aa433](https://github.com/Nich87/nich87-patches/commit/a2aa433aebde072ec0e963a39360fd765853a28c))
+
 ## [1.15.0-dev.10](https://github.com/Nich87/nich87-patches/compare/v1.15.0-dev.9...v1.15.0-dev.10) (2026-12-28)
 
 ### ✨ New Features

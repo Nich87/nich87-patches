@@ -48,7 +48,7 @@ https://github.com/user-attachments/assets/85db8424-fd96-4523-a3c8-d5f4a4a7e504
 ## Patches
 
 <!-- PATCHES_START -->
-> **[v1.15.0-dev.10](https://github.com/Nich87/nich87-patches/releases/tag/v1.15.0-dev.10)**&nbsp;&nbsp;•&nbsp;&nbsp;`dev`&nbsp;&nbsp;•&nbsp;&nbsp;46 patches total
+> **[v1.15.0-dev.11](https://github.com/Nich87/nich87-patches/releases/tag/v1.15.0-dev.11)**&nbsp;&nbsp;•&nbsp;&nbsp;`dev`&nbsp;&nbsp;•&nbsp;&nbsp;46 patches total
 <details>
 <summary>📦 Apple Music&nbsp;&nbsp;•&nbsp;&nbsp;44 patches</summary>
 <br>
