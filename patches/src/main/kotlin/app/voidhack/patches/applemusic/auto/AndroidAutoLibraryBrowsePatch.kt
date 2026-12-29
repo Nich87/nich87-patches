@@ -13,6 +13,7 @@ import app.morphe.patcher.util.proxy.mutableTypes.MutableClass
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMutable
 import app.morphe.patcher.util.smali.ExternalLabel
 import app.voidhack.patches.applemusic.shared.appleMusicAutoExtension
+import app.voidhack.patches.applemusic.shared.appleMusicBytecodePatch
 import app.voidhack.patches.applemusic.shared.appleMusicCompatibility
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.AccessFlags
@@ -305,7 +306,7 @@ internal val androidAutoTrackSelectionPatch = bytecodePatch {
 }
 
 @Suppress("unused")
-val androidAutoLibraryBrowsePatch = bytecodePatch(
+val androidAutoLibraryBrowsePatch = appleMusicBytecodePatch(
     name = "Android Auto album and artist browsing",
     description = "Browse a library album or artist in Android Auto and play its songs in order starting at the selected track.",
     default = false,

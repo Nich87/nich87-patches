@@ -3,13 +3,12 @@ package app.voidhack.patches.applemusic.library
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.patch.resourcePatch
 import app.voidhack.patches.applemusic.shared.APPLE_MUSIC_710
 import app.voidhack.patches.applemusic.shared.APPLE_MUSIC_710_BETA
+import app.voidhack.patches.applemusic.shared.appleMusicBytecodePatch
 import app.voidhack.patches.applemusic.shared.appleMusicCompatibility
 import app.voidhack.patches.applemusic.shared.appleMusicLibraryToolsExtension
-import app.voidhack.patches.applemusic.shared.appleMusicSettingsPatch
 import app.voidhack.patches.applemusic.shared.enableSettingsEntry
 import app.voidhack.patches.applemusic.shared.uses701LibraryBindings
 import app.voidhack.patches.applemusic.shared.uses702ComposeComposer
@@ -63,14 +62,14 @@ private class LibraryComposeMenuState(definingClass: String, stateType: String, 
 )
 
 @Suppress("unused")
-val libraryToolsPatch = bytecodePatch(
+val libraryToolsPatch = appleMusicBytecodePatch(
     name = "Library import, export and downloads",
     description = "Adds JSON library and playlist backups, additive import, and a native download action for the entire library.",
 ) {
     category("Library & Playlists")
     dependsOn(appleMusicLibraryToolsExtension)
 
-    dependsOn(libraryToolsResources, appleMusicSettingsPatch)
+    dependsOn(libraryToolsResources)
     compatibleWith(appleMusicCompatibility)
 
     execute {

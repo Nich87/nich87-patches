@@ -5,9 +5,9 @@ import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
-import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.patch.resourcePatch
 import app.morphe.patcher.util.smali.ExternalLabel
+import app.voidhack.patches.applemusic.shared.appleMusicBytecodePatch
 import app.voidhack.patches.applemusic.shared.appleMusicCompatibility
 import app.voidhack.patches.applemusic.shared.appleMusicQualityExtension
 import app.voidhack.patches.applemusic.shared.enableSettingsEntry
@@ -144,7 +144,7 @@ private object UsbSinkConfigCreateAudioTrackV21 : Fingerprint(
 )
 
 @Suppress("unused")
-val usbDacOutputPatch = bytecodePatch(
+val usbDacOutputPatch = appleMusicBytecodePatch(
     name = "USB DAC bit-perfect output",
     description = "Adds bit-perfect USB DAC output to bypass Android resampling and mixing via Android 14+ USB exclusive/native-rate mixer modes or an experimental userspace USB Direct driver with DAC hardware volume. Configured from the Now Playing audio quality sheet.",
     default = false,

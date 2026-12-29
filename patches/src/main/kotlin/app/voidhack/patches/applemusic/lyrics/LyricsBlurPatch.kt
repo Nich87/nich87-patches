@@ -6,10 +6,10 @@ import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.extensions.InstructionExtensions.removeInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.BytecodePatchContext
-import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableClass
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMutable
+import app.voidhack.patches.applemusic.shared.appleMusicBytecodePatch
 import app.voidhack.patches.applemusic.shared.appleMusicCompatibility
 import app.voidhack.patches.applemusic.shared.appleMusicLyricsExtension
 import com.android.tools.smali.dexlib2.AccessFlags
@@ -35,7 +35,7 @@ private const val BRIDGE = "Lapp/voidhack/extension/applemusic/lyrics/LyricsBlur
 private const val LINE = "Lcom/apple/android/music/ttml/javanative/model/LyricsLine\$LyricsLineNative;"
 
 @Suppress("unused")
-val lyricsBlurPatch = bytecodePatch(
+val lyricsBlurPatch = appleMusicBytecodePatch(
     name = "Blur unfocused lyrics",
     description = "Blurs unfocused synced lyrics during playback. Can be turned off in Lyrics settings. Requires Android 12 or later.",
     default = false,

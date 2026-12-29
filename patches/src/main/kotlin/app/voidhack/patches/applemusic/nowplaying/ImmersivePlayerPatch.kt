@@ -8,12 +8,11 @@ import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.patch.BytecodePatchContext
-import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.util.smali.ExternalLabel
 import app.voidhack.patches.applemusic.appearance.MainActivityCreated
+import app.voidhack.patches.applemusic.shared.appleMusicBytecodePatch
 import app.voidhack.patches.applemusic.shared.appleMusicCompatibility
 import app.voidhack.patches.applemusic.shared.appleMusicNowPlayingExtension
-import app.voidhack.patches.applemusic.shared.appleMusicSettingsPatch
 import app.voidhack.patches.applemusic.shared.enableSettingsEntry
 import app.voidhack.patches.applemusic.shared.playerTouchDispatch
 import app.voidhack.patches.applemusic.shared.settingsStrings
@@ -66,7 +65,7 @@ internal fun BytecodePatchContext.bindPlayerSheetState(controller: String) {
 private val immersiveResources = settingsStrings("immersive", "voidhack_immersive_player")
 
 @Suppress("unused")
-val immersivePlayerPatch = bytecodePatch(
+val immersivePlayerPatch = appleMusicBytecodePatch(
     name = "Immersive player",
     description = "Expand Now Playing artwork edge to edge, hide system bars and fade controls after inactivity.",
     default = false,
@@ -75,7 +74,7 @@ val immersivePlayerPatch = bytecodePatch(
     dependsOn(appleMusicNowPlayingExtension)
 
     compatibleWith(appleMusicCompatibility)
-    dependsOn(appleMusicSettingsPatch, immersiveResources, playerTouchDispatch)
+    dependsOn(immersiveResources, playerTouchDispatch)
     execute {
         DeliveredBitmap.method.apply {
             val outer = instructions.withIndex().single { (_, i) ->

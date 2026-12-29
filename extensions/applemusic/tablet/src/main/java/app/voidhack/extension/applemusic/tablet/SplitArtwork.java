@@ -8,7 +8,6 @@ import android.graphics.SurfaceTexture;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.AttributeSet;
-import android.util.Log;
 import android.util.Size;
 import android.view.Gravity;
 import android.view.Surface;
@@ -25,6 +24,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.WeakHashMap;
+import app.voidhack.extension.applemusic.diagnostics.PatchLog;
 
 public final class SplitArtwork extends FrameLayout implements TextureView.SurfaceTextureListener {
     private static final String TAG = "VoidhackSplitArtwork";
@@ -391,7 +391,7 @@ public final class SplitArtwork extends FrameLayout implements TextureView.Surfa
             controller = player;
             return true;
         } catch (Throwable t) {
-            Log.w(TAG, "Failed to create animated artwork controller", t);
+            PatchLog.w(TAG, "Failed to create animated artwork controller", t);
             return false;
         }
     }
@@ -517,7 +517,7 @@ public final class SplitArtwork extends FrameLayout implements TextureView.Surfa
                 releaseMethod = ctrl.getMethod("release");
                 isPlayingMethod = ctrl.getMethod("isPlaying");
             } catch (Throwable t) {
-                Log.w(TAG, "Animated artwork reflection unavailable", t);
+                PatchLog.w(TAG, "Animated artwork reflection unavailable", t);
             }
             reflectionReady = true;
         }

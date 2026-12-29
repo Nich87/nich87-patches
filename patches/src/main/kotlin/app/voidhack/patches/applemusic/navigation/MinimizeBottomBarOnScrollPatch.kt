@@ -9,16 +9,15 @@ import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.patch.BytecodePatchContext
-import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.util.smali.ExternalLabel
 import app.voidhack.patches.applemusic.appearance.MainActivityCreated
 import app.voidhack.patches.applemusic.appearance.MusicContentViewCreated
 import app.voidhack.patches.applemusic.appearance.PlayerSheetSlide
 import app.voidhack.patches.applemusic.lyrics.LYRICS_FRAGMENT
+import app.voidhack.patches.applemusic.shared.appleMusicBytecodePatch
 import app.voidhack.patches.applemusic.shared.appleMusicCompatibility
 import app.voidhack.patches.applemusic.shared.appleMusicGlassExtension
 import app.voidhack.patches.applemusic.shared.appleMusicNavigationExtension
-import app.voidhack.patches.applemusic.shared.appleMusicSettingsPatch
 import app.voidhack.patches.applemusic.shared.enableSettingsEntry
 import app.voidhack.patches.applemusic.shared.playerTouchDispatch
 import com.android.tools.smali.dexlib2.Opcode
@@ -45,14 +44,14 @@ private object LyricsTimerTick : Fingerprint(
 )
 
 @Suppress("unused")
-val minimizeBottomBarOnScrollPatch = bytecodePatch(
+val minimizeBottomBarOnScrollPatch = appleMusicBytecodePatch(
     name = "Minimize bottom bar on scroll",
     description = "Combines the mini-player and bottom tabs into one row when scrolling down on phones. The left button can follow the current tab or open a tab you choose.",
     default = false,
 ) {
     category("Navigation")
     dependsOn(appleMusicNavigationExtension, appleMusicGlassExtension)
-    dependsOn(appleMusicSettingsPatch, playerTouchDispatch)
+    dependsOn(playerTouchDispatch)
     compatibleWith(appleMusicCompatibility)
 
     execute {

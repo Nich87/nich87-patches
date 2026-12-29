@@ -11,11 +11,11 @@ import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.opcode
 import app.morphe.patcher.patch.BytecodePatchContext
-import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.patch.resourcePatch
 import app.morphe.patcher.util.smali.ExternalLabel
 import app.voidhack.patches.applemusic.audio.AppleMusicAppOnCreate
 import app.voidhack.patches.applemusic.nowplaying.bindPlayerSheetState
+import app.voidhack.patches.applemusic.shared.appleMusicBytecodePatch
 import app.voidhack.patches.applemusic.shared.appleMusicCompatibility
 import app.voidhack.patches.applemusic.shared.appleMusicNavigationExtension
 import com.android.tools.smali.dexlib2.Opcode
@@ -142,7 +142,7 @@ private val predictiveBackManifest = resourcePatch {
 }
 
 @Suppress("unused")
-val predictiveBackPatch = bytecodePatch(
+val predictiveBackPatch = appleMusicBytecodePatch(
     name = "Predictive back gesture",
     description = "Slide back with a swipe, the Back button or the toolbar arrow. Swipe back to collapse Now Playing. Requires Android 14 or later.",
     default = false,

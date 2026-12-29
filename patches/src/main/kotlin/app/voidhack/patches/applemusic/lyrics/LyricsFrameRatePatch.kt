@@ -2,7 +2,7 @@ package app.voidhack.patches.applemusic.lyrics
 
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
-import app.morphe.patcher.patch.bytecodePatch
+import app.voidhack.patches.applemusic.shared.appleMusicBytecodePatch
 import app.voidhack.patches.applemusic.shared.appleMusicCompatibility
 import app.voidhack.patches.applemusic.shared.appleMusicLyricsExtension
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
@@ -14,7 +14,7 @@ private const val RECYCLER = "Landroidx/recyclerview/widget/RecyclerView;"
 private const val POPUP = "Landroid/widget/PopupWindow;"
 
 @Suppress("unused")
-val lyricsFrameRatePatch = bytecodePatch(
+val lyricsFrameRatePatch = appleMusicBytecodePatch(
     name = "Lyrics frame rate limit",
     description = "Caps syllable-synced lyrics at 60 or 90 fps and line-synced lyrics at 60 fps. Off by default in Lyrics settings.",
     default = false,

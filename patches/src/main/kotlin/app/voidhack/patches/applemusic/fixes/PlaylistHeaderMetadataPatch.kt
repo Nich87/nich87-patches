@@ -5,9 +5,9 @@ import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.methodCall
-import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMutable
 import app.voidhack.patches.applemusic.shared.appleMusic710Compatibility
+import app.voidhack.patches.applemusic.shared.appleMusicBytecodePatch
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
@@ -30,7 +30,7 @@ private object PlaylistResponseMerge : Fingerprint(
 )
 
 @Suppress("unused")
-val playlistHeaderMetadataPatch = bytecodePatch(
+val playlistHeaderMetadataPatch = appleMusicBytecodePatch(
     name = "Fix playlist header metadata",
     description = "Keeps audio badges and the updated date when a playlist refresh omits them from the catalog response.",
     default = false,

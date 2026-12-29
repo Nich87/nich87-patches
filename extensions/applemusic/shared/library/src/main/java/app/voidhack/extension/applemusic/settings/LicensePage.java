@@ -1,7 +1,6 @@
 package app.voidhack.extension.applemusic.settings;
 
 import android.app.Activity;
-import android.util.Log;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.BaseAdapter;
@@ -16,6 +15,7 @@ import java.util.List;
 
 import static app.voidhack.extension.applemusic.settings.PatchSettings.backLabel;
 import static app.voidhack.extension.applemusic.settings.PatchSettings.label;
+import app.voidhack.extension.applemusic.diagnostics.PatchLog;
 
 final class LicensePage extends SettingsPage {
     static void open(Activity activity, List<LicenseDocument> documents) {
@@ -42,7 +42,7 @@ final class LicensePage extends SettingsPage {
                     if (dialog.isShowing()) showDocument(blocks);
                 });
             } catch (IOException error) {
-                Log.w("Nich87 Patches", "Could not read " + document.asset, error);
+                PatchLog.w("Nich87 Patches", "Could not read " + document.asset, error);
                 activity.runOnUiThread(() -> {
                     if (dialog.isShowing()) createScrollBody().addView(text(label(activity, "license_error"), 16, false, secondary));
                 });

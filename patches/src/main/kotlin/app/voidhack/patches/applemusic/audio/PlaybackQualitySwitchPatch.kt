@@ -8,13 +8,12 @@ import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.BytecodePatchContext
-import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.proxy.mutableTypes.MutableField.Companion.toMutable
 import app.morphe.patcher.util.smali.ExternalLabel
+import app.voidhack.patches.applemusic.shared.appleMusicBytecodePatch
 import app.voidhack.patches.applemusic.shared.appleMusicCompatibility
 import app.voidhack.patches.applemusic.shared.appleMusicQualityExtension
-import app.voidhack.patches.applemusic.shared.appleMusicSettingsPatch
 import app.voidhack.patches.applemusic.shared.enableSettingsEntry
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
@@ -122,7 +121,7 @@ private object ExoPlayerStateChanged : Fingerprint(
 )
 
 @Suppress("unused")
-val playbackQualitySwitchPatch = bytecodePatch(
+val playbackQualitySwitchPatch = appleMusicBytecodePatch(
     name = "Playback quality switch",
     description = "Choose Dolby Atmos, Apple’s binaural mix or the highest available stereo quality in the Now Playing Audio Quality sheet. Streams an alternate format when needed and keeps downloads available offline.",
     default = false,
@@ -347,7 +346,7 @@ val playbackQualitySwitchPatch = bytecodePatch(
 }
 
 @Suppress("unused")
-val binauralPlaybackPatch = bytecodePatch(
+val binauralPlaybackPatch = appleMusicBytecodePatch(
     name = "Binaural playback",
     description = "Adds the Now Playing quality switch and automatic binaural streaming for headphones and optional speakers on Android 13 or later.",
     default = false,
@@ -355,7 +354,7 @@ val binauralPlaybackPatch = bytecodePatch(
     category("Audio & Playback")
     dependsOn(appleMusicQualityExtension)
 
-    dependsOn(playbackQualitySwitchPatch, appleMusicSettingsPatch)
+    dependsOn(playbackQualitySwitchPatch)
     compatibleWith(appleMusicCompatibility)
     execute {
         enableSettingsEntry("binaural")

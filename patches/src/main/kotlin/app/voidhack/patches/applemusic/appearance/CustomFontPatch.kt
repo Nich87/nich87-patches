@@ -3,12 +3,11 @@ package app.voidhack.patches.applemusic.appearance
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.methodCall
-import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.string
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMutable
+import app.voidhack.patches.applemusic.shared.appleMusicBytecodePatch
 import app.voidhack.patches.applemusic.shared.appleMusicCompatibility
 import app.voidhack.patches.applemusic.shared.appleMusicFontExtension
-import app.voidhack.patches.applemusic.shared.appleMusicSettingsPatch
 import app.voidhack.patches.applemusic.shared.enableSettingsEntry
 import app.voidhack.patches.applemusic.shared.settingsStrings
 import com.android.tools.smali.dexlib2.AccessFlags
@@ -66,14 +65,14 @@ private object SfTextViewApply : Fingerprint(
 )
 
 @Suppress("unused")
-val customFontPatch = bytecodePatch(
+val customFontPatch = appleMusicBytecodePatch(
     name = "Custom font",
     description = "Replaces Apple Music's font across views, Compose screens, and lyrics using imported .ttf/.otf/.ttc files or system fonts, with optional SF Pro Latin preservation and per-scope settings.",
 ) {
     category("Appearance")
     dependsOn(appleMusicFontExtension)
 
-    dependsOn(customFontResources, appleMusicSettingsPatch)
+    dependsOn(customFontResources)
     compatibleWith(appleMusicCompatibility)
 
     execute {

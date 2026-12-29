@@ -3,12 +3,11 @@ package app.voidhack.patches.applemusic.nowplaying
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
-import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.util.smali.ExternalLabel
 import app.voidhack.patches.applemusic.appearance.MainActivityCreated
+import app.voidhack.patches.applemusic.shared.appleMusicBytecodePatch
 import app.voidhack.patches.applemusic.shared.appleMusicCompatibility
 import app.voidhack.patches.applemusic.shared.appleMusicNowPlayingExtension
-import app.voidhack.patches.applemusic.shared.appleMusicSettingsPatch
 import app.voidhack.patches.applemusic.shared.enableSettingsEntry
 import app.voidhack.patches.applemusic.shared.playerTouchDispatch
 import com.android.tools.smali.dexlib2.AccessFlags
@@ -16,16 +15,16 @@ import com.android.tools.smali.dexlib2.AccessFlags
 private const val GESTURES = "Lapp/voidhack/extension/applemusic/gestures/NowPlayingGestures;"
 
 @Suppress("unused")
-val nowPlayingGesturesPatch = bytecodePatch(
+val nowPlayingGesturesPatch = appleMusicBytecodePatch(
     name = "Now Playing swipe gestures",
     description = "Adds left/right swipe to change tracks and upward swipe to open lyrics or playback queue on Now Playing.",
     default = false,
-) {
+) { finish ->
     category("Now Playing")
     dependsOn(appleMusicNowPlayingExtension)
 
     compatibleWith(appleMusicCompatibility)
-    dependsOn(appleMusicSettingsPatch, playerTouchDispatch)
+    dependsOn(playerTouchDispatch)
 
     execute {
         enableSettingsEntry("nowPlayingGestures")
@@ -44,7 +43,7 @@ val nowPlayingGesturesPatch = bytecodePatch(
 
     // Run after all insertions so Immersive observes first and a claimed swipe cancels
     // Glass, the native touch target and the bottom-bar scroll observer in that order.
-    finalize {
+    finish {
         val dispatch = MainActivityCreated.classDef.methods.single { it.name == "voidhackDispatchPlayerTouch" }
         dispatch.addInstructionsWithLabels(0, """
             invoke-static {p0, p1}, $GESTURES->onTouch(Landroid/app/Activity;Landroid/view/MotionEvent;)Z

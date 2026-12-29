@@ -6,13 +6,13 @@ import android.graphics.RenderEffect;
 import android.graphics.RuntimeShader;
 import android.graphics.Shader;
 import android.os.Build;
-import android.util.Log;
 import android.util.LruCache;
 
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.WeakHashMap;
+import app.voidhack.extension.applemusic.diagnostics.PatchLog;
 
 public final class GlassHaze {
     public interface Node {
@@ -72,7 +72,7 @@ public final class GlassHaze {
             effects.put(key, effect);
             return effect;
         } catch (IllegalArgumentException exception) {
-            Log.w(LiquidGlass.TAG, "Using native control background", exception);
+            PatchLog.w(LiquidGlass.TAG, "Using native control background", exception);
             return null;
         }
     }

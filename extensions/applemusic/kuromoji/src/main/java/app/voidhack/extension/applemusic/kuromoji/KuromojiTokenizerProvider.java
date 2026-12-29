@@ -1,7 +1,7 @@
 package app.voidhack.extension.applemusic.kuromoji;
 
 import android.content.Context;
-import android.util.Log;
+import app.voidhack.extension.applemusic.diagnostics.PatchLog;
 import app.voidhack.extension.applemusic.shared.JapaneseTokenizerBridge;
 import com.atilika.kuromoji.dict.CharacterDefinitions;
 import com.atilika.kuromoji.dict.ConnectionCosts;
@@ -71,7 +71,7 @@ public final class KuromojiTokenizerProvider implements JapaneseTokenizerBridge.
         try {
             tokens = current.tokenize(text);
         } catch (RuntimeException error) {
-            Log.w(TAG, "Could not tokenize Japanese lyrics", error);
+            PatchLog.w(TAG, "Could not tokenize Japanese lyrics", error);
             return Collections.emptyList();
         }
         List<JapaneseTokenizerBridge.TokenData> result = new ArrayList<>(tokens.size());
@@ -146,7 +146,7 @@ public final class KuromojiTokenizerProvider implements JapaneseTokenizerBridge.
                 }
                 tokenizer = load(cached);
             } catch (IOException error) {
-                Log.w(TAG, "Could not load the cached Japanese lyric dictionary", error);
+                PatchLog.w(TAG, "Could not load the cached Japanese lyric dictionary", error);
                 removeFile(cached);
             }
             return tokenizer;
@@ -218,7 +218,7 @@ public final class KuromojiTokenizerProvider implements JapaneseTokenizerBridge.
     }
 
     private static void removeFile(File file) {
-        if (file.exists() && !file.delete()) Log.w(TAG, "Could not remove unused Japanese dictionary data");
+        if (file.exists() && !file.delete()) PatchLog.w(TAG, "Could not remove unused Japanese dictionary data");
     }
 
     @SuppressWarnings("unchecked")

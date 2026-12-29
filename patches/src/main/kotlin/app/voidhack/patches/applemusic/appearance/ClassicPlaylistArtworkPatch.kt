@@ -7,10 +7,10 @@ import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLa
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.methodCall
-import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.string
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.smali.ExternalLabel
+import app.voidhack.patches.applemusic.shared.appleMusicBytecodePatch
 import app.voidhack.patches.applemusic.shared.appleMusicCompatibility
 import app.voidhack.patches.applemusic.shared.appleMusicLibraryToolsExtension
 import com.android.tools.smali.dexlib2.AccessFlags
@@ -126,7 +126,7 @@ private object PlaylistPagePopulateNonUberArtwork : Fingerprint(
 )
 
 @Suppress("unused")
-val classicPlaylistArtworkPatch = bytecodePatch(
+val classicPlaylistArtworkPatch = appleMusicBytecodePatch(
     name = "Classic playlist collage artwork",
     description = "Creates new playlists with the classic 4-up track collage artwork instead of auto-generated title-gradient covers, while keeping custom photo uploads and manual cover style selection.",
     default = false,

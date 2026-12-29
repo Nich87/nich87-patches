@@ -195,3 +195,25 @@ tasks {
         dependsOn("generatePatchesList")
     }
 }
+
+val diagnosticsResources = tasks.register("diagnosticsResources") {
+    val output = layout.buildDirectory.dir("generated/resources/diagnostics")
+    val patchVersion = project.version.toString()
+    val commit = runCatching {
+        providers.exec {
+            commandLine("git", "rev-parse", "--short", "HEAD")
+            isIgnoreExitValue = true
+        }.standardOutput.asText.get().trim()
+    }.getOrNull().orEmpty().ifBlank {
+        providers.environmentVariable("GITHUB_SHA").orNull.orEmpty().take(7).ifBlank { "unknown" }
+    }
+    inputs.property("patchVersion", patchVersion)
+    inputs.property("gitCommit", commit)
+    outputs.dir(output)
+    doLast {
+        val file = output.get().file("applemusic/settings/build-info.properties").asFile
+        file.parentFile.mkdirs()
+        file.writeText("patchVersion=$patchVersion\ngitCommit=$commit\n")
+    }
+}
+sourceSets["main"].resources.srcDir(diagnosticsResources)

@@ -10,14 +10,13 @@ import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patcher.patch.ResourcePatchContext
 import app.morphe.patcher.patch.resourcePatch
-import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableClass
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.smali.ExternalLabel
 import app.voidhack.patches.applemusic.navigation.TabletNavTabs
+import app.voidhack.patches.applemusic.shared.appleMusicBytecodePatch
 import app.voidhack.patches.applemusic.shared.appleMusicCompatibility
 import app.voidhack.patches.applemusic.shared.appleMusicGlassExtension
-import app.voidhack.patches.applemusic.shared.appleMusicSettingsPatch
 import app.voidhack.patches.applemusic.shared.enableSettingsEntry
 import app.voidhack.patches.applemusic.shared.playerTouchDispatch
 import com.android.tools.smali.dexlib2.AccessFlags
@@ -216,14 +215,14 @@ private val tabletDrawerResources = resourcePatch {
 }
 
 @Suppress("unused")
-val liquidGlassBottomBarPatch = bytecodePatch(
+val liquidGlassBottomBarPatch = appleMusicBytecodePatch(
     name = "Liquid Glass bottom bar",
     description = "Adds live refractive glass to Apple Music's mini-player, bottom tabs, tablet sidebar, top navigation, floating buttons, playlist actions and search bar, with an animated selection lens and a glass transition between the mini-player and Now Playing. Android 13 or newer is required for refraction and for adjusting blur and opacity in settings.",
 ) {
     category("Appearance")
     dependsOn(appleMusicGlassExtension)
 
-    dependsOn(tabletDrawerResources, playerTouchDispatch, appleMusicSettingsPatch)
+    dependsOn(tabletDrawerResources, playerTouchDispatch)
     compatibleWith(appleMusicCompatibility)
 
     execute {

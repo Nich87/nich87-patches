@@ -7,7 +7,6 @@ import android.graphics.RecordingCanvas;
 import android.graphics.RenderNode;
 import android.graphics.Shader;
 import android.graphics.SweepGradient;
-import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
@@ -16,6 +15,7 @@ import app.voidhack.extension.applemusic.appearance.SettingsPage;
 
 import java.util.ArrayList;
 import java.util.List;
+import app.voidhack.extension.applemusic.diagnostics.PatchLog;
 
 /** Only the artwork goes into the backdrop. The interactive controls draw above it. */
 final class GlassPreview extends FrameLayout {
@@ -69,7 +69,7 @@ final class GlassPreview extends FrameLayout {
             surfaces.add(surface);
             return backdrop;
         } catch (IllegalArgumentException failure) {
-            Log.w(LiquidGlass.TAG, "Preview shader unavailable", failure);
+            PatchLog.w(LiquidGlass.TAG, "Preview shader unavailable", failure);
             return null;
         }
     }

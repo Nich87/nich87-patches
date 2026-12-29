@@ -7,13 +7,13 @@ import android.content.Intent;
 import android.database.Cursor;
 import android.net.Uri;
 import android.provider.OpenableColumns;
-import android.util.Log;
 import android.widget.Toast;
 
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import app.voidhack.extension.applemusic.diagnostics.PatchLog;
 
 @SuppressWarnings("deprecation")
 public final class FontPickerFragment extends Fragment {
@@ -115,7 +115,7 @@ public final class FontPickerFragment extends Fragment {
             if (cb != null) cb.onFontImported(slot, info);
         } catch (IOException | RuntimeException e) {
             tmp.delete();
-            Log.w(LOG_TAG, "Failed importing custom font", e);
+            PatchLog.w(LOG_TAG, "Failed importing custom font", e);
             Toast.makeText(act, FontStrings.text(act, "import_error"), Toast.LENGTH_LONG).show();
         }
     }

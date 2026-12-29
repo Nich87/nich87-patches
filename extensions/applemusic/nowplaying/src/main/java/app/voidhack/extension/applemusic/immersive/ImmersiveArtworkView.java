@@ -5,9 +5,9 @@ import android.graphics.*;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
-import android.util.Log;
 import android.view.View;
 
+import app.voidhack.extension.applemusic.diagnostics.PatchLog;
 import app.voidhack.extension.applemusic.immersive.ImmersivePolicy.ArtworkSource;
 import app.voidhack.extension.applemusic.immersive.ImmersivePolicy.ArtworkSource.Action;
 
@@ -102,7 +102,7 @@ final class ImmersiveArtworkView extends View {
             try {
                 data = ImmersiveBlur.prepare(bitmap, displayLimit);
             } catch (RuntimeException error) {
-                Log.d("ImmersivePlayer", "Artwork loader released bitmap", error);
+                PatchLog.d("ImmersivePlayer", "Artwork loader released bitmap", error);
                 data = null;
             }
             ImmersiveBlur result = data;

@@ -56,6 +56,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.InflaterInputStream;
+import app.voidhack.extension.applemusic.diagnostics.PatchLog;
 
 /**
  * Runtime hook for Apple Music's Replay WebView ({@code ReplayFragment} / {@code ReplayViewModel}).
@@ -189,7 +190,7 @@ public final class Replay2025Hook {
      */
     public static void prepareWebView(WebView webView, String url) {
         if (webView == null) {
-            Log.w(TAG, "prepareWebView called with null WebView");
+            PatchLog.w(TAG, "prepareWebView called with null WebView");
             return;
         }
         try {
@@ -198,9 +199,9 @@ public final class Replay2025Hook {
             if (verbose) {
                 try {
                     WebView.setWebContentsDebuggingEnabled(true);
-                    Log.v(TAG, "Enabled WebView remote debugging (log.tag.VoidhackReplay25=VERBOSE)");
+                    PatchLog.v(TAG, "Enabled WebView remote debugging (log.tag.VoidhackReplay25=VERBOSE)");
                 } catch (Throwable t) {
-                    Log.w(TAG, "Failed to enable WebView remote debugging", t);
+                    PatchLog.w(TAG, "Failed to enable WebView remote debugging", t);
                 }
             }
 
@@ -234,7 +235,7 @@ public final class Replay2025Hook {
 
             int styleYear = readStyleYear(context);
             boolean applyPast = readApplyToPastYears(context);
-            Log.i(TAG, "prepareWebView url=" + ReplayBundleRewriter.sanitizeUrlForLog(url)
+            PatchLog.i(TAG, "prepareWebView url=" + ReplayBundleRewriter.sanitizeUrlForLog(url)
                     + " sdk=" + Build.VERSION.SDK_INT
                     + " styleYear=" + styleYear
                     + " applyPast=" + applyPast
@@ -244,7 +245,7 @@ public final class Replay2025Hook {
                     + " wrappedChrome=" + wrappedChrome
                     + "(" + classNameOf(existingChrome) + ")");
         } catch (Throwable t) {
-            Log.e(TAG, "prepareWebView failed", t);
+            PatchLog.e(TAG, "prepareWebView failed", t);
         }
     }
 
@@ -252,7 +253,7 @@ public final class Replay2025Hook {
         try {
             FrameLayout host = findOverlayHost(webView);
             if (host == null) {
-                Log.w(TAG, "Could not locate FrameLayout overlay host for style switcher pill");
+                PatchLog.w(TAG, "Could not locate FrameLayout overlay host for style switcher pill");
                 return;
             }
 
@@ -328,7 +329,7 @@ public final class Replay2025Hook {
             updateStylePill(pill, readStyleYear(context), readApplyToPastYears(context));
             pill.setOnClickListener(v -> showStyleDialog(webView, pill, initialUrl));
         } catch (Throwable t) {
-            Log.w(TAG, "Failed to install Replay style switcher pill", t);
+            PatchLog.w(TAG, "Failed to install Replay style switcher pill", t);
         }
     }
 
@@ -370,7 +371,7 @@ public final class Replay2025Hook {
                     updateStylePill(pill, selectedStyle, applyPast);
 
                     String curUrl = webView.getUrl();
-                    Log.i(TAG, "Style updated: styleYear=" + selectedStyle
+                    PatchLog.i(TAG, "Style updated: styleYear=" + selectedStyle
                             + " applyPast=" + applyPast
                             + " reloading url=" + ReplayBundleRewriter.sanitizeUrlForLog(curUrl));
                     webView.stopLoading();
@@ -384,11 +385,11 @@ public final class Replay2025Hook {
                 @Override
                 public void onHideButton() {
                     pill.setVisibility(View.GONE);
-                    Log.i(TAG, "Style switcher pill hidden for this Replay session");
+                    PatchLog.i(TAG, "Style switcher pill hidden for this Replay session");
                 }
             });
         } catch (Throwable t) {
-            Log.e(TAG, "Failed to show Replay style sheet", t);
+            PatchLog.e(TAG, "Failed to show Replay style sheet", t);
         }
     }
 
@@ -404,9 +405,9 @@ public final class Replay2025Hook {
         try {
             String safeUrl = ReplayBundleRewriter.sanitizeUrlForLog(url);
             if (safeUrl.contains("music-summaries")) {
-                Log.i(TAG, "Bridge fetchPageData callback=" + callbackFn + " url=" + safeUrl);
+                PatchLog.i(TAG, "Bridge fetchPageData callback=" + callbackFn + " url=" + safeUrl);
             } else if (Log.isLoggable(TAG, Log.DEBUG)) {
-                Log.d(TAG, "Bridge fetchPageData callback=" + callbackFn + " url=" + safeUrl);
+                PatchLog.d(TAG, "Bridge fetchPageData callback=" + callbackFn + " url=" + safeUrl);
             }
         } catch (Throwable ignored) {
         }
@@ -418,7 +419,7 @@ public final class Replay2025Hook {
     public static void onShareFromWebView(String base64, String type, String url) {
         try {
             int len = base64 != null ? base64.length() : 0;
-            Log.i(TAG, "Bridge shareFromWebView type=" + type
+            PatchLog.i(TAG, "Bridge shareFromWebView type=" + type
                     + " base64Chars=" + len
                     + " url=" + ReplayBundleRewriter.sanitizeUrlForLog(url));
         } catch (Throwable ignored) {
@@ -435,7 +436,7 @@ public final class Replay2025Hook {
 
         CachedBundle cached = BUNDLE_CACHE.get(url);
         if (cached != null) {
-            Log.i(TAG, "Bundle cache HIT url=" + ReplayBundleRewriter.sanitizeUrlForLog(url)
+            PatchLog.i(TAG, "Bundle cache HIT url=" + ReplayBundleRewriter.sanitizeUrlForLog(url)
                     + " patched=" + cached.patched
                     + " bytes=" + cached.bytes.length
                     + " appleVersion=" + cached.appleVersion);
@@ -466,7 +467,7 @@ public final class Replay2025Hook {
             String upstreamAcao = conn.getHeaderField("access-control-allow-origin");
 
             if (status != HttpURLConnection.HTTP_OK) {
-                Log.w(TAG, "Upstream bundle HTTP " + status + " in " + fetchMs + "ms; falling back to WebView url="
+                PatchLog.w(TAG, "Upstream bundle HTTP " + status + " in " + fetchMs + "ms; falling back to WebView url="
                         + ReplayBundleRewriter.sanitizeUrlForLog(url));
                 return null;
             }
@@ -481,7 +482,7 @@ public final class Replay2025Hook {
             byte[] finalBytes;
             if (result.applied) {
                 finalBytes = result.output.getBytes(StandardCharsets.UTF_8);
-                Log.i(TAG, "Bundle PATCHED url=" + ReplayBundleRewriter.sanitizeUrlForLog(url)
+                PatchLog.i(TAG, "Bundle PATCHED url=" + ReplayBundleRewriter.sanitizeUrlForLog(url)
                         + " appleVersion=" + appleVersion
                         + " etag=" + etag
                         + " encoding=" + encoding
@@ -492,14 +493,14 @@ public final class Replay2025Hook {
                         + " " + result.summary());
             } else {
                 finalBytes = rawBytes;
-                Log.e(TAG, "Bundle rewrite FALLBACK (unpatched) url=" + ReplayBundleRewriter.sanitizeUrlForLog(url)
+                PatchLog.e(TAG, "Bundle rewrite FALLBACK (unpatched) url=" + ReplayBundleRewriter.sanitizeUrlForLog(url)
                         + " appleVersion=" + appleVersion
                         + " etag=" + etag
                         + " fetchMs=" + fetchMs
                         + " rewriteMs=" + rewriteMs
                         + " " + result.summary());
                 for (ReplayBundleRewriter.RuleResult failed : result.failedRules()) {
-                    Log.e(TAG, "  FAILED rule=" + failed.name
+                    PatchLog.e(TAG, "  FAILED rule=" + failed.name
                             + " matches=" + failed.matches
                             + " expectedMin=" + failed.expectedMin);
                 }
@@ -517,7 +518,7 @@ public final class Replay2025Hook {
             return buildJsResponse(finalBytes, upstreamAcao, origin);
         } catch (Throwable t) {
             long elapsedMs = (System.nanoTime() - startNs) / 1_000_000L;
-            Log.e(TAG, "Bundle intercept failed after " + elapsedMs + "ms; falling back to WebView url="
+            PatchLog.e(TAG, "Bundle intercept failed after " + elapsedMs + "ms; falling back to WebView url="
                     + ReplayBundleRewriter.sanitizeUrlForLog(url), t);
             return null;
         } finally {
@@ -623,15 +624,15 @@ public final class Replay2025Hook {
                 String method = request.getMethod();
                 String url = request.getUrl().toString();
                 if ("GET".equalsIgnoreCase(method) && ReplayBundleRewriter.isTargetBundleUrl(url)) {
-                    Log.i(TAG, "Intercepting target Replay JS bundle: " + ReplayBundleRewriter.sanitizeUrlForLog(url));
+                    PatchLog.i(TAG, "Intercepting target Replay JS bundle: " + ReplayBundleRewriter.sanitizeUrlForLog(url));
                     WebResourceResponse intercepted = interceptBundle(url, request.getRequestHeaders());
                     if (intercepted != null) {
                         return intercepted;
                     }
                 } else if (ReplayBundleRewriter.isReplayAssetUrl(url)) {
-                    Log.i(TAG, "Replay Lottie asset request: " + request.getUrl().getPath());
+                    PatchLog.i(TAG, "Replay Lottie asset request: " + request.getUrl().getPath());
                 } else if (Log.isLoggable(TAG, Log.VERBOSE)) {
-                    Log.v(TAG, "Req " + method + " " + ReplayBundleRewriter.sanitizeUrlForLog(url));
+                    PatchLog.v(TAG, "Req " + method + " " + ReplayBundleRewriter.sanitizeUrlForLog(url));
                 }
             }
             return delegate != null
@@ -642,7 +643,7 @@ public final class Replay2025Hook {
         @Override
         public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
             if (request != null && request.getUrl() != null) {
-                Log.d(TAG, "shouldOverrideUrlLoading url=" + ReplayBundleRewriter.sanitizeUrlForLog(request.getUrl().toString()));
+                PatchLog.d(TAG, "shouldOverrideUrlLoading url=" + ReplayBundleRewriter.sanitizeUrlForLog(request.getUrl().toString()));
             }
             return delegate != null
                     ? delegate.shouldOverrideUrlLoading(view, request)
@@ -652,7 +653,7 @@ public final class Replay2025Hook {
         @Override
         @SuppressWarnings("deprecation")
         public boolean shouldOverrideUrlLoading(WebView view, String url) {
-            Log.d(TAG, "shouldOverrideUrlLoading(legacy) url=" + ReplayBundleRewriter.sanitizeUrlForLog(url));
+            PatchLog.d(TAG, "shouldOverrideUrlLoading(legacy) url=" + ReplayBundleRewriter.sanitizeUrlForLog(url));
             return delegate != null
                     ? delegate.shouldOverrideUrlLoading(view, url)
                     : super.shouldOverrideUrlLoading(view, url);
@@ -660,7 +661,7 @@ public final class Replay2025Hook {
 
         @Override
         public void onPageStarted(WebView view, String url, Bitmap favicon) {
-            Log.i(TAG, "onPageStarted url=" + ReplayBundleRewriter.sanitizeUrlForLog(url));
+            PatchLog.i(TAG, "onPageStarted url=" + ReplayBundleRewriter.sanitizeUrlForLog(url));
             if (delegate != null) {
                 delegate.onPageStarted(view, url, favicon);
             } else {
@@ -670,7 +671,7 @@ public final class Replay2025Hook {
 
         @Override
         public void onPageFinished(WebView view, String url) {
-            Log.i(TAG, "onPageFinished url=" + ReplayBundleRewriter.sanitizeUrlForLog(url));
+            PatchLog.i(TAG, "onPageFinished url=" + ReplayBundleRewriter.sanitizeUrlForLog(url));
             if (delegate != null) {
                 delegate.onPageFinished(view, url);
             } else {
@@ -703,7 +704,7 @@ public final class Replay2025Hook {
                     : "<null>";
             int code = error != null ? error.getErrorCode() : 0;
             CharSequence desc = error != null ? error.getDescription() : "";
-            Log.e(TAG, "onReceivedError code=" + code + " desc=" + desc + " url=" + url);
+            PatchLog.e(TAG, "onReceivedError code=" + code + " desc=" + desc + " url=" + url);
             if (delegate != null) {
                 delegate.onReceivedError(view, request, error);
             } else {
@@ -714,7 +715,7 @@ public final class Replay2025Hook {
         @Override
         @SuppressWarnings("deprecation")
         public void onReceivedError(WebView view, int errorCode, String description, String failingUrl) {
-            Log.e(TAG, "onReceivedError(legacy) code=" + errorCode + " desc=" + description
+            PatchLog.e(TAG, "onReceivedError(legacy) code=" + errorCode + " desc=" + description
                     + " url=" + ReplayBundleRewriter.sanitizeUrlForLog(failingUrl));
             if (delegate != null) {
                 delegate.onReceivedError(view, errorCode, description, failingUrl);
@@ -733,7 +734,7 @@ public final class Replay2025Hook {
                     ? ReplayBundleRewriter.sanitizeUrlForLog(request.getUrl().toString())
                     : "<null>";
             int status = errorResponse != null ? errorResponse.getStatusCode() : 0;
-            Log.w(TAG, "onReceivedHttpError status=" + status + " url=" + url);
+            PatchLog.w(TAG, "onReceivedHttpError status=" + status + " url=" + url);
             if (delegate != null) {
                 delegate.onReceivedHttpError(view, request, errorResponse);
             } else {
@@ -743,7 +744,7 @@ public final class Replay2025Hook {
 
         @Override
         public void onReceivedSslError(WebView view, SslErrorHandler handler, SslError error) {
-            Log.e(TAG, "onReceivedSslError error=" + error);
+            PatchLog.e(TAG, "onReceivedSslError error=" + error);
             if (delegate != null) {
                 delegate.onReceivedSslError(view, handler, error);
             } else {
@@ -816,7 +817,7 @@ public final class Replay2025Hook {
 
         @Override
         public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
-            Log.e(TAG, "onRenderProcessGone didCrash="
+            PatchLog.e(TAG, "onRenderProcessGone didCrash="
                     + (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && detail != null && detail.didCrash()));
             return delegate != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                     ? delegate.onRenderProcessGone(view, detail)

@@ -9,8 +9,8 @@ import android.media.AudioManager;
 import android.media.AudioMixerAttributes;
 import android.media.AudioTrack;
 import android.os.Build;
-import android.util.Log;
 
+import app.voidhack.extension.applemusic.diagnostics.PatchLog;
 import app.voidhack.extension.applemusic.quality.AudioQualityModels.MixerAttempt;
 
 import java.nio.ByteBuffer;
@@ -170,7 +170,7 @@ public final class AudioQualityBitPerfect {
         try {
             return toMixerOptions(am.getSupportedMixerAttributes(device));
         } catch (Throwable t) {
-            Log.w(TAG, "Failed to query supported USB mixer attributes", t);
+            PatchLog.w(TAG, "Failed to query supported USB mixer attributes", t);
             return Collections.emptyList();
         }
     }
@@ -207,7 +207,7 @@ public final class AudioQualityBitPerfect {
         String request = "rate=" + sampleRateHz + " mask=0x" + Integer.toHexString(channelMask)
                 + " encoding=" + exoOutputEncoding + " bits=" + sourceBits;
         if (Build.VERSION.SDK_INT < 34) {
-            Log.i(TAG, "Preferred mixer needs Android 14: " + request);
+            PatchLog.i(TAG, "Preferred mixer needs Android 14: " + request);
             return null;
         }
         Context ctx = appContext;
@@ -215,23 +215,23 @@ public final class AudioQualityBitPerfect {
             clearPreferredMixerSafely();
             String reason = ctx == null ? "Missing application context"
                     : (exclusiveUsbEnabled ? "USB Direct enabled" : "USB preferred mixer disabled");
-            Log.i(TAG, reason + ": " + request);
+            PatchLog.i(TAG, reason + ": " + request);
             return null;
         }
         if (audioAttributes == null || audioAttributes.getUsage() != AudioAttributes.USAGE_MEDIA) {
-            Log.i(TAG, "Missing media audio attributes: " + request);
+            PatchLog.i(TAG, "Missing media audio attributes: " + request);
             return null;
         }
         AudioManager am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
         if (am == null) {
             clearPreferredMixerSafely();
-            Log.w(TAG, "AudioManager unavailable: " + request);
+            PatchLog.w(TAG, "AudioManager unavailable: " + request);
             return null;
         }
         AudioDeviceInfo usbDevice = findActiveUsbOutputDevice(am, audioAttributes);
         if (usbDevice == null) {
             clearPreferredMixerSafely();
-            Log.i(TAG, "No routed USB output: " + request);
+            PatchLog.i(TAG, "No routed USB output: " + request);
             return null;
         }
 
@@ -330,7 +330,7 @@ public final class AudioQualityBitPerfect {
             }
             ACTIVE_SESSIONS.put(track, session);
             lastAttempt = attempt.withOutcome(AudioQualityModels.USB_MIXER_ATTEMPT_ACTIVE);
-            Log.i(TAG, "Opened USB " + (chosenOpt.bitPerfect ? "BIT-PERFECT" : "PREFERRED-MIXER")
+            PatchLog.i(TAG, "Opened USB " + (chosenOpt.bitPerfect ? "BIT-PERFECT" : "PREFERRED-MIXER")
                     + " AudioTrack: " + request);
             return track;
         } catch (Throwable t) {
@@ -346,7 +346,7 @@ public final class AudioQualityBitPerfect {
     }
 
     private static AudioTrack mixerFallback(MixerAttempt attempt, int outcome, String message, Throwable cause) {
-        Log.w(TAG, message, cause);
+        PatchLog.w(TAG, message, cause);
         clearPreferredMixerSafely();
         lastAttempt = attempt.withOutcome(outcome);
         return null;
@@ -364,7 +364,7 @@ public final class AudioQualityBitPerfect {
         if (session == null) {
             if (CONVERTED_TRACK_ERRORS.containsKey(track)) {
                 if (firstWriteError(track, LOGGED_RELEASED_WRITE)) {
-                    Log.e(TAG, "Blocked raw PCM write to converted track without active session: track=@"
+                    PatchLog.e(TAG, "Blocked raw PCM write to converted track without active session: track=@"
                             + Integer.toHexString(System.identityHashCode(track)) + " trackEnc=" + track.getAudioFormat());
                 }
                 return AudioTrack.ERROR_INVALID_OPERATION;
@@ -488,7 +488,7 @@ public final class AudioQualityBitPerfect {
         private void logFirstWrite(AudioTrack track, ByteBuffer src, int size, int converted, int written) {
             if (loggedFirstWrite) return;
             loggedFirstWrite = true;
-            Log.i(TAG, "First PCM write: track=@" + Integer.toHexString(System.identityHashCode(track))
+            PatchLog.i(TAG, "First PCM write: track=@" + Integer.toHexString(System.identityHashCode(track))
                     + " bitPerfect=" + bitPerfect + " srcEnc=" + srcEncoding + " dstEnc=" + dstEncoding
                     + " needsConv=" + (conversion != null) + " trackEnc=" + track.getAudioFormat()
                     + " trackRate=" + track.getSampleRate() + " trackCh=" + track.getChannelCount()
@@ -505,7 +505,7 @@ public final class AudioQualityBitPerfect {
             int bytesToWrite = output.remaining();
             if (bytesToWrite == 0) {
                 if (firstWriteError(track, LOGGED_EMPTY_CONVERSION)) {
-                    Log.e(TAG, "PCM conversion produced no bytes: srcEnc=" + srcEncoding + " dstEnc=" + dstEncoding);
+                    PatchLog.e(TAG, "PCM conversion produced no bytes: srcEnc=" + srcEncoding + " dstEnc=" + dstEncoding);
                 }
                 logFirstWrite(track, src, sizeBytes, 0, AudioTrack.ERROR_INVALID_OPERATION);
                 return AudioTrack.ERROR_INVALID_OPERATION;

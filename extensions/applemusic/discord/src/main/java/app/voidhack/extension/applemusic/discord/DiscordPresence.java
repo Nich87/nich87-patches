@@ -10,8 +10,8 @@ import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.SystemClock;
 import android.text.format.DateUtils;
-import android.util.Log;
 
+import app.voidhack.extension.applemusic.diagnostics.PatchLog;
 import app.voidhack.extension.applemusic.shared.AmpCatalog;
 
 import org.json.JSONException;
@@ -141,7 +141,7 @@ public final class DiscordPresence {
                     DiscordSettings.listenButton(context, preferences),
                     DiscordSettings.projectButton(preferences));
         } catch (JSONException error) {
-            Log.w(TAG, "Could not encode playback metadata", error);
+            PatchLog.w(TAG, "Could not encode playback metadata", error);
             return null;
         }
     }

@@ -3,16 +3,16 @@ package app.voidhack.patches.applemusic.integrations
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.patch.bytecodePatch
-import app.morphe.patcher.patch.resourcePatch
 import app.morphe.patcher.util.smali.ExternalLabel
 import app.voidhack.patches.applemusic.auto.QueueSeek
 import app.voidhack.patches.applemusic.shared.appleMusicCompatibility
+import app.voidhack.patches.applemusic.shared.appleMusicResourcePatch
 import com.android.tools.smali.dexlib2.Opcode
 import org.w3c.dom.Document
 import org.w3c.dom.Element
 
 @Suppress("unused")
-val wearOsMediaControlsPatch = resourcePatch(
+val wearOsMediaControlsPatch = appleMusicResourcePatch(
     name = "Fix Wear OS media controls",
     description = "Lets watch companion apps with notification access control playback and select upcoming songs.",
 ) {

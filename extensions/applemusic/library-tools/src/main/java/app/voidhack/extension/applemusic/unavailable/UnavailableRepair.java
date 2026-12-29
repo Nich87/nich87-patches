@@ -1,5 +1,6 @@
 package app.voidhack.extension.applemusic.unavailable;
 
+import app.voidhack.extension.applemusic.diagnostics.PatchLog;
 import app.voidhack.extension.applemusic.shared.LibraryDaap;
 import app.voidhack.extension.applemusic.metadata.LibraryMetadata;
 import app.voidhack.extension.applemusic.settings.SettingsSection;
@@ -16,7 +17,6 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
-import android.util.Log;
 import android.widget.Toast;
 
 import java.io.IOException;
@@ -308,7 +308,7 @@ public final class UnavailableRepair extends Fragment {
             startActivityForResult(intent, SAVE_LOG);
         } catch (RuntimeException exception) {
             pendingLog = null;
-            Log.w(TAG, "Could not open log save dialog: " + LibraryMetadata.causeName(exception));
+            PatchLog.w(TAG, "Could not open log save dialog: " + LibraryMetadata.causeName(exception));
             toast("log_save_failed");
         }
     }
@@ -330,7 +330,7 @@ public final class UnavailableRepair extends Fragment {
                 if (output == null) throw new IOException("open_destination");
                 output.write(payload.getBytes(StandardCharsets.UTF_8));
             } catch (IOException | RuntimeException exception) {
-                Log.w(TAG, "Could not write diagnostic log: " + LibraryMetadata.causeName(exception));
+                PatchLog.w(TAG, "Could not write diagnostic log: " + LibraryMetadata.causeName(exception));
                 main.post(() -> toast("log_save_failed"));
                 return;
             }
@@ -429,7 +429,7 @@ public final class UnavailableRepair extends Fragment {
                 utc.format(new Date()), appVersion(),
                 "Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")",
                 Locale.getDefault().toLanguageTag(), action, totalSongs, unavailable, snapshot, diagnostic, exception);
-        Log.w(TAG, "Unavailable track " + action + " failed: " + diagnostic + "\n" + LibraryMetadata.stackSummary(exception));
+        PatchLog.w(TAG, "Unavailable track " + action + " failed: " + diagnostic + "\n" + LibraryMetadata.stackSummary(exception));
         return errorMessage(exception) + "\n\nDetails: " + diagnostic;
     }
 

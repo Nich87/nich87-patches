@@ -6,11 +6,10 @@ import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patcher.patch.bytecodePatch
-import app.morphe.patcher.patch.resourcePatch
 import app.morphe.patcher.patch.stringOption
 import app.voidhack.patches.applemusic.shared.appleMusicCompatibility
 import app.voidhack.patches.applemusic.shared.appleMusicDiscordExtension
-import app.voidhack.patches.applemusic.shared.appleMusicSettingsPatch
+import app.voidhack.patches.applemusic.shared.appleMusicResourcePatch
 import app.voidhack.patches.applemusic.shared.enableSettingsEntry
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
@@ -45,7 +44,7 @@ internal fun BytecodePatchContext.observePlaybackSessions(observer: String) {
 }
 
 private val discordPresenceHooks = bytecodePatch {
-    dependsOn(appleMusicDiscordExtension, appleMusicSettingsPatch)
+    dependsOn(appleMusicDiscordExtension)
     execute {
         observePlaybackSessions(PRESENCE)
         enableSettingsEntry("discord")
@@ -53,7 +52,7 @@ private val discordPresenceHooks = bytecodePatch {
 }
 
 @Suppress("unused")
-val discordPresencePatch = resourcePatch(
+val discordPresencePatch = appleMusicResourcePatch(
     name = "Discord Rich Presence",
     description = "Shares playback on Discord using local IPC or OAuth, with optional song and project buttons.",
     default = false,

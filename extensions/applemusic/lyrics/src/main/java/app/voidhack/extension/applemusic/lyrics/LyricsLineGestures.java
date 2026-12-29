@@ -4,7 +4,6 @@ import android.graphics.Rect;
 import android.text.Spanned;
 import android.text.TextUtils;
 import android.text.style.RelativeSizeSpan;
-import android.util.Log;
 import android.view.MotionEvent;
 import android.view.View;
 import android.widget.TextView;
@@ -12,6 +11,7 @@ import android.widget.TextView;
 import java.lang.ref.WeakReference;
 import java.util.Map;
 import java.util.WeakHashMap;
+import app.voidhack.extension.applemusic.diagnostics.PatchLog;
 
 public final class LyricsLineGestures {
     private static final String TAG = "AppleMusicLrclib";
@@ -47,7 +47,7 @@ public final class LyricsLineGestures {
             fragmentClass.getMethod("voidhackNativeShareLyricLine", fragmentClass, View.class, adapterType)
                     .invoke(null, fragment, anchor, adapter);
         } catch (ReflectiveOperationException | RuntimeException e) {
-            Log.w(TAG, "Could not open lyric sharing", e);
+            PatchLog.w(TAG, "Could not open lyric sharing", e);
         }
     }
 

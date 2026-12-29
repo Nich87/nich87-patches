@@ -6,12 +6,12 @@ import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.extensions.InstructionExtensions.removeInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
-import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableClass
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMutable
 import app.morphe.patcher.util.smali.ExternalLabel
 import app.voidhack.patches.applemusic.shared.appleMusicAutoExtension
+import app.voidhack.patches.applemusic.shared.appleMusicBytecodePatch
 import app.voidhack.patches.applemusic.shared.appleMusicCompatibility
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
@@ -164,7 +164,7 @@ private fun MutableMethod.routeSongs(songs: MutableMethod) {
 }
 
 @Suppress("unused")
-val androidAutoFullLibraryPatch = bytecodePatch(
+val androidAutoFullLibraryPatch = appleMusicBytecodePatch(
     name = "Android Auto full library lists",
     description = "Adds Songs to the Android Auto library and shows complete song, album, artist, and playlist lists.",
     default = false,

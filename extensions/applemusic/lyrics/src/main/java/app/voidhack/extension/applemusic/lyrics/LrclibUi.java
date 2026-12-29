@@ -19,7 +19,6 @@ import android.text.Editable;
 import android.text.InputType;
 import android.text.TextUtils;
 import android.text.TextWatcher;
-import android.util.Log;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
@@ -42,6 +41,7 @@ import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import app.voidhack.extension.applemusic.diagnostics.PatchLog;
 import app.voidhack.extension.applemusic.shared.PlayerUiBridge;
 import app.voidhack.extension.applemusic.shared.DialogBack;
 
@@ -133,7 +133,7 @@ final class LrclibUi {
                 KuromojiDictionary.install(context);
                 installed = true;
             } catch (IOException e) {
-                Log.w("AppleMusicLrclib", "Could not install the Japanese lyrics dictionary", e);
+                PatchLog.w("AppleMusicLrclib", "Could not install the Japanese lyrics dictionary", e);
                 installed = false;
             }
             boolean success = installed;

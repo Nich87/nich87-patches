@@ -5,11 +5,11 @@ import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
-import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.patch.resourcePatch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableClass
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMutable
 import app.morphe.patcher.util.smali.ExternalLabel
+import app.voidhack.patches.applemusic.shared.appleMusicBytecodePatch
 import app.voidhack.patches.applemusic.shared.appleMusicCompatibility
 import app.voidhack.patches.applemusic.shared.appleMusicLibraryToolsExtension
 import com.android.tools.smali.dexlib2.AccessFlags
@@ -154,7 +154,7 @@ private val multiplePlaylistAddResources = resourcePatch {
 }
 
 @Suppress("unused")
-val multiplePlaylistAddPatch = bytecodePatch(
+val multiplePlaylistAddPatch = appleMusicBytecodePatch(
     name = "Add a song to multiple playlists",
     description = "Select multiple playlists in Apple's Add to Playlist screen and add the song to all selected playlists in order.",
     default = false,

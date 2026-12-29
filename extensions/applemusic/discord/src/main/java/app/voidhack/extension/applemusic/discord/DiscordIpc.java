@@ -9,12 +9,12 @@ import android.os.IBinder;
 import android.os.Process;
 import android.os.RemoteException;
 import android.os.SystemClock;
-import android.util.Log;
 
 import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.Objects;
+import app.voidhack.extension.applemusic.diagnostics.PatchLog;
 
 /** All connection and playback state belongs to the worker looper. */
 final class DiscordIpc {
@@ -66,7 +66,7 @@ final class DiscordIpc {
                 return;
             }
         } catch (SecurityException exception) {
-            Log.w(DiscordPresence.TAG, "Discord RPC binding denied", exception);
+            PatchLog.w(DiscordPresence.TAG, "Discord RPC binding denied", exception);
         }
         failed(next);
     }
@@ -95,7 +95,7 @@ final class DiscordIpc {
             active.nextUpdate = SystemClock.uptimeMillis() + UPDATE_INTERVAL_MS;
             active.armTimeout();
         } catch (JSONException | RemoteException | RuntimeException error) {
-            Log.w(DiscordPresence.TAG, "Could not send Discord activity", error);
+            PatchLog.w(DiscordPresence.TAG, "Could not send Discord activity", error);
             failed(active);
         }
     }
@@ -140,7 +140,7 @@ final class DiscordIpc {
             @Override public void onClose(int code, String reason) {
                 worker.post(() -> {
                     if (link != Link.this) return;
-                    if ("Not authenticated".equals(reason)) Log.d(DiscordPresence.TAG, "Discord is signed out");
+                    if ("Not authenticated".equals(reason)) PatchLog.d(DiscordPresence.TAG, "Discord is signed out");
                     failed(Link.this);
                 });
             }
@@ -154,7 +154,7 @@ final class DiscordIpc {
                     if (connection == null) failed(this);
                     else armTimeout();
                 } catch (RemoteException | RuntimeException error) {
-                    Log.w(DiscordPresence.TAG, "Discord RPC connection failed", error);
+                    PatchLog.w(DiscordPresence.TAG, "Discord RPC connection failed", error);
                     failed(this);
                 }
             });
@@ -173,7 +173,7 @@ final class DiscordIpc {
                 } else if (nonce != null && nonce.equals(message.optString("nonce"))) {
                     if ("ERROR".equals(event)) {
                         JSONObject error = message.optJSONObject("data");
-                        Log.w(DiscordPresence.TAG, "Discord rejected activity (code "
+                        PatchLog.w(DiscordPresence.TAG, "Discord rejected activity (code "
                                 + (error == null ? 0 : error.optInt("code")) + ")");
                         failed(this);
                     } else if ("SET_ACTIVITY".equals(command)) {
@@ -188,7 +188,7 @@ final class DiscordIpc {
                     }
                 }
             } catch (JSONException error) {
-                Log.w(DiscordPresence.TAG, "Invalid Discord RPC frame", error);
+                PatchLog.w(DiscordPresence.TAG, "Invalid Discord RPC frame", error);
                 failed(this);
             }
         }

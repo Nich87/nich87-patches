@@ -8,7 +8,6 @@ import android.content.SharedPreferences;
 import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Build;
-import android.util.Log;
 import android.widget.LinearLayout;
 import android.widget.Toast;
 import java.lang.ref.WeakReference;
@@ -16,6 +15,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import app.voidhack.extension.applemusic.appearance.SettingsPage;
+import app.voidhack.extension.applemusic.diagnostics.DiagnosticsPage;
+import app.voidhack.extension.applemusic.diagnostics.PatchLog;
 import app.voidhack.extension.applemusic.shared.LibraryStrings;
 import app.voidhack.extension.applemusic.shared.MusicReflection;
 
@@ -50,7 +51,7 @@ public final class PatchSettings {
 
     public static void attach(Object fragment) {
         try { owner = new WeakReference<>((Activity) MusicReflection.call(fragment, "getActivity")); }
-        catch (ReflectiveOperationException | RuntimeException error) { owner.clear(); Log.w(TITLE, "Could not attach to Apple Music settings", error); }
+        catch (ReflectiveOperationException | RuntimeException error) { owner.clear(); PatchLog.w(TITLE, "Could not attach to Apple Music settings", error); }
     }
 
     public static List<?> withEntry(List<?> items) {
@@ -59,7 +60,6 @@ public final class PatchSettings {
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) return items;
         String lyricsTitle = lyrics() ? lyricsTitle(activity) : null;
         List<LicenseDocument> licenses = LicenseDocument.forPatches(pronunciationLicense(), usbDacLicense(), sing());
-        if (!hasAny(activity) && lyricsTitle == null && licenses.isEmpty()) return items;
         try {
             Object action = MusicReflection.action(() -> {
                 Activity current = reference.get();
@@ -75,7 +75,7 @@ public final class PatchSettings {
             result.add(Math.min(1, result.size()), category);
             return result;
         } catch (ReflectiveOperationException | RuntimeException error) {
-            Log.w(TITLE, "Could not add patch settings entry", error);
+            PatchLog.w(TITLE, "Could not add patch settings entry", error);
             return items;
         }
     }
@@ -84,16 +84,11 @@ public final class PatchSettings {
         try {
             return (String) MusicReflection.invoke(LYRICS_CONTROLLER, "settingsTitle", activity);
         } catch (ReflectiveOperationException | RuntimeException | LinkageError error) {
-            Log.w(TITLE, "Could not load lyrics settings", error);
+            PatchLog.w(TITLE, "Could not load lyrics settings", error);
             return null;
         }
     }
 
-    private static boolean hasAny(Context c) {
-        return customFont() || navigation() || (liquidGlass() && Build.VERSION.SDK_INT>=33) || (minimizeBottomBar() && !usesNavigationDrawer(c))
-                || immersive() || nowPlayingGestures() || tempoKey() || (binaural() && Build.VERSION.SDK_INT>=33) || sing()
-                || backgroundPlayback() || libraryTools() || metadataRepair() || unavailableRepair() || discord();
-    }
     public static boolean usesNavigationDrawer(Context c) {
         int id=c.getResources().getIdentifier("useNavigationDrawer","bool",c.getPackageName());
         return id!=0 && c.getResources().getBoolean(id);
@@ -105,7 +100,7 @@ public final class PatchSettings {
     private static void contribute(SettingsSection section,String className) {
         try { MusicReflection.invoke(className,"contributeSettings",section); }
         catch (ReflectiveOperationException | RuntimeException | LinkageError error) {
-            Log.w(TITLE, "Could not load settings from " + className, error);
+            PatchLog.w(TITLE, "Could not load settings from " + className, error);
         }
     }
     private static final class Page extends SettingsPage {
@@ -130,7 +125,7 @@ public final class PatchSettings {
                     try {
                         MusicReflection.invoke(LYRICS_CONTROLLER, "openSettings", activity);
                     } catch (ReflectiveOperationException | RuntimeException | LinkageError error) {
-                        Log.w(TITLE, "Could not open lyrics settings", error);
+                        PatchLog.w(TITLE, "Could not open lyrics settings", error);
                     }
                 }));
             }
@@ -145,9 +140,13 @@ public final class PatchSettings {
                 if(unavailableRepair()) contribute(section,"app.voidhack.extension.applemusic.unavailable.UnavailableRepair");
             });
             addContributor("services",activity,section -> { if(discord()) contribute(section,"app.voidhack.extension.applemusic.discord.DiscordSettings"); });
-            if(!licenses.isEmpty()) {
-                LinearLayout group=section("about"); SettingsSection section=new SettingsSection(this,group,activity,()->{}); section.addEntry(label(activity,"licenses"),()->LicensePage.open(activity,licenses)); addAboutLinks(group);
-            } else addAboutLinks(section("about"));
+            LinearLayout about = section("about");
+            DiagnosticsPage.populateAbout(this, about, () -> {
+                if (!licenses.isEmpty()) {
+                    addActionRow(about, label(activity, "licenses"), null, () -> LicensePage.open(activity, licenses));
+                }
+                addAboutLinks(about);
+            });
         }
         private void addContributor(String key,Activity activity,java.util.function.Consumer<SettingsSection> action) {
             int start=body.getChildCount();

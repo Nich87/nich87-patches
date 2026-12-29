@@ -1,7 +1,7 @@
 package app.voidhack.patches.applemusic.integrations
 
-import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.patch.resourcePatch
+import app.voidhack.patches.applemusic.shared.appleMusicBytecodePatch
 import app.voidhack.patches.applemusic.shared.appleMusicCompatibility
 import app.voidhack.patches.applemusic.shared.appleMusicPlaybackExtension
 
@@ -29,7 +29,7 @@ private val mediaButtonManifestPatch = resourcePatch {
 }
 
 @Suppress("unused")
-val samsungRoutinesPatch = bytecodePatch(
+val samsungRoutinesPatch = appleMusicBytecodePatch(
     name = "Samsung Modes and Routines support",
     description = "Adds Apple Music to Samsung Modes and Routines' Play music action so a routine can resume the current playback queue.",
     default = false,

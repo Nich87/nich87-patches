@@ -10,7 +10,6 @@ import android.graphics.drawable.StateListDrawable;
 import android.text.Editable;
 import android.text.TextUtils;
 import android.text.TextWatcher;
-import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -36,6 +35,7 @@ import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import app.voidhack.extension.applemusic.diagnostics.PatchLog;
 import app.voidhack.extension.applemusic.shared.MusicLibrary;
 import app.voidhack.extension.applemusic.lyrics.LrclibModels.OverrideMode;
 import app.voidhack.extension.applemusic.lyrics.LrclibModels.TrackOverride;
@@ -210,7 +210,7 @@ final class PredeterminedTrackPicker {
                         .thenComparing(q -> q.artist, collator));
             } catch (Exception | LinkageError e) {
                 if (cancelled.get()) return;
-                Log.w("AppleMusicLrclib", "Could not read the local music library", e);
+                PatchLog.w("AppleMusicLrclib", "Could not read the local music library", e);
                 tracks.clear();
             }
             activity.runOnUiThread(() -> {

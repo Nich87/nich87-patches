@@ -7,7 +7,6 @@ import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.BytecodePatchContext
-import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.patch.resourcePatch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableClass
 import app.morphe.patcher.util.smali.ExternalLabel
@@ -15,6 +14,7 @@ import app.voidhack.patches.applemusic.appearance.MusicContentViewCreated
 import app.voidhack.patches.applemusic.lyrics.LYRICS_FRAGMENT
 import app.voidhack.patches.applemusic.lyrics.enableLyricsFeature
 import app.voidhack.patches.applemusic.lyrics.lyricsSettingsPatch
+import app.voidhack.patches.applemusic.shared.appleMusicBytecodePatch
 import app.voidhack.patches.applemusic.shared.appleMusicCompatibility
 import app.voidhack.patches.applemusic.shared.appleMusicLyricsExtension
 import app.voidhack.patches.applemusic.shared.appleMusicTabletExtension
@@ -908,7 +908,7 @@ private fun BytecodePatchContext.keepTopNavActions() {
 }
 
 @Suppress("unused")
-val tabletNowPlayingPatch = bytecodePatch(
+val tabletNowPlayingPatch = appleMusicBytecodePatch(
     name = "Tablet split-view Now Playing",
     description = "Switches navigation and Now Playing with the window shape. Wide windows use tablet navigation and two columns for Now Playing, lyrics and Up Next. Square and tall windows use the phone layout.",
 ) {

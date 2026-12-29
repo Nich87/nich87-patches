@@ -8,9 +8,9 @@ import android.graphics.fonts.FontFamily;
 import android.graphics.fonts.FontStyle;
 import android.graphics.fonts.FontVariationAxis;
 import android.os.Build;
-import android.util.Log;
 import android.widget.TextView;
 
+import app.voidhack.extension.applemusic.diagnostics.PatchLog;
 import app.voidhack.extension.applemusic.settings.SettingsSection;
 
 import java.io.File;
@@ -252,7 +252,7 @@ public final class FontController {
             int style = (weight >= 600 ? Typeface.BOLD : Typeface.NORMAL) | (italic ? Typeface.ITALIC : 0);
             return Typeface.create(base, style);
         } catch (RuntimeException e) {
-            Log.w(TAG, "Failed creating legacy custom Typeface", e);
+            PatchLog.w(TAG, "Failed creating legacy custom Typeface", e);
             return null;
         }
     }
@@ -290,7 +290,7 @@ public final class FontController {
                             .setStyle(new FontStyle(weight, italic ? FontStyle.FONT_SLANT_ITALIC : FontStyle.FONT_SLANT_UPRIGHT))
                             .build();
                 } catch (RuntimeException e) {
-                    Log.w(TAG, "Failed building SF Pro + system fallback Typeface", e);
+                    PatchLog.w(TAG, "Failed building SF Pro + system fallback Typeface", e);
                 }
             }
         }
@@ -334,7 +334,7 @@ public final class FontController {
             builder.setSystemFallback("sans-serif");
             return builder.setStyle(style).build();
         } catch (Throwable t) {
-            Log.w(TAG, "Failed building API 29+ custom Typeface", t);
+            PatchLog.w(TAG, "Failed building API 29+ custom Typeface", t);
             return null;
         }
     }

@@ -12,6 +12,7 @@ import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMuta
 import app.morphe.patcher.util.smali.ExternalLabel
 import app.voidhack.patches.applemusic.shared.APPLE_MUSIC_710
 import app.voidhack.patches.applemusic.shared.APPLE_MUSIC_710_BETA
+import app.voidhack.patches.applemusic.shared.appleMusicBytecodePatch
 import app.voidhack.patches.applemusic.shared.appleMusicCompatibility
 import app.voidhack.patches.applemusic.shared.appleMusicLibraryBindings
 import app.voidhack.patches.applemusic.shared.appleMusicRecommendationsExtension
@@ -189,7 +190,7 @@ private val libraryRowsPatch = bytecodePatch {
 }
 
 @Suppress("unused")
-val musicRecommendationsPatch = bytecodePatch(
+val musicRecommendationsPatch = appleMusicBytecodePatch(
     name = "Music recommendations",
     description = "Adds a Library section with Apple Music songs picked from listening history, favorite genres and related artists.",
     default = false,
@@ -202,7 +203,7 @@ val musicRecommendationsPatch = bytecodePatch(
 }
 
 @Suppress("unused")
-val playbackHistoryPatch = bytecodePatch(
+val playbackHistoryPatch = appleMusicBytecodePatch(
     name = "Playback history",
     description = "Adds a Library section for browsing and playing recently played Apple Music tracks.",
     default = false,

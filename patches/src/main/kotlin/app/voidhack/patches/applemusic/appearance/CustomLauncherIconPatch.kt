@@ -3,15 +3,15 @@ package app.voidhack.patches.applemusic.appearance
 import app.morphe.patcher.patch.ImageSize
 import app.morphe.patcher.patch.ResourcePatchContext
 import app.morphe.patcher.patch.imageOption
-import app.morphe.patcher.patch.resourcePatch
 import app.voidhack.patches.applemusic.shared.appleMusicCompatibility
+import app.voidhack.patches.applemusic.shared.appleMusicResourcePatch
 import org.w3c.dom.Element
 import java.io.File
 import java.nio.ByteBuffer
 import java.util.zip.CRC32
 
 @Suppress("unused")
-val customLauncherIconPatch = resourcePatch(
+val customLauncherIconPatch = appleMusicResourcePatch(
     name = "Custom launcher icon",
     description = "Recreates the classic white music note on a pink-to-red gradient, or uses your own PNG launcher icon.",
     default = false,

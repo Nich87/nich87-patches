@@ -7,12 +7,12 @@ import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLa
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.methodCall
-import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.string
 import app.morphe.patcher.util.proxy.mutableTypes.MutableClass
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMutable
 import app.morphe.patcher.util.smali.ExternalLabel
 import app.voidhack.patches.applemusic.shared.appleMusicAutoExtension
+import app.voidhack.patches.applemusic.shared.appleMusicBytecodePatch
 import app.voidhack.patches.applemusic.shared.appleMusicCompatibility
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
@@ -66,7 +66,7 @@ private fun MutableClass.addQueueMethod(
 }
 
 @Suppress("unused")
-val androidAutoQueuePatch = bytecodePatch(
+val androidAutoQueuePatch = appleMusicBytecodePatch(
     name = "Android Auto full playback queue",
     description = "Show all upcoming tracks in a single scrollable Android Auto playback queue.",
     default = false,

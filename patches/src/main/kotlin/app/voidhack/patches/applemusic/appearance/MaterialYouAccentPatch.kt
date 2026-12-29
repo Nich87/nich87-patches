@@ -13,7 +13,6 @@ import app.morphe.patcher.methodCall
 import app.morphe.patcher.opcode
 import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patcher.patch.ResourcePatchContext
-import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.patch.resourcePatch
 import app.morphe.patcher.patch.stringOption
 import app.morphe.patcher.resource.ResourceType.COLOR
@@ -25,6 +24,7 @@ import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMuta
 import app.morphe.patcher.util.smali.ExternalLabel
 import app.voidhack.patches.applemusic.shared.APPLE_MUSIC_710
 import app.voidhack.patches.applemusic.shared.APPLE_MUSIC_710_BETA
+import app.voidhack.patches.applemusic.shared.appleMusicBytecodePatch
 import app.voidhack.patches.applemusic.shared.appleMusicCompatibility
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
@@ -225,7 +225,7 @@ private object AnthemTheme : Fingerprint(
 )
 
 @Suppress("unused")
-val materialYouAccentPatch = bytecodePatch(
+val materialYouAccentPatch = appleMusicBytecodePatch(
     name = "Material You accent",
     description = "Sets Apple Music's accent to a custom HEX color or the Android 12+ system palette.",
     default = false,

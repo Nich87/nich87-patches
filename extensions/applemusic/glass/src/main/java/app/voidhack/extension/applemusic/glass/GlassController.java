@@ -5,7 +5,6 @@ import android.content.res.AssetManager;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Rect;
-import android.util.Log;
 import android.view.Choreographer;
 import android.view.View;
 import android.view.ViewGroup;
@@ -17,6 +16,7 @@ import app.voidhack.extension.applemusic.appearance.MaterialYouAccent;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.Set;
+import app.voidhack.extension.applemusic.diagnostics.PatchLog;
 
 final class GlassController implements View.OnAttachStateChangeListener,
         ViewTreeObserver.OnPreDrawListener, Choreographer.FrameCallback, GlassLensDrawable.Host {
@@ -188,7 +188,7 @@ final class GlassController implements View.OnAttachStateChangeListener,
                 appliedActiveColor = active;
             } catch (ReflectiveOperationException exception) {
                 tintAvailable = false;
-                Log.w(LiquidGlass.TAG, "Keeping native tab tint: navigation API unavailable", exception);
+                PatchLog.w(LiquidGlass.TAG, "Keeping native tab tint: navigation API unavailable", exception);
             }
         }
         colorsApplied = true;

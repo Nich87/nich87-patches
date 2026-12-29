@@ -6,12 +6,12 @@ import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.RenderNode;
 import android.os.Build;
-import android.util.Log;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewParent;
 
+import app.voidhack.extension.applemusic.diagnostics.PatchLog;
 import app.voidhack.extension.applemusic.shared.PlayerUiBridge;
 
 import java.lang.reflect.Field;
@@ -85,7 +85,7 @@ public final class LiquidGlass {
             if (backdrop != null) controller.nativeBlur = new GlassBlurSuppression(originalBlur);
             navigation.addOnAttachStateChangeListener(controller);
             if (navigation.isAttachedToWindow()) controller.attach();
-            Log.i(TAG, backdrop == null ? "Installed glass material with native blur" : "Installed live AGSL glass");
+            PatchLog.i(TAG, backdrop == null ? "Installed glass material with native blur" : "Installed live AGSL glass");
         }
 
         View topNavBlur = find(root, "top_nav_blur");
@@ -116,7 +116,7 @@ public final class LiquidGlass {
                 if (source == null) throw new IllegalStateException("BlurTarget has no RenderNode");
                 return new GlassBackdrop(source, target, surface);
             } catch (ReflectiveOperationException | RuntimeException exception) {
-                Log.w(TAG, "Using Apple Music blur: refractive backdrop unavailable", exception);
+                PatchLog.w(TAG, "Using Apple Music blur: refractive backdrop unavailable", exception);
             }
         }
         return null;

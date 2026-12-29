@@ -3,8 +3,8 @@ package app.voidhack.patches.applemusic.appearance
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
-import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.string
+import app.voidhack.patches.applemusic.shared.appleMusicBytecodePatch
 import app.voidhack.patches.applemusic.shared.appleMusicCompatibility
 import app.voidhack.patches.applemusic.shared.appleMusicPlaybackExtension
 import com.android.tools.smali.dexlib2.Opcode
@@ -47,7 +47,7 @@ private object ReplayViewModelShareFromWebView : Fingerprint(
 )
 
 @Suppress("unused")
-val classicReplayReelPatch = bytecodePatch(
+val classicReplayReelPatch = appleMusicBytecodePatch(
     name = "Classic Replay highlight reel",
     description = "Renders Apple Music Replay 2026 (and newer) highlight reels in the classic 2025, 2024, or 2023 format—or the original 2026 format—via an in-Replay switcher with accurate year branding, localized strings, image/video sharing, and an optional toggle to apply the chosen format to earlier years (2022–2025).",
     default = false,

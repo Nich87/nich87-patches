@@ -2,11 +2,10 @@ package app.voidhack.patches.applemusic.navigation
 
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
-import app.morphe.patcher.patch.bytecodePatch
 import app.voidhack.patches.applemusic.audio.AppleMusicAppOnCreate
 import app.voidhack.patches.applemusic.shared.appleMusic703AndLaterCompatibility
+import app.voidhack.patches.applemusic.shared.appleMusicBytecodePatch
 import app.voidhack.patches.applemusic.shared.appleMusicNavigationExtension
-import app.voidhack.patches.applemusic.shared.appleMusicSettingsPatch
 import app.voidhack.patches.applemusic.shared.enableSettingsEntry
 import app.voidhack.patches.applemusic.shared.settingsStrings
 import com.android.tools.smali.dexlib2.Opcode
@@ -14,7 +13,7 @@ import com.android.tools.smali.dexlib2.Opcode
 private val menuStrings = settingsStrings("menus", "strings")
 
 @Suppress("unused")
-val bottomBarVisibilityPatch = bytecodePatch(
+val bottomBarVisibilityPatch = appleMusicBytecodePatch(
     name = "Hide bottom bar tabs",
     description = "Choose which tabs appear in the phone bottom bar and tablet navigation in Apple Music settings.",
     default = false,
@@ -23,7 +22,7 @@ val bottomBarVisibilityPatch = bytecodePatch(
     dependsOn(appleMusicNavigationExtension)
 
     compatibleWith(appleMusic703AndLaterCompatibility)
-    dependsOn(appleMusicSettingsPatch, menuStrings, navigationMenuPatch)
+    dependsOn(menuStrings, navigationMenuPatch)
     execute {
         AppleMusicAppOnCreate.method.apply {
             val superCall = instructions.indexOfFirst { it.opcode == Opcode.INVOKE_SUPER }

@@ -1,6 +1,6 @@
 package app.voidhack.extension.applemusic.quality;
 
-import android.util.Log;
+import app.voidhack.extension.applemusic.diagnostics.PatchLog;
 
 /**
  * JNI bridge for libvoidhack_usb_audio.so (userspace Linux usbdevfs UAC1/UAC2
@@ -21,10 +21,10 @@ final class UsbDirectNative {
                     try {
                         System.loadLibrary("voidhack_usb_audio");
                         loaded = true;
-                        Log.i(TAG, "Loaded libvoidhack_usb_audio.so");
+                        PatchLog.i(TAG, "Loaded libvoidhack_usb_audio.so");
                     } catch (Throwable t) {
                         loaded = false;
-                        Log.w(TAG, "libvoidhack_usb_audio.so unavailable: " + t.getMessage());
+                        PatchLog.w(TAG, "libvoidhack_usb_audio.so unavailable: " + t.getMessage());
                     }
                 }
             }

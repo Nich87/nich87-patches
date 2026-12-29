@@ -3,9 +3,9 @@ package app.voidhack.patches.applemusic.lyrics
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
-import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableClass
 import app.morphe.patcher.util.smali.ExternalLabel
+import app.voidhack.patches.applemusic.shared.appleMusicBytecodePatch
 import app.voidhack.patches.applemusic.shared.appleMusicCompatibility
 import app.voidhack.patches.applemusic.shared.appleMusicLyricsExtension
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
@@ -29,7 +29,7 @@ internal class LyricsControlsMethods(player: MutableClass) {
 }
 
 @Suppress("unused")
-val lyricsControlsPatch = bytecodePatch(
+val lyricsControlsPatch = appleMusicBytecodePatch(
     name = "Keep playback controls visible in lyrics",
     description = "Adds a switch in Lyrics settings to keep playback controls visible during playback and scrolling. Off by default.",
     default = false,

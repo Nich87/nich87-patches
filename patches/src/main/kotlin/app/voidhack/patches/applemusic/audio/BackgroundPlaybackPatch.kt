@@ -5,10 +5,9 @@ import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
-import app.morphe.patcher.patch.bytecodePatch
+import app.voidhack.patches.applemusic.shared.appleMusicBytecodePatch
 import app.voidhack.patches.applemusic.shared.appleMusicCompatibility
 import app.voidhack.patches.applemusic.shared.appleMusicPlaybackExtension
-import app.voidhack.patches.applemusic.shared.appleMusicSettingsPatch
 import app.voidhack.patches.applemusic.shared.enableSettingsEntry
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
@@ -26,7 +25,7 @@ private const val CAST = "Lcom/apple/android/music/player/mediarouter/cast/CastM
 private const val BACKGROUND = "Lapp/voidhack/extension/applemusic/playback/BackgroundPlayback;"
 
 @Suppress("unused")
-val backgroundPlaybackPatch = bytecodePatch(
+val backgroundPlaybackPatch = appleMusicBytecodePatch(
     name = "Keep playing after closing",
     description = "Keeps music playing when you swipe Apple Music away from recent apps.",
     default = false,
@@ -35,7 +34,6 @@ val backgroundPlaybackPatch = bytecodePatch(
     dependsOn(appleMusicPlaybackExtension)
 
     compatibleWith(appleMusicCompatibility)
-    dependsOn(appleMusicSettingsPatch)
 
     execute {
         val local = mutableClassDefBy("${PLAYBACK}controller/LocalMediaPlayerController;")

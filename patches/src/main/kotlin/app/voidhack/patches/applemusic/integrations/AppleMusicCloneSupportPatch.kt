@@ -7,18 +7,18 @@ import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patcher.patch.ResourcePatchContext
 import app.morphe.patcher.patch.bytecodePatch
-import app.morphe.patcher.patch.resourcePatch
 import app.morphe.patcher.string
 import app.voidhack.patches.applemusic.shared.appleMusicCompatibility
+import app.voidhack.patches.applemusic.shared.appleMusicResourcePatch
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import org.w3c.dom.Element
 import org.w3c.dom.Node
 
-val appleMusicCloneSupportPatch = resourcePatch(
+val appleMusicCloneSupportPatch = appleMusicResourcePatch(
     name = "Apple Music clone support",
     description = "Use with Morphe's Clone app to install a separately signed copy alongside Apple Music.",
     default = false,
-) {
+) { finish ->
     category("Integrations & System")
 
     compatibleWith(appleMusicCompatibility)
@@ -38,7 +38,7 @@ val appleMusicCloneSupportPatch = resourcePatch(
 
     // Patcher finalizes in reverse execution order. This patch sorts before "Clone app",
     // so its finalizer sees the package name written by the cloner.
-    finalize {
+    finish {
         val originalPackage = packageMetadata.packageName
         clonedProviders = null
         document("AndroidManifest.xml").use { manifest ->
@@ -57,7 +57,7 @@ val appleMusicCloneSupportPatch = resourcePatch(
                 root.removeAttribute("android:sharedUserMaxSdkVersion")
             }
         }
-        if (clonedProviders == null) return@finalize
+        if (clonedProviders == null) return@finish
 
         qualifyRelativeLayoutBehaviors(originalPackage)
     }

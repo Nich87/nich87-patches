@@ -5,8 +5,8 @@ import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.methodCall
-import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.util.smali.ExternalLabel
+import app.voidhack.patches.applemusic.shared.appleMusicBytecodePatch
 import app.voidhack.patches.applemusic.shared.appleMusicCompatibility
 import app.voidhack.patches.applemusic.shared.appleMusicKuromojiExtension
 import app.voidhack.patches.applemusic.shared.appleMusicLyricsExtension
@@ -41,7 +41,7 @@ private object LyricsScriptMatch : Fingerprint(
 )
 
 @Suppress("unused")
-val pronunciationGuidesPatch = bytecodePatch(
+val pronunciationGuidesPatch = appleMusicBytecodePatch(
     name = "On-device pronunciation guides",
     description = "Generates on-device pronunciation guides for Apple Music, custom, and external lyrics (offline Japanese Kuromoji dictionary and Android ICU) with word-synced karaoke and unsynced lyrics support.",
     default = false,

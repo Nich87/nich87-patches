@@ -1,11 +1,11 @@
 package app.voidhack.patches.applemusic.navigation
 
-import app.morphe.patcher.patch.resourcePatch
 import app.voidhack.patches.applemusic.shared.appleMusicCompatibility
+import app.voidhack.patches.applemusic.shared.appleMusicResourcePatch
 import org.w3c.dom.Document
 import org.w3c.dom.Element
 
-val miniPlayerPreviousButtonPatch = resourcePatch(
+val miniPlayerPreviousButtonPatch = appleMusicResourcePatch(
     name = "Mini-player previous button",
     description = "Adds Apple Music's previous track button to the left of play/pause in the phone mini-player.",
 ) {

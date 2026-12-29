@@ -8,7 +8,6 @@ import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.AppTarget
 import app.morphe.patcher.patch.Compatibility
 import app.morphe.patcher.patch.SupportedAbi
-import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.patch.resourcePatch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableClass
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
@@ -17,6 +16,7 @@ import app.morphe.patcher.util.smali.ExternalLabel
 import app.voidhack.patches.applemusic.lyrics.LyricsControlsMethods
 import app.voidhack.patches.applemusic.shared.APPLE_MUSIC_710
 import app.voidhack.patches.applemusic.shared.APPLE_MUSIC_710_BETA
+import app.voidhack.patches.applemusic.shared.appleMusicBytecodePatch
 import app.voidhack.patches.applemusic.shared.appleMusicCompatibility
 import app.voidhack.patches.applemusic.shared.appleMusicSingExtension
 import app.voidhack.patches.applemusic.shared.enableSettingsEntry
@@ -104,7 +104,7 @@ private object MediaCodecRendererConstructor : Fingerprint(
 )
 
 @Suppress("unused")
-val vocalSeparationPatch = bytecodePatch(
+val vocalSeparationPatch = appleMusicBytecodePatch(
     name = "On-device vocal separation",
     description = "Adds a vocal and accompaniment mix slider to the lyrics screen. Supports stereo and Dolby Atmos PCM after a one-time model download.",
     default = false,

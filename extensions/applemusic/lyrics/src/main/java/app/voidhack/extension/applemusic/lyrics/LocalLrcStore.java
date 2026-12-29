@@ -1,7 +1,6 @@
 package app.voidhack.extension.applemusic.lyrics;
 
 import android.content.Context;
-import android.util.Log;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -13,6 +12,7 @@ import java.security.MessageDigest;
 import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
+import app.voidhack.extension.applemusic.diagnostics.PatchLog;
 
 /**
  * App-private persistent storage for per-song manually imported local LRC files.
@@ -58,7 +58,7 @@ final class LocalLrcStore {
             return true;
         } catch (IOException e) {
             tmp.delete();
-            Log.w(TAG, "Failed saving per-track local LRC file", e);
+            PatchLog.w(TAG, "Failed saving per-track local LRC file", e);
             return false;
         }
     }
@@ -79,7 +79,7 @@ final class LocalLrcStore {
             }
             return new String(out.toByteArray(), StandardCharsets.UTF_8);
         } catch (IOException e) {
-            Log.w(TAG, "Failed reading per-track local LRC file", e);
+            PatchLog.w(TAG, "Failed reading per-track local LRC file", e);
             return null;
         }
     }

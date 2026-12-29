@@ -1,5 +1,6 @@
 package app.voidhack.extension.applemusic.immersive;
 
+import app.voidhack.extension.applemusic.diagnostics.PatchLog;
 import app.voidhack.extension.applemusic.shared.PlayerUiBridge;
 
 import android.animation.ValueAnimator;
@@ -14,7 +15,6 @@ import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.LayerDrawable;
 import android.os.Build;
-import android.util.Log;
 import android.view.*;
 import android.view.accessibility.AccessibilityManager;
 import android.widget.ImageView;
@@ -81,7 +81,7 @@ public final class ImmersivePlayerController implements ViewTreeObserver.OnPreDr
             current = new ImmersivePlayerController(fragment, owner, song, root, sheet);
             current.refresh();
         } catch (ReflectiveOperationException error) {
-            Log.w("ImmersivePlayer", "Could not attach Song", error);
+            PatchLog.w("ImmersivePlayer", "Could not attach Song", error);
         }
     }
 
@@ -97,7 +97,7 @@ public final class ImmersivePlayerController implements ViewTreeObserver.OnPreDr
             if (view != null && !(Boolean) call(fragment, "isHidden") &&
                     ancestor(view, "player_root") == current.root && !descendsFrom(view, current.song)) current.dispose();
         } catch (ReflectiveOperationException error) {
-            Log.w("ImmersivePlayer", "Could not inspect player page", error);
+            PatchLog.w("ImmersivePlayer", "Could not inspect player page", error);
         }
     }
 

@@ -7,7 +7,6 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.Process;
 import android.os.SystemClock;
-import android.util.Log;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -22,6 +21,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.function.Consumer;
+import app.voidhack.extension.applemusic.diagnostics.PatchLog;
 
 public final class SingPlayback {
     private static final String TAG = "VoidhackSing";
@@ -117,7 +117,7 @@ public final class SingPlayback {
         // Some sinks configure the same format on every decoder buffer.
         if (supported != compatible) {
             supported = compatible;
-            Log.i(TAG, "Configured audio format: " + sampleRate + " Hz, " + channels
+            PatchLog.i(TAG, "Configured audio format: " + sampleRate + " Hz, " + channels
                     + "ch, encoding=" + encoding + " (supported=" + compatible + ")");
         }
         return compatible;
@@ -133,7 +133,7 @@ public final class SingPlayback {
             return true;
         }
         boolean allow = !hasPlatformDolbyDecoder(mimeType);
-        Log.i(TAG, "Passthrough check mime=" + mimeType + " -> allowPassthrough=" + allow);
+        PatchLog.i(TAG, "Passthrough check mime=" + mimeType + " -> allowPassthrough=" + allow);
         return allow;
     }
 
@@ -170,7 +170,7 @@ public final class SingPlayback {
                 }
             }
         } catch (RuntimeException failure) {
-            Log.w(TAG, "Could not query platform Dolby decoders (kind=" + kind + ")", failure);
+            PatchLog.w(TAG, "Could not query platform Dolby decoders (kind=" + kind + ")", failure);
         }
         return false;
     }
@@ -208,9 +208,9 @@ public final class SingPlayback {
         try {
             SingInference opened = SingInference.open(context);
             inference = opened;
-            Log.i(TAG, "Vocal separation model ready (backend=" + opened.activeBackend().id() + ")");
+            PatchLog.i(TAG, "Vocal separation model ready (backend=" + opened.activeBackend().id() + ")");
         } catch (Exception | LinkageError failure) {
-            Log.w(TAG, "Could not prepare vocal separation model", failure);
+            PatchLog.w(TAG, "Could not prepare vocal separation model", failure);
             error = "model";
         }
         String result = error;
@@ -242,7 +242,7 @@ public final class SingPlayback {
             if (stream == null && model != null && mix != 0 && input.hasRemaining()) {
                 stream = new Stream(model, sampleRate, channels, encoding);
                 STREAMS.put(processor, stream);
-                Log.i(TAG, "Vocal separation enabled for " + channels + "ch PCM at " + sampleRate + " Hz");
+                PatchLog.i(TAG, "Vocal separation enabled for " + channels + "ch PCM at " + sampleRate + " Hz");
             }
         }
         return stream == null ? null : stream.feed(input);
@@ -534,11 +534,11 @@ public final class SingPlayback {
                     String detail = channels > STEREO_CHANNELS
                             ? channels + "ch (audible=" + lastAudibleChannelCount + "), rate=" + sampleRate + " Hz"
                             : channels + "ch, rate=" + sampleRate + " Hz";
-                    Log.i(TAG, "First vocal window ready in " + elapsedMs + "ms (" + detail + ")");
+                    PatchLog.i(TAG, "First vocal window ready in " + elapsedMs + "ms (" + detail + ")");
                 }
             } catch (Exception | LinkageError failure) {
                 inferenceFailed = true;
-                Log.w(TAG, "Vocal separation failed for this stream", failure);
+                PatchLog.w(TAG, "Vocal separation failed for this stream", failure);
             } finally {
                 window.workerDone = true;
             }
@@ -666,7 +666,7 @@ public final class SingPlayback {
                     if (hasStartedOutput && pendingWindow.vocals == null) {
                         deadlineMissCount++;
                         if (deadlineMissCount == 1 || deadlineMissCount % 10 == 0) {
-                            Log.w(TAG, "Vocal window missed deadline #" + deadlineMissCount
+                            PatchLog.w(TAG, "Vocal window missed deadline #" + deadlineMissCount
                                     + " (waited=" + waitedMs + "ms, " + channels + "ch @ " + sampleRate + " Hz)");
                         }
                     }

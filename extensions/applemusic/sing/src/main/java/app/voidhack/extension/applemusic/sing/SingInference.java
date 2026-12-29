@@ -14,8 +14,8 @@ import android.content.SharedPreferences;
 import android.os.Build;
 import android.os.Process;
 import android.os.SystemClock;
-import android.util.Log;
 
+import app.voidhack.extension.applemusic.diagnostics.PatchLog;
 import app.voidhack.extension.applemusic.sing.SingBackendPolicy.Backend;
 import app.voidhack.extension.applemusic.sing.SingBackendPolicy.CacheState;
 import app.voidhack.extension.applemusic.sing.SingBackendPolicy.FidelityMetrics;
@@ -132,7 +132,7 @@ final class SingInference implements AutoCloseable {
         adaptive = mode == SingBackendPolicy.ADAPTIVE
                 || (mode == SingBackendPolicy.AUTOMATIC && activeBackend == Backend.CPU_SINGLE)
                 ? new SingBackendPolicy.AdaptiveThreads() : null;
-        Log.i(TAG, "Vocal separation thread mode=" + mode + ", backend=" + activeBackend.id());
+        PatchLog.i(TAG, "Vocal separation thread mode=" + mode + ", backend=" + activeBackend.id());
     }
 
     private static SingInference openWithMode(File dataDirectory, File model, int mode)
@@ -143,7 +143,7 @@ final class SingInference implements AutoCloseable {
         String envKey = buildEnvKey(environment);
         CacheState state = loadCacheState(cacheFile, envKey);
         if (state.recoveredFromCrash) {
-            Log.w(TAG, "Recovered from previous hardware accelerator crash; blocked=" + state.blocked);
+            PatchLog.w(TAG, "Recovered from previous hardware accelerator crash; blocked=" + state.blocked);
             saveCacheState(cacheFile, state);
         }
 
@@ -155,10 +155,10 @@ final class SingInference implements AutoCloseable {
             try {
                 SingInference cached = openBackendSession(
                         environment, model, cacheFile, state, cores, state.selected);
-                Log.i(TAG, "Opened cached vocal separation backend: " + state.selected.id());
+                PatchLog.i(TAG, "Opened cached vocal separation backend: " + state.selected.id());
                 return cached;
             } catch (Exception | LinkageError failure) {
-                Log.w(TAG, "Cached vocal backend " + state.selected.id() + " failed to open; recalibrating", failure);
+                PatchLog.w(TAG, "Cached vocal backend " + state.selected.id() + " failed to open; recalibrating", failure);
                 state.block(state.selected);
                 saveCacheState(cacheFile, state);
             }
@@ -169,7 +169,7 @@ final class SingInference implements AutoCloseable {
             return openBackendSession(environment, model, cacheFile, state, cores, winner);
         } catch (Exception | LinkageError failure) {
             if (!winner.isHardwareAccelerator() && winner != Backend.CPU_SINGLE) throw failure;
-            Log.w(TAG, "Opening selected backend " + winner.id() + " failed; falling back to CPU", failure);
+            PatchLog.w(TAG, "Opening selected backend " + winner.id() + " failed; falling back to CPU", failure);
             state.block(winner);
             Backend fallback = SingBackendPolicy.defaultCpuFallback(cores);
             state.selected = fallback;
@@ -194,7 +194,7 @@ final class SingInference implements AutoCloseable {
                 throw failure;
             }
             boolean nonFinite = failure instanceof NonFiniteOutputException;
-            Log.w(TAG, "Vocal backend " + activeBackend.id()
+            PatchLog.w(TAG, "Vocal backend " + activeBackend.id()
                     + " failed during inference; falling back to CPU", failure);
             fallbackToCpu(nonFinite);
             spectrum.forward(stereoPcm, features);
@@ -219,7 +219,7 @@ final class SingInference implements AutoCloseable {
                 throw failure;
             }
             boolean nonFinite = failure instanceof NonFiniteOutputException;
-            Log.w(TAG, "Vocal backend " + activeBackend.id()
+            PatchLog.w(TAG, "Vocal backend " + activeBackend.id()
                     + " failed during multichannel inference; falling back to CPU", failure);
             fallbackToCpu(nonFinite);
             runSpectrumAndValidate(mixSpecOut, vocalSpecOut);
@@ -278,7 +278,7 @@ final class SingInference implements AutoCloseable {
                 cacheState.block(next);
                 saveCacheState(cacheFile, cacheState);
             }
-            Log.w(TAG, "Could not apply vocal separation thread mode " + mode, failure);
+            PatchLog.w(TAG, "Could not apply vocal separation thread mode " + mode, failure);
         }
     }
 
@@ -293,7 +293,7 @@ final class SingInference implements AutoCloseable {
         } catch (IOException | OrtException | RuntimeException | LinkageError failure) {
             // Keep the working session without attempting the same costly switch every window.
             adaptive = null;
-            Log.w(TAG, "Could not adjust vocal separation CPU threads", failure);
+            PatchLog.w(TAG, "Could not adjust vocal separation CPU threads", failure);
         }
     }
 
@@ -332,7 +332,7 @@ final class SingInference implements AutoCloseable {
         }
         inputs = Collections.singletonMap(inputName, input);
         outputs = Collections.singletonMap(outputName, output);
-        Log.i(TAG, "Switched vocal separation backend to " + backend.id());
+        PatchLog.i(TAG, "Switched vocal separation backend to " + backend.id());
     }
 
     @Override
@@ -425,7 +425,7 @@ final class SingInference implements AutoCloseable {
                 bestCpu = SingBackendPolicy.selectBestCpu(results);
             }
             if (!SingBackendPolicy.shouldProbeHardwareAccelerators(bestCpu)) {
-                Log.i(TAG, "CPU backend " + bestCpu.backend.id() + " meets real-time budget ("
+                PatchLog.i(TAG, "CPU backend " + bestCpu.backend.id() + " meets real-time budget ("
                         + bestCpu.wallMs + "ms); skipping GPU/NNAPI probes to avoid system UI contention");
             } else {
                 EnumSet<OrtProvider> providers = OrtEnvironment.getAvailableProviders();
@@ -435,7 +435,7 @@ final class SingInference implements AutoCloseable {
                         providers.contains(OrtProvider.WEBGPU));
                 for (Backend hardware : hardwareCandidates) {
                     if (state.isBlocked(hardware)) {
-                        Log.i(TAG, "Skipping blocked vocal backend " + hardware.id());
+                        PatchLog.i(TAG, "Skipping blocked vocal backend " + hardware.id());
                         continue;
                     }
                     checkInterrupted();
@@ -452,7 +452,7 @@ final class SingInference implements AutoCloseable {
         state.selected = winner;
         state.clearPending();
         saveCacheState(cacheFile, state);
-        Log.i(TAG, "Selected vocal separation backend: " + winner.id());
+        PatchLog.i(TAG, "Selected vocal separation backend: " + winner.id());
 
         return winner;
     }
@@ -593,7 +593,7 @@ final class SingInference implements AutoCloseable {
 
     private static void logProbeResult(ProbeResult result) {
         if (result.succeeded()) {
-            Log.i(TAG, String.format(
+            PatchLog.i(TAG, String.format(
                     Locale.US,
                     "Probe %-12s OK: open=%dms warm=%dms wall=%dms cpu=%dms %s",
                     result.backend.id(),
@@ -603,7 +603,7 @@ final class SingInference implements AutoCloseable {
                     result.cpuMs,
                     result.fidelity));
         } else {
-            Log.i(TAG, "Probe " + result.backend.id() + " skipped/rejected: " + result.failureReason);
+            PatchLog.i(TAG, "Probe " + result.backend.id() + " skipped/rejected: " + result.failureReason);
         }
     }
 
@@ -622,7 +622,7 @@ final class SingInference implements AutoCloseable {
             properties.load(input);
             return CacheState.load(properties, expectedEnvKey);
         } catch (IOException exception) {
-            Log.w(TAG, "Could not read vocal backend cache; starting fresh", exception);
+            PatchLog.w(TAG, "Could not read vocal backend cache; starting fresh", exception);
             return CacheState.fresh(expectedEnvKey);
         }
     }
@@ -645,10 +645,10 @@ final class SingInference implements AutoCloseable {
                 }
             }
         } catch (IOException exception) {
-            Log.w(TAG, "Could not persist vocal backend cache", exception);
+            PatchLog.w(TAG, "Could not persist vocal backend cache", exception);
         } finally {
             if (temp.exists() && !temp.delete()) {
-                Log.w(TAG, "Could not clean temporary vocal backend cache");
+                PatchLog.w(TAG, "Could not clean temporary vocal backend cache");
             }
         }
     }
@@ -664,7 +664,7 @@ final class SingInference implements AutoCloseable {
         try {
             target.close();
         } catch (OrtException exception) {
-            Log.w(TAG, "Could not close the vocal separation session", exception);
+            PatchLog.w(TAG, "Could not close the vocal separation session", exception);
         }
     }
 
@@ -718,7 +718,7 @@ final class SingInference implements AutoCloseable {
             } catch (InterruptedIOException exception) {
                 throw exception;
             } catch (IOException exception) {
-                Log.w(TAG, "Could not read the cached vocal model", exception);
+                PatchLog.w(TAG, "Could not read the cached vocal model", exception);
             }
         }
 
@@ -731,7 +731,7 @@ final class SingInference implements AutoCloseable {
             return model;
         } finally {
             if (temporary.exists() && !temporary.delete()) {
-                Log.w(TAG, "Could not remove the temporary vocal model");
+                PatchLog.w(TAG, "Could not remove the temporary vocal model");
             }
         }
     }

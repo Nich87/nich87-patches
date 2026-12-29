@@ -8,11 +8,11 @@ import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.patch.BytecodePatchContext
-import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.string
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMutable
 import app.morphe.patcher.util.smali.ExternalLabel
+import app.voidhack.patches.applemusic.shared.appleMusicBytecodePatch
 import app.voidhack.patches.applemusic.shared.appleMusicCompatibility
 import app.voidhack.patches.applemusic.shared.appleMusicLibraryBindings
 import app.voidhack.patches.applemusic.shared.appleMusicSmartPlaylistsExtension
@@ -437,7 +437,7 @@ private fun BytecodePatchContext.hookPlaylistToolbar() {
 }
 
 @Suppress("unused")
-val localSmartPlaylistsPatch = bytecodePatch(
+val localSmartPlaylistsPatch = appleMusicBytecodePatch(
     name = "Local smart playlists",
     description = "Builds local smart playlists from grouped playlist and song rules, with optional limits, sorting, and live updates.",
     default = false,
