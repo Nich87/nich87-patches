@@ -1139,4 +1139,159 @@ public class AudioQualityModelsTest {
             assertEquals(s16[i], hi);
         }
     }
+
+    private static AudioQualityModels.PipelineInput activeUsbPipeline(boolean bitPerfectReadback,
+            int processorEncoding, AudioQualityModels.UsbDirectState direct) {
+        return new AudioQualityModels.PipelineInput(
+                "Phone", true, true, 44_100, EXO_ENCODING_PCM_24BIT, 44_100, ENCODING_PCM_24BIT_PACKED, 2,
+                48_000, 48_000, bitPerfectReadback, 44_100, ENCODING_PCM_24BIT_PACKED, false, false, false, true,
+                true, true, false, Collections.emptyList(), direct, true, USB_MIXER_ATTEMPT_NONE,
+                0, 0, false, processorEncoding, 12);
+    }
+
+    @Test
+    public void defaultBehaviorReadbackSupersedesEarlierBitPerfectSession() {
+        var source = new AudioQualityModels.SourceInput(
+                AudioQualityModels.VARIANT_LOSSLESS, 24, 44_100, 2, 900_000, "alac", 0, "", "");
+        var result = resolveUsb(source, activeUsbPipeline(false, ENCODING_PCM_24BIT_PACKED,
+                AudioQualityModels.UsbDirectState.NONE));
+        assertEquals(AudioQualityModels.PipelineMode.USB_PREFERRED_MIXER, result.pipelineMode);
+        assertEquals(AudioQualityModels.SignalIntegrity.LOSSLESS, result.integrity);
+    }
+
+    @Test
+    public void onlyAndroidPathTraversesThe16BitAudioProcessorStage() {
+        var source = new AudioQualityModels.SourceInput(
+                AudioQualityModels.VARIANT_LOSSLESS, 24, 44_100, 2, 900_000, "alac", 0, "", "");
+        var android = resolveUsb(source, activeUsbPipeline(true, ENCODING_PCM_16BIT, AudioQualityModels.UsbDirectState.NONE));
+        assertEquals(24, android.outputBitDepth);
+        assertEquals(AudioQualityModels.SignalIntegrity.RESAMPLED, android.integrity);
+        var direct = new AudioQualityModels.UsbDirectState(
+                true, true, true, true, true, "DAC", 2, 44_100, 24, 3, 44_100, 24, 96_000, "", 0);
+        assertEquals(AudioQualityModels.SignalIntegrity.BIT_PERFECT,
+                resolveUsb(source, activeUsbPipeline(true, ENCODING_PCM_16BIT, direct)).integrity);
+    }
+
+    @Test
+    public void aptxLosslessRequiresALosslessSourceAndAacNeverInheritsPcmPrecision() {
+        var hw = new AudioQualityModels.HardwareOutputInput(
+                AudioQualityModels.DEV_BLUETOOTH_A2DP, "Headphones", new int[]{44_100},
+                new int[]{ENCODING_PCM_16BIT}, "aptX Lossless", 16, 44_100, false, "");
+        var pipe = new AudioQualityModels.PipelineInput(
+                "Phone", true, true, 44_100, ENCODING_PCM_16BIT, 44_100, ENCODING_PCM_16BIT, 2,
+                44_100, 44_100, false, 0, 0, false, false, false, true);
+        var aac = new AudioQualityModels.SourceInput(
+                AudioQualityModels.VARIANT_HIGH_QUALITY, 16, 44_100, 2, 256_000, "audio/mp4a-latm", 0, "", "");
+        var result = AudioQualityModels.resolve(aac, pipe, hw);
+        assertEquals(0, result.sourceBitDepth);
+        assertEquals(AudioQualityModels.SignalIntegrity.BLUETOOTH_COMPRESSED, result.integrity);
+        var alac = new AudioQualityModels.SourceInput(
+                AudioQualityModels.VARIANT_LOSSLESS, 16, 44_100, 2, 900_000, "alac", 0, "", "");
+        assertEquals(AudioQualityModels.SignalIntegrity.LOSSLESS, AudioQualityModels.resolve(alac, pipe, hw).integrity);
+    }
+
+    @Test
+    public void aptxLosslessMustPreserveSourceBitDepthAtTheBluetoothOutput() {
+        var alac = new AudioQualityModels.SourceInput(
+                AudioQualityModels.VARIANT_LOSSLESS, 24, 44_100, 2, 900_000, "alac", 0, "", "");
+        var pipe = new AudioQualityModels.PipelineInput(
+                "Phone", true, true, 44_100, EXO_ENCODING_PCM_24BIT, 44_100, ENCODING_PCM_24BIT_PACKED, 2,
+                44_100, 44_100, false, 0, 0, false, false, false, true);
+        for (int bits : new int[]{16, 24}) {
+            var hw = new AudioQualityModels.HardwareOutputInput(
+                    AudioQualityModels.DEV_BLUETOOTH_A2DP, "Headphones", new int[]{44_100},
+                    new int[]{ENCODING_PCM_24BIT_PACKED}, "aptX Lossless", bits, 44_100, false, "");
+            var path = AudioQualityModels.resolve(alac, pipe, hw);
+            assertEquals(bits, path.outputBitDepth);
+            assertEquals(bits == 16 ? AudioQualityModels.SignalIntegrity.BLUETOOTH_COMPRESSED
+                    : AudioQualityModels.SignalIntegrity.LOSSLESS, path.integrity);
+        }
+    }
+
+    @Test
+    public void bitPerfectVerdictReflectsContainersDspLossyAndUsbFallbackAccurately() {
+        // 1. 16-bit lossless zero-padded in 32-bit USB Direct container -> BIT_PERFECT
+        AudioQualityModels.SourceInput lossless16 = new AudioQualityModels.SourceInput(
+                AudioQualityModels.VARIANT_LOSSLESS, 16, 44100, 2, 900000, "alac",
+                AudioQualityModels.CAP_LOSSLESS, "Track", "Artist");
+        AudioQualityModels.UsbDirectState direct32 = new AudioQualityModels.UsbDirectState(
+                true, true, true, true, true, "DAC", 2, 44100, 32, 4, 44100, 32, 192000, "", 0);
+        AudioQualityModels.PipelineInput directPipeWithAppDsp = new AudioQualityModels.PipelineInput(
+                "Phone", false, true, 44100, ENCODING_PCM_16BIT, 0, 0, 2, 48000, 48000,
+                false, 0, 0, false, true, true, true, false, false, false,
+                Collections.emptyList(), direct32, true, USB_MIXER_ATTEMPT_NONE, 0, 0, false, 0, 0, true);
+        AudioQualityModels.HardwareOutputInput speakerHw = new AudioQualityModels.HardwareOutputInput(
+                AudioQualityModels.DEV_BUILTIN_SPEAKER, "Phone", new int[]{48000},
+                new int[]{ENCODING_PCM_16BIT}, "", 0, 0, false, "");
+        AudioQualityModels.ResolvedSignalPath directRes = AudioQualityModels.resolve(
+                lossless16, directPipeWithAppDsp, speakerHw);
+        assertEquals(AudioQualityModels.SignalIntegrity.BIT_PERFECT, directRes.integrity);
+
+        // 2. 24-bit lossless truncated to 16-bit USB container -> RESAMPLED (not Bit-Perfect)
+        AudioQualityModels.SourceInput hiRes24 = new AudioQualityModels.SourceInput(
+                AudioQualityModels.VARIANT_HI_RES_LOSSLESS, 24, 96000, 2, 3200000, "alac",
+                AudioQualityModels.CAP_HI_RES_LOSSLESS, "Track", "Artist");
+        AudioQualityModels.UsbDirectState direct16Only = new AudioQualityModels.UsbDirectState(
+                true, true, true, true, true, "16-bit DAC", 1, 96000, 16, 2, 0, 16, 96000, "", 0);
+        AudioQualityModels.PipelineInput truncatedPipe = new AudioQualityModels.PipelineInput(
+                "Phone", false, true, 96000, EXO_ENCODING_PCM_24BIT, 0, 0, 2, 48000, 48000,
+                false, 0, 0, false, false, false, true, false, false, false,
+                Collections.emptyList(), direct16Only);
+        assertEquals(AudioQualityModels.SignalIntegrity.RESAMPLED,
+                AudioQualityModels.resolve(hiRes24, truncatedPipe, speakerHw).integrity);
+
+        // 3. Android 14+ BIT_PERFECT when AudioDeviceInfo only advertises 48k/16b mixer defaults
+        List<AudioQualityModels.UsbMixerOption> hal96 = Collections.singletonList(
+                new AudioQualityModels.UsbMixerOption(true, ENCODING_PCM_24BIT_PACKED, 96000, 12));
+        AudioQualityModels.HardwareOutputInput limitedInfoUsbHw = new AudioQualityModels.HardwareOutputInput(
+                AudioQualityModels.DEV_USB_DEVICE, "Dongle DAC", new int[]{48000},
+                new int[]{ENCODING_PCM_16BIT}, "", 0, 0, false, "");
+        AudioQualityModels.PipelineInput bpClean = new AudioQualityModels.PipelineInput(
+                "Phone", true, true, 96000, EXO_ENCODING_PCM_24BIT, 96000, ENCODING_PCM_24BIT_PACKED, 2,
+                48000, 48000, true, 96000, ENCODING_PCM_24BIT_PACKED, false, false, false, true,
+                true, true, false, hal96);
+        AudioQualityModels.ResolvedSignalPath bpCleanRes = AudioQualityModels.resolve(
+                hiRes24, bpClean, limitedInfoUsbHw);
+        assertEquals(AudioQualityModels.SignalIntegrity.BIT_PERFECT, bpCleanRes.integrity);
+        assertEquals(96000, bpCleanRes.outputSampleRateHz);
+        assertEquals(24, bpCleanRes.outputBitDepth);
+        assertEquals(96000, bpCleanRes.outputMaxSampleRateHz);
+        assertEquals(24, bpCleanRes.outputMaxBitDepth);
+
+        // 4. Android 14+ BIT_PERFECT with Sound Check or Vocal Separation active -> never BIT_PERFECT
+        AudioQualityModels.PipelineInput bpSoundCheck = new AudioQualityModels.PipelineInput(
+                "Phone", true, true, 96000, EXO_ENCODING_PCM_24BIT, 96000, ENCODING_PCM_24BIT_PACKED, 2,
+                48000, 48000, true, 96000, ENCODING_PCM_24BIT_PACKED, false, true, false, true,
+                true, true, false, hal96);
+        assertEquals(AudioQualityModels.SignalIntegrity.HI_RES_LOSSLESS,
+                AudioQualityModels.resolve(hiRes24, bpSoundCheck, limitedInfoUsbHw).integrity);
+        AudioQualityModels.PipelineInput bpVocalSep = new AudioQualityModels.PipelineInput(
+                "Phone", true, true, 96000, EXO_ENCODING_PCM_24BIT, 96000, ENCODING_PCM_24BIT_PACKED, 2,
+                48000, 48000, true, 96000, ENCODING_PCM_24BIT_PACKED, false, false, false, true,
+                true, true, false, hal96, AudioQualityModels.UsbDirectState.NONE, true,
+                USB_MIXER_ATTEMPT_NONE, 0, 0, false, 0, 0, true);
+        assertEquals(AudioQualityModels.SignalIntegrity.STANDARD,
+                AudioQualityModels.resolve(hiRes24, bpVocalSep, limitedInfoUsbHw).integrity);
+
+        // 5. Lossy AAC over USB Direct -> sourceBitDepth == 0 and SignalIntegrity.STANDARD
+        AudioQualityModels.SourceInput aac = new AudioQualityModels.SourceInput(
+                AudioQualityModels.VARIANT_HIGH_QUALITY, -1, 44100, 2, 256000, "audio/mp4a-latm",
+                0, "AAC Song", "Artist");
+        AudioQualityModels.ResolvedSignalPath aacDirect = AudioQualityModels.resolve(
+                aac, directPipeWithAppDsp, speakerHw);
+        assertEquals(0, aacDirect.sourceBitDepth);
+        assertEquals(AudioQualityModels.SignalIntegrity.STANDARD, aacDirect.integrity);
+
+        // 6. USB Direct fallback to standard AudioTrack -> USB_DIRECT_DRIVER unavailable & not BIT_PERFECT
+        AudioQualityModels.UsbDirectState fallbackDirect = new AudioQualityModels.UsbDirectState(
+                true, true, true, true, false, "DAC", 2, 0, 0, 0, 0, 24, 48000, "RATE_UNSUPPORTED", 96000);
+        AudioQualityModels.PipelineInput fallbackPipe = new AudioQualityModels.PipelineInput(
+                "Phone", true, true, 96000, EXO_ENCODING_PCM_24BIT, 96000, ENCODING_PCM_FLOAT, 2,
+                48000, 48000, false, 0, 0, false, false, false, true,
+                false, false, false, Collections.emptyList(), fallbackDirect);
+        AudioQualityModels.ResolvedSignalPath fallbackRes = AudioQualityModels.resolve(
+                hiRes24, fallbackPipe, limitedInfoUsbHw);
+        assertEquals(PathAvailability.UNAVAILABLE, availability(fallbackRes, OutputPathId.USB_DIRECT_DRIVER));
+        assertEquals(AudioQualityModels.SignalIntegrity.RESAMPLED, fallbackRes.integrity);
+    }
 }

@@ -1,9 +1,11 @@
 package app.voidhack.extension.applemusic.quality;
 
+import java.lang.ref.WeakReference;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.WeakHashMap;
 
 /**
  * Pure-Java lifecycle decisions for userspace USB Direct disconnect, reconnect,
@@ -35,6 +37,15 @@ final class UsbDirectLifecyclePolicy {
         boolean matches(SinkFormat other) {
             return encoding == other.encoding && channelCount == other.channelCount && sampleRate == other.sampleRate;
         }
+
+        boolean supportedPcm() {
+            return sampleRate > 0 && channelCount > 0 && (encoding == AudioQualityModels.ENCODING_PCM_16BIT
+                    || encoding == AudioQualityModels.ENCODING_PCM_24BIT_PACKED
+                    || encoding == AudioQualityModels.ENCODING_PCM_32BIT
+                    || encoding == AudioQualityModels.ENCODING_PCM_FLOAT
+                    || encoding == AudioQualityModels.EXO_ENCODING_PCM_24BIT
+                    || encoding == AudioQualityModels.EXO_ENCODING_PCM_32BIT);
+        }
     }
 
     // Cleared on topology or preference changes. Identical sink configurations keep the failure.
@@ -44,8 +55,10 @@ final class UsbDirectLifecyclePolicy {
         private int failedAttemptRate;
         private int failedAttemptChannels;
         private int failedAttemptEncoding;
+        private SinkFormat currentFormat;
 
         synchronized void recordFailure(int deviceId, SinkFormat format) {
+            currentFormat = format;
             failedAttemptDeviceId = deviceId;
             failedAttemptEncoding = format.encoding;
             failedAttemptChannels = format.channelCount;
@@ -64,6 +77,12 @@ final class UsbDirectLifecyclePolicy {
 
         synchronized void onConfigured(SinkFormat previous, SinkFormat format) {
             if (previous != null && !previous.matches(format)) clear();
+            currentFormat = format;
+        }
+
+        synchronized boolean allowsCrossFadeSuppression(int deviceId) {
+            return currentFormat == null || (currentFormat.supportedPcm()
+                    && !(failedOnDevice(deviceId) && shouldSuppressRetry(currentFormat)));
         }
 
         synchronized void clear() {
@@ -178,5 +197,237 @@ final class UsbDirectLifecyclePolicy {
             return ToggleAction.ENABLE;
         }
         return ToggleAction.REQUEST_PERMISSION_AND_ENABLE;
+    }
+
+    static boolean shouldSuppressCrossFade(
+            boolean usbDacFeatureEnabled,
+            boolean isCastActive,
+            boolean usbDirectSettingEnabled,
+            boolean usbDirectNativeLoaded,
+            boolean usbDirectStreamActive,
+            boolean usbDirectClaimingOrReconnecting,
+            boolean usbAudioDeviceAttached,
+            boolean usbPermissionGranted,
+            boolean usbDeviceUnsupportedOrRecoveryNeeded,
+            int sdkInt,
+            boolean usbExclusiveSettingEnabled,
+            boolean usbBitPerfectOrPreferredTrackActive,
+            boolean routedToUsbOutput,
+            boolean usbHalSupportsMixerAttributes) {
+        if (!usbDacFeatureEnabled || isCastActive) return false;
+        boolean usbDirectEngaged = usbDirectSettingEnabled
+                && usbDirectNativeLoaded
+                && (usbDirectStreamActive
+                        || usbDirectClaimingOrReconnecting
+                        || (usbAudioDeviceAttached
+                                && usbPermissionGranted
+                                && !usbDeviceUnsupportedOrRecoveryNeeded));
+        if (usbDirectEngaged) return true;
+        return sdkInt >= 34
+                && usbExclusiveSettingEnabled
+                && routedToUsbOutput
+                && (usbBitPerfectOrPreferredTrackActive || usbHalSupportsMixerAttributes);
+    }
+
+    enum HandoffAction {
+        ALREADY_OWNER,
+        ACQUIRE_NEW_OWNER,
+        REJECT_SUPERSEDED
+    }
+
+    enum AcquireResult {
+        REJECTED,
+        ALREADY_OWNER,
+        ACQUIRED_FRESH,
+        ACQUIRED_AFTER_EOS,
+        ACQUIRED_PREEMPTED
+    }
+
+    // The queued marker itself identifies an EOS generation. A late worker completion can
+    // only update that marker, never a subsequent drain or the clock after a seek.
+    static final class EosDrain {
+        private volatile long frames = -1L;
+
+        void complete(long framesWritten) {
+            frames = framesWritten;
+        }
+
+        boolean drained() {
+            return frames >= 0L;
+        }
+    }
+
+    static final class SinkOwnership {
+        private static final class SinkEntry {
+            SinkFormat format;
+            Boolean playing;
+            long epoch;
+            boolean superseded;
+        }
+
+        private final Map<Object, SinkEntry> entries = new WeakHashMap<>();
+        private WeakReference<Object> ownerRef = new WeakReference<>(null);
+        private long ownerEpoch;
+        private long nextEpoch;
+        private EosDrain requestedDrain;
+        private EosDrain clockBase;
+
+        private SinkEntry entryFor(Object sink) {
+            return entries.computeIfAbsent(sink, unused -> new SinkEntry());
+        }
+
+        synchronized SinkFormat onConfigure(Object sink, SinkFormat format) {
+            if (sink == null) return null;
+            SinkEntry e = entryFor(sink);
+            SinkFormat prev = e.format;
+            e.format = format;
+            Object owner = ownerRef.get();
+            if (owner == sink) return prev;
+            if (owner != null && e.epoch > 0L && e.epoch < ownerEpoch) {
+                e.superseded = true;
+            }
+            if (!e.superseded) {
+                e.epoch = ++nextEpoch;
+            }
+            return prev;
+        }
+
+        synchronized SinkFormat getFormat(Object sink) {
+            if (sink == null) return null;
+            SinkEntry e = entries.get(sink);
+            return e == null ? null : e.format;
+        }
+
+        synchronized boolean onPlay(Object sink) {
+            if (sink == null) return false;
+            SinkEntry e = entryFor(sink);
+            e.playing = Boolean.TRUE;
+            Object owner = ownerRef.get();
+            if (owner != null && owner != sink && e.epoch > 0L && e.epoch < ownerEpoch) {
+                e.superseded = true;
+            }
+            if (owner != sink && !e.superseded) {
+                e.epoch = ++nextEpoch;
+            }
+            return !e.superseded && (owner == null || owner == sink);
+        }
+
+        synchronized boolean onPause(Object sink) {
+            if (sink == null) return false;
+            SinkEntry e = entryFor(sink);
+            e.playing = Boolean.FALSE;
+            Object owner = ownerRef.get();
+            if (owner != null && owner != sink && e.epoch > 0L && e.epoch < ownerEpoch) {
+                e.superseded = true;
+            }
+            return !e.superseded && (owner == null || owner == sink);
+        }
+
+        synchronized boolean isPlaying(Object sink, boolean fallbackGlobalPlaying) {
+            SinkEntry e = sink == null ? null : entries.get(sink);
+            return resolveSinkPlaying(e == null ? null : e.playing, fallbackGlobalPlaying);
+        }
+
+        synchronized HandoffAction evaluateBuffer(Object sink) {
+            if (sink == null) return HandoffAction.REJECT_SUPERSEDED;
+            SinkEntry e = entryFor(sink);
+            Object owner = ownerRef.get();
+            if (owner == sink) return HandoffAction.ALREADY_OWNER;
+            if (e.superseded || (owner != null && e.epoch > 0L && e.epoch < ownerEpoch)) {
+                e.superseded = true;
+                return HandoffAction.REJECT_SUPERSEDED;
+            }
+            if (e.epoch == 0L) {
+                e.epoch = ++nextEpoch;
+            }
+            return HandoffAction.ACQUIRE_NEW_OWNER;
+        }
+
+        synchronized AcquireResult acquireOwner(Object sink) {
+            HandoffAction action = evaluateBuffer(sink);
+            if (action == HandoffAction.REJECT_SUPERSEDED) return AcquireResult.REJECTED;
+            if (action == HandoffAction.ALREADY_OWNER) return AcquireResult.ALREADY_OWNER;
+
+            Object prevOwner = ownerRef.get();
+            if (prevOwner != null) {
+                SinkEntry prevEntry = entries.get(prevOwner);
+                if (prevEntry != null) prevEntry.superseded = true;
+            }
+            SinkEntry e = entryFor(sink);
+            if (e.epoch <= ownerEpoch) {
+                e.epoch = ++nextEpoch;
+            }
+            e.superseded = false;
+            clockBase = prevOwner != null ? requestedDrain : null;
+            requestedDrain = null;
+            ownerRef = new WeakReference<>(sink);
+            ownerEpoch = e.epoch;
+            if (prevOwner == null) return AcquireResult.ACQUIRED_FRESH;
+            return clockBase != null ? AcquireResult.ACQUIRED_AFTER_EOS : AcquireResult.ACQUIRED_PREEMPTED;
+        }
+
+        synchronized EosDrain requestDrain(Object sink) {
+            if (!isOwner(sink) || requestedDrain != null) return null;
+            requestedDrain = new EosDrain();
+            return requestedDrain;
+        }
+
+        synchronized EosDrain currentDrain(Object sink) {
+            return isOwner(sink) ? requestedDrain : null;
+        }
+
+        synchronized void onPcmAccepted(Object sink) {
+            // replaceStream can reuse the owner and its continuous presentation timeline.
+            if (isOwner(sink)) requestedDrain = null;
+        }
+
+        synchronized long clockBaseFrames() {
+            return clockBase == null ? 0L : clockBase.frames;
+        }
+
+        synchronized void resetTimeline() {
+            requestedDrain = null;
+            clockBase = null;
+        }
+
+        synchronized boolean isOwner(Object sink) {
+            return sink != null && ownerRef.get() == sink;
+        }
+
+        synchronized boolean isSuperseded(Object sink) {
+            if (sink == null) return false;
+            Object owner = ownerRef.get();
+            if (owner == sink) return false;
+            SinkEntry e = entries.get(sink);
+            if (e == null) return false;
+            if (owner != null && e.epoch > 0L && e.epoch < ownerEpoch) {
+                e.superseded = true;
+            }
+            return e.superseded;
+        }
+
+        synchronized Object currentOwner() {
+            return ownerRef.get();
+        }
+
+        synchronized boolean onReset(Object sink) {
+            if (sink == null) return false;
+            SinkEntry e = entries.get(sink);
+            if (e != null) {
+                e.playing = Boolean.FALSE;
+                e.epoch = 0L;
+                e.superseded = false;
+            }
+            if (ownerRef.get() == sink) {
+                clearOwner();
+                return true;
+            }
+            return false;
+        }
+
+        synchronized void clearOwner() {
+            ownerRef = new WeakReference<>(null);
+            resetTimeline();
+        }
     }
 }

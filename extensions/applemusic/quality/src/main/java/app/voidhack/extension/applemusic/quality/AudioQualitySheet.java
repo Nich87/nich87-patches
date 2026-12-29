@@ -124,6 +124,8 @@ final class AudioQualitySheet {
     private final String uiCodec;
     private final int uiCapabilities;
     private final long openingQueueId;
+    private final String openingTrackTitle;
+    private final String openingTrackSubtitle;
 
     private String lastTrackTitle = "";
     private String lastTrackSubtitle = "";
@@ -187,6 +189,8 @@ final class AudioQualitySheet {
         this.openingQueueId = SpatialRenditions.currentQueueId();
 
         String[] initialMeta = AudioQualityController.resolveTrackMetadata(badgeView, activity);
+        this.openingTrackTitle = initialMeta[0];
+        this.openingTrackSubtitle = initialMeta[1];
         this.lastTrackTitle = initialMeta[0];
         this.lastTrackSubtitle = initialMeta[1];
 
@@ -641,7 +645,15 @@ final class AudioQualitySheet {
         }
         currentDialog = new WeakReference<>(dialog);
         AudioQualityMonitor.addLiveListener(activity, liveRefresh);
-        dialog.show();
+        try {
+            dialog.show();
+        } catch (Throwable t) {
+            AudioQualityMonitor.removeLiveListener(liveRefresh);
+            if (currentDialog.get() == dialog) {
+                currentDialog = new WeakReference<>(null);
+            }
+            throw t;
+        }
         DialogBack.attachSheet(dialog, sheet, () -> !dismissing, this::dismissAnimated);
         if (window != null) {
             window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
@@ -767,7 +779,7 @@ final class AudioQualitySheet {
     }
 
     private void refresh() {
-        if (activity.isFinishing() || activity.isDestroyed()) return;
+        if (dismissing || activity.isFinishing() || activity.isDestroyed()) return;
 
         View badgeView = badgeViewRef.get();
         if (badgeView != null && badgeView.isAttachedToWindow()) {
@@ -778,13 +790,33 @@ final class AudioQualitySheet {
             }
         }
 
+        if (!useLiveSource) {
+            long currentQueueId = SpatialRenditions.currentQueueId();
+            PlaybackBadge liveBadge = AudioQualityController.liveBadgeForCurrentQueue();
+            boolean queueTransitioned = (openingQueueId != -1 && currentQueueId != -1 && currentQueueId != openingQueueId)
+                    || (openingQueueId == -1 && currentQueueId != -1 && liveBadge != null);
+            boolean metaTransitioned = (!openingTrackTitle.isEmpty() && !lastTrackTitle.isEmpty()
+                    && !openingTrackTitle.equals(lastTrackTitle))
+                    || (!openingTrackSubtitle.isEmpty() && !lastTrackSubtitle.isEmpty()
+                    && !openingTrackSubtitle.equals(lastTrackSubtitle));
+            boolean badgeSuperseded = liveBadge != null && currentQueueId != -1 && liveBadge.queueId == currentQueueId
+                    && ((liveBadge.rate > 0 && uiSampleRate > 0 && liveBadge.rate != uiSampleRate)
+                    || (liveBadge.depth > 0 && uiBitDepth > 0 && liveBadge.depth != uiBitDepth)
+                    || (liveBadge.variant >= 0 && uiVariant >= 0 && liveBadge.variant != uiVariant));
+            if (queueTransitioned || metaTransitioned || badgeSuperseded) {
+                useLiveSource = true;
+            }
+        }
+
+        int resolvedCaps = SpatialRenditions.resolveCapabilities(
+                openingQueueId, useLiveSource ? 0 : uiCapabilities);
         AudioQualityModels.ResolvedSignalPath data = AudioQualityMonitor.captureSnapshot(
                 activity,
                 useLiveSource ? AudioQualityModels.VARIANT_UNKNOWN : uiVariant,
                 useLiveSource ? -1 : uiBitDepth,
                 useLiveSource ? -1 : uiSampleRate,
                 useLiveSource ? "" : uiCodec,
-                uiCapabilities,
+                resolvedCaps,
                 lastTrackTitle,
                 lastTrackSubtitle
         );
@@ -921,9 +953,7 @@ final class AudioQualitySheet {
             output = path.id;
         }
 
-        boolean bitPerfect = data.integrity == AudioQualityModels.SignalIntegrity.BIT_PERFECT
-                && (output == AudioQualityModels.OutputPathId.USB_DIRECT_DRIVER
-                || (!data.soundCheckEnabled && !data.eqEnabled));
+        boolean bitPerfect = data.integrity == AudioQualityModels.SignalIntegrity.BIT_PERFECT;
         String title = pathDisplayName(output);
         String description;
         switch (output) {
@@ -1117,6 +1147,9 @@ final class AudioQualitySheet {
                 }
                 if (d.settingEnabled && UsbDirectAudioEngine.ERR_OPEN_FAILED.equals(d.errorReason)) {
                     return AudioQualityStrings.text(activity, "path_sub_usb_direct_open_failed");
+                }
+                if (d.settingEnabled && data.deviceBitstreamPassthrough) {
+                    return AudioQualityStrings.text(activity, "path_sub_usb_hal_non_pcm");
                 }
                 if (entry.availability == AudioQualityModels.PathAvailability.PERMISSION_REQUIRED) {
                     return AudioQualityStrings.text(activity, "path_sub_usb_direct_perm");
@@ -1345,6 +1378,9 @@ final class AudioQualitySheet {
         if (data.eqEnabled) {
             appendDot(sb, AudioQualityStrings.text(activity, "device_detail_eq"));
         }
+        if (data.vocalSeparationActive) {
+            appendDot(sb, AudioQualityStrings.text(activity, "device_detail_vocal_sep"));
+        }
         return sb.toString();
     }
 
@@ -1451,7 +1487,8 @@ final class AudioQualitySheet {
             int uac = data.usbDirect.uacVersion > 0 ? data.usbDirect.uacVersion : 2;
             return AudioQualityStrings.text(activity, "info_usb_direct", uac);
         }
-        if (data.pipelineMode == AudioQualityModels.PipelineMode.BIT_PERFECT) {
+        if (data.pipelineMode == AudioQualityModels.PipelineMode.BIT_PERFECT
+                && data.integrity == AudioQualityModels.SignalIntegrity.BIT_PERFECT) {
             return AudioQualityStrings.text(activity, "info_bit_perfect");
         }
         if (data.tier == AudioQualityModels.AudioTier.DOLBY_ATMOS

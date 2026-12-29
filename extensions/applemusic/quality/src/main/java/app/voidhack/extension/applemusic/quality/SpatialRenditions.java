@@ -24,12 +24,14 @@ public final class SpatialRenditions {
 
     public static synchronized void onCurrentItem(long id, int capabilities, String catalogId) {
         if (id == currentId && capabilities == traits && Objects.equals(catalogId, storeId)) return;
-        if (currentId != id) AudioQualityController.onQueueChanged(id);
+        boolean queueChanged = currentId != id;
+        if (queueChanged) AudioQualityController.onQueueChanged(id);
         currentId = id;
         if (id != -1) hasSeenCurrentItem = true;
         traits = capabilities;
         storeId = catalogId;
         refreshCurrentEntry();
+        AudioQualityMonitor.onCurrentQueueItemChanged(id, capabilities);
     }
 
     public static synchronized void onCandidates(String key, int group, boolean requested) {
@@ -97,6 +99,13 @@ public final class SpatialRenditions {
 
     static synchronized long currentQueueId() {
         return currentId;
+    }
+
+    static synchronized int resolveCapabilities(long openingId, int initialCapabilities) {
+        if (currentId != -1 && currentId != openingId) {
+            return traits;
+        }
+        return traits | initialCapabilities;
     }
 
     static synchronized boolean trackHasAtmos(long openingId, boolean initial) {

@@ -5,8 +5,8 @@ import android.content.SharedPreferences;
 
 /** The paused queue survives process death, but its decoded format does not. */
 public final class LastPlaybackQuality {
-    private static SharedPreferences last;
-    private static PlaybackBadge saved;
+    private static volatile SharedPreferences last;
+    private static volatile PlaybackBadge saved;
 
     private LastPlaybackQuality() {}
 

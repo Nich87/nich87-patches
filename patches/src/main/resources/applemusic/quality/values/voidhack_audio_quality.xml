@@ -93,6 +93,7 @@
     <string name="voidhack_aq_device_detail_mixer">AudioTrack %1$s → %2$s mixer</string>
     <string name="voidhack_aq_device_detail_soundcheck">Sound Check on</string>
     <string name="voidhack_aq_device_detail_eq">EQ active</string>
+    <string name="voidhack_aq_device_detail_vocal_sep">Vocal separation active</string>
 
     <string name="voidhack_aq_cap_max">Up to %1$s supported</string>
     <string name="voidhack_aq_cap_max_bits">Up to %1$d-bit / %2$s supported</string>

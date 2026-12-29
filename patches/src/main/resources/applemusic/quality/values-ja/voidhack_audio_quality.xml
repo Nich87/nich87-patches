@@ -93,6 +93,7 @@
     <string name="voidhack_aq_device_detail_mixer">AudioTrack %1$s → %2$s ミキサー</string>
     <string name="voidhack_aq_device_detail_soundcheck">音量を自動調整オン</string>
     <string name="voidhack_aq_device_detail_eq">イコライザ有効</string>
+    <string name="voidhack_aq_device_detail_vocal_sep">ボーカル分離有効</string>
 
     <string name="voidhack_aq_cap_max">最大 %1$s 対応</string>
     <string name="voidhack_aq_cap_max_bits">最大 %1$dビット / %2$s 対応</string>

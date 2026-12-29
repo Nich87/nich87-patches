@@ -12,17 +12,21 @@ import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.patch.resourcePatch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableClass
+import app.morphe.patcher.util.proxy.mutableTypes.MutableField.Companion.toMutable
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMutable
 import app.morphe.patcher.util.smali.ExternalLabel
 import app.voidhack.patches.applemusic.shared.appleMusicQualityExtension
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
+import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.WideLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.immutable.ImmutableField
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethodParameter
 import org.w3c.dom.Element
@@ -35,10 +39,17 @@ internal const val USB_DIRECT_ENGINE = "Lapp/voidhack/extension/applemusic/quali
 internal const val APPLE_MUSIC_APP = "Lcom/apple/android/music/AppleMusicApplication;"
 internal const val NOISY_RECEIVER = "Lcom/apple/android/music/playback/controller/NoisyAudioReceiver;"
 internal const val EXO_PLAYER = "Lcom/apple/android/music/playback/player/ExoMediaPlayer;"
+internal const val EXO_INTERNAL = "Lcom/google/android/exoplayer2/ExoPlayerImplInternal;"
+internal const val EXO_RENDERER = "Lcom/google/android/exoplayer2/Renderer;"
+private const val BASE_RENDERER = "Lcom/google/android/exoplayer2/BaseRenderer;"
+internal const val MEDIA_PERIOD_HOLDER = "Lcom/google/android/exoplayer2/MediaPeriodHolder;"
+private const val SAMPLE_STREAM = "Lcom/google/android/exoplayer2/source/SampleStream;"
 internal const val EXO_FORMAT = "Lcom/google/android/exoplayer2/Format;"
+private const val EXO_FORMAT_HOLDER = "Lcom/google/android/exoplayer2/FormatHolder;"
 internal const val EXO_AUDIO_ATTRS = "Lcom/google/android/exoplayer2/audio/AudioAttributes;"
 internal const val PLAYBACK_FORMAT = "Lcom/apple/android/music/playback/player/PlaybackFormat;"
 internal const val SV_RENDERER = "Lcom/apple/android/music/playback/renderer/SVAudioRendererV2;"
+private const val SV_CODEC_RENDERER = "Lcom/apple/android/music/playback/renderer/SVMediaCodecAudioRenderer;"
 internal const val DEFAULT_AUDIO_SINK = "Lcom/google/android/exoplayer2/audio/DefaultAudioSink;"
 internal const val SINK_CONFIG = "Lcom/google/android/exoplayer2/audio/DefaultAudioSink\$Configuration;"
 private const val ON_CLICK_LISTENER = "Landroid/view/View\$OnClickListener;"
@@ -177,6 +188,13 @@ private object ExoAudioFormatChanged : Fingerprint(
     returnType = "V",
 )
 
+private object UpdateReadingPeriod : Fingerprint(
+    definingClass = EXO_INTERNAL,
+    name = "maybeUpdateReadingPeriod",
+    parameters = emptyList(),
+    returnType = "V",
+)
+
 private object SvInitializeAudioSink : Fingerprint(
     definingClass = SV_RENDERER,
     name = "initializeAudioSink",
@@ -201,6 +219,13 @@ private object SinkInitialize : Fingerprint(
 private object SinkFlushObserve : Fingerprint(
     definingClass = DEFAULT_AUDIO_SINK,
     name = "flush",
+    parameters = emptyList(),
+    returnType = "V",
+)
+
+private object SinkResetObserve : Fingerprint(
+    definingClass = DEFAULT_AUDIO_SINK,
+    name = "reset",
     parameters = emptyList(),
     returnType = "V",
 )
@@ -419,36 +444,42 @@ internal val audioQualityBasePatch = bytecodePatch {
             executeBindings.addInstruction(index + 1, "return-void")
         }
 
-        // 4. Observe ExoMediaPlayer source format changes (bitrate, channels, codecs, variant).
+        // 4. BaseRenderer.enable sets the period ID, but the gapless replaceStream path skips it.
+        propagateReadingPeriod()
         val exoClass = ExoAudioFormatChanged.classDef
         val exoMethod = ExoAudioFormatChanged.method
+        check(exoMethod.implementation!!.registerCount <= 16) {
+            "Unexpected register count in ExoMediaPlayer.sendAudioFormatChangeEvent."
+        }
         exoClass.addQualityHelperMethod(
             name = "voidhackReportExoFormat",
-            parameters = listOf(EXO_FORMAT, "I"),
+            parameters = listOf("Ljava/lang/Object;", EXO_FORMAT, "I"),
             returnType = "V",
-            registers = 12,
-            accessFlags = AccessFlags.PRIVATE.value or AccessFlags.STATIC.value,
+            registers = 14,
+            accessFlags = AccessFlags.PRIVATE.value,
             body = """
-                move-object/from16 v8, p0
-                if-nez v8, :have_format
+                if-nez p2, :have_format
                 return-void
                 :have_format
-                move/from16 v0, p1
-                iget v1, v8, $EXO_FORMAT->bitDepth:I
-                iget v2, v8, $EXO_FORMAT->sampleRate:I
-                iget v3, v8, $EXO_FORMAT->channelCount:I
-                iget v4, v8, $EXO_FORMAT->bitrate:I
-                invoke-static {v8}, $PLAYBACK_FORMAT->fromFormat($EXO_FORMAT)$PLAYBACK_FORMAT
-                move-result-object v7
-                if-eqz v7, :have_bitrate
-                invoke-virtual {v7}, $PLAYBACK_FORMAT->getBitRate()I
+                invoke-static {p1}, $QUALITY_CONTROLLER->eventQueue(Ljava/lang/Object;)J
+                move-result-wide v0
+                move v2, p3
+                iget v3, p2, $EXO_FORMAT->bitDepth:I
+                iget v4, p2, $EXO_FORMAT->sampleRate:I
+                iget v5, p2, $EXO_FORMAT->channelCount:I
+                iget v6, p2, $EXO_FORMAT->bitrate:I
+                invoke-static {p2}, $PLAYBACK_FORMAT->fromFormat($EXO_FORMAT)$PLAYBACK_FORMAT
+                move-result-object v9
+                if-eqz v9, :have_bitrate
+                invoke-virtual {v9}, $PLAYBACK_FORMAT->getBitRate()I
                 move-result v9
                 if-lez v9, :have_bitrate
-                move v4, v9
+                move v6, v9
                 :have_bitrate
-                iget-object v5, v8, $EXO_FORMAT->sampleMimeType:Ljava/lang/String;
-                iget-object v6, v8, $EXO_FORMAT->codecs:Ljava/lang/String;
-                invoke-static/range {v0 .. v6}, $QUALITY_MONITOR->onExoFormatChanged(IIIIILjava/lang/String;Ljava/lang/String;)V
+                iget-object v7, p2, $EXO_FORMAT->sampleMimeType:Ljava/lang/String;
+                iget-object v8, p2, $EXO_FORMAT->codecs:Ljava/lang/String;
+                move-object v9, p2
+                invoke-static/range {v0 .. v9}, $QUALITY_MONITOR->onExoFormatChanged(JIIIIILjava/lang/String;Ljava/lang/String;Ljava/lang/Object;)V
                 return-void
             """,
         )
@@ -461,39 +492,41 @@ internal val audioQualityBasePatch = bytecodePatch {
         val variantReg = moveVariant.registerA
         exoMethod.addInstruction(
             getVariantIdx + 2,
-            "invoke-static {p2, v$variantReg}, $EXO_PLAYER->voidhackReportExoFormat(${EXO_FORMAT}I)V",
+            "invoke-direct {p0, p1, p2, v$variantReg}, $EXO_PLAYER->voidhackReportExoFormat(Ljava/lang/Object;${EXO_FORMAT}I)V",
         )
 
-        // 5. Observe SVAudioRendererV2 decoded ALAC/AAC parameters & Sound Check state.
+        // 5. Observe SVAudioRendererV2 decoded ALAC/AAC parameters & Sound Check state scoped to its AudioSink.
         val svClass = SvInitializeAudioSink.classDef
         val svMethod = SvInitializeAudioSink.method
+        val audioSinkField = svClass.instanceFields.single { it.name == "audioSink" }
         svClass.addQualityHelperMethod(
             name = "voidhackReportDecoder",
-            parameters = emptyList(),
+            parameters = listOf(EXO_FORMAT),
             returnType = "V",
-            registers = 9,
+            registers = 10,
             accessFlags = AccessFlags.PRIVATE.value,
             body = """
-                iget v0, p0, $SV_RENDERER->decoderOutputBitsPerChannel:I
-                iget v1, p0, $SV_RENDERER->decoderOutputSampleRate:I
-                iget v2, p0, $SV_RENDERER->decoderOutputNumOfChannels:I
-                iget v3, p0, $SV_RENDERER->decoderOutputBitRate:I
-                iget-object v4, p0, $SV_RENDERER->decoderOutputMimeType:Ljava/lang/String;
-                iget-object v5, p0, $SV_RENDERER->decoderOutputCodec:Ljava/lang/String;
-                iget-boolean v6, p0, $SV_RENDERER->isSoundCheckEnabled:Z
-                invoke-static/range {v0 .. v6}, $QUALITY_MONITOR->onDecoderConfigured(IIIILjava/lang/String;Ljava/lang/String;Z)V
+                iget-object v0, p0, $audioSinkField
+                iget v1, p0, $SV_RENDERER->decoderOutputBitsPerChannel:I
+                iget v2, p0, $SV_RENDERER->decoderOutputSampleRate:I
+                iget v3, p0, $SV_RENDERER->decoderOutputNumOfChannels:I
+                move-object v4, p1
+                iget-object v5, p0, $SV_RENDERER->decoderOutputMimeType:Ljava/lang/String;
+                iget-object v6, p0, $SV_RENDERER->decoderOutputCodec:Ljava/lang/String;
+                iget-boolean v7, p0, $SV_RENDERER->isSoundCheckEnabled:Z
+                invoke-static/range {v0 .. v7}, $QUALITY_MONITOR->onDecoderConfigured(Ljava/lang/Object;IIILjava/lang/Object;Ljava/lang/String;Ljava/lang/String;Z)V
                 return-void
             """,
         )
         svMethod.addInstruction(
             0,
-            "invoke-direct/range {p0 .. p0}, $SV_RENDERER->voidhackReportDecoder()V",
+            "invoke-direct/range {p0 .. p1}, $SV_RENDERER->voidhackReportDecoder($EXO_FORMAT)V",
         )
 
-        // 6. Observe DefaultAudioSink configure / initialize / flush for read-only AudioTrack & pipeline inspection.
+        // 6. Observe DefaultAudioSink configure / initialize / flush / reset per sink instance.
         SinkConfigureObserve.method.addInstruction(
             0,
-            "invoke-static/range {p1 .. p3}, $QUALITY_MONITOR->onSinkConfigureInput(III)V",
+            "invoke-static/range {p0 .. p3}, $QUALITY_MONITOR->onSinkConfigureInput(Ljava/lang/Object;III)V",
         )
 
         val sinkClass = SinkInitialize.classDef
@@ -502,19 +535,20 @@ internal val audioQualityBasePatch = bytecodePatch {
             name = "voidhackReportAudioTrack",
             parameters = emptyList(),
             returnType = "V",
-            registers = 9,
+            registers = 10,
             accessFlags = AccessFlags.PRIVATE.value,
             body = """
-                iget-object v0, p0, $DEFAULT_AUDIO_SINK->audioTrack:Landroid/media/AudioTrack;
-                iget-object v6, p0, $DEFAULT_AUDIO_SINK->configuration:$SINK_CONFIG
-                if-eqz v0, :done
-                if-eqz v6, :done
-                iget-boolean v1, v6, $SINK_CONFIG->isInputPcm:Z
-                iget v2, v6, $SINK_CONFIG->inputSampleRate:I
-                iget v3, v6, $SINK_CONFIG->outputSampleRate:I
-                iget v4, v6, $SINK_CONFIG->outputEncoding:I
-                iget v5, v6, $SINK_CONFIG->outputChannelConfig:I
-                invoke-static/range {v0 .. v5}, $QUALITY_MONITOR->onAudioTrackInitialized(Landroid/media/AudioTrack;ZIIII)V
+                move-object v0, p0
+                iget-object v1, p0, $DEFAULT_AUDIO_SINK->audioTrack:Landroid/media/AudioTrack;
+                iget-object v7, p0, $DEFAULT_AUDIO_SINK->configuration:$SINK_CONFIG
+                if-eqz v1, :done
+                if-eqz v7, :done
+                iget-boolean v2, v7, $SINK_CONFIG->isInputPcm:Z
+                iget v3, v7, $SINK_CONFIG->inputSampleRate:I
+                iget v4, v7, $SINK_CONFIG->outputSampleRate:I
+                iget v5, v7, $SINK_CONFIG->outputEncoding:I
+                iget v6, v7, $SINK_CONFIG->outputChannelConfig:I
+                invoke-static/range {v0 .. v6}, $QUALITY_MONITOR->onAudioTrackInitialized(Ljava/lang/Object;Landroid/media/AudioTrack;ZIIII)V
                 :done
                 return-void
             """,
@@ -532,6 +566,9 @@ internal val audioQualityBasePatch = bytecodePatch {
         )
 
         val flushMethod = SinkFlushObserve.method
+        check(flushMethod.implementation!!.registerCount <= 16) {
+            "Unexpected register count in DefaultAudioSink.flush."
+        }
         val clearTrackIdx = flushMethod.instructions.indexOfFirst { ins ->
             ins.opcode == Opcode.IPUT_OBJECT &&
                 ((ins as? ReferenceInstruction)?.reference as? FieldReference)?.let {
@@ -546,7 +583,82 @@ internal val audioQualityBasePatch = bytecodePatch {
         val flushedTrackReg = (prevRead as TwoRegisterInstruction).registerA
         flushMethod.addInstruction(
             clearTrackIdx,
-            "invoke-static/range {v$flushedTrackReg .. v$flushedTrackReg}, $QUALITY_MONITOR->onAudioTrackReleased(Landroid/media/AudioTrack;)V",
+            "invoke-static {p0, v$flushedTrackReg}, $QUALITY_MONITOR->onAudioTrackReleased(Ljava/lang/Object;Landroid/media/AudioTrack;)V",
+        )
+
+        SinkResetObserve.method.addInstruction(
+            0,
+            "invoke-static/range {p0 .. p0}, $QUALITY_MONITOR->onSinkReset(Ljava/lang/Object;)V",
         )
     }
+}
+
+private fun BytecodePatchContext.propagateReadingPeriod() {
+    val reading = UpdateReadingPeriod.method
+    val replace = reading.instructions.indices.single {
+        val ref = (reading.instructions[it] as? ReferenceInstruction)?.reference as? MethodReference
+        ref?.definingClass == EXO_RENDERER && ref.name == "replaceStream"
+    }
+    val args = reading.instructions[replace] as FiveRegisterInstruction
+    val offset = reading.instructions[replace - 2]
+    val method = (offset as ReferenceInstruction).reference as MethodReference
+    check(method.definingClass == MEDIA_PERIOD_HOLDER && method.name == "getRendererOffset")
+    val holder = (offset as FiveRegisterInstruction).registerC
+    val signature = "voidhackSetReadingPeriod($EXO_RENDERER$SAMPLE_STREAM$MEDIA_PERIOD_HOLDER)V"
+    UpdateReadingPeriod.classDef.addReadingPeriodHooks(
+        SvInitializeAudioSink.classDef, mutableClassDefBy(SV_CODEC_RENDERER),
+    )
+    reading.addInstruction(replace,
+        "invoke-static {v${args.registerC}, v${args.registerE}, v$holder}, $EXO_INTERNAL->$signature")
+}
+
+internal fun MutableClass.addReadingPeriodHooks(audioRenderer: MutableClass, codecRenderer: MutableClass) {
+    // Match enableRenderer's UID conversion, including its zero for an unknown period.
+    addQualityHelperMethod(
+        "voidhackSetReadingPeriod", listOf(EXO_RENDERER, SAMPLE_STREAM, MEDIA_PERIOD_HOLDER), "V", 6,
+        AccessFlags.PRIVATE.value or AccessFlags.STATIC.value, """
+            if-eqz p1, :done
+            instance-of v0, p0, $BASE_RENDERER
+            if-eqz v0, :done
+            check-cast p0, $BASE_RENDERER
+            iget-object v2, p2, $MEDIA_PERIOD_HOLDER->uid:Ljava/lang/Object;
+            instance-of v0, v2, Ljava/lang/Long;
+            if-eqz v0, :unknown
+            check-cast v2, Ljava/lang/Long;
+            invoke-virtual {v2}, Ljava/lang/Long;->longValue()J
+            move-result-wide v0
+            goto :set_period
+            :unknown
+            const-wide/16 v0, 0x0
+            :set_period
+            invoke-virtual {p0, p1, v0, v1}, $BASE_RENDERER->invalidatePeriodId(${SAMPLE_STREAM}J)V
+            :done
+            return-void
+        """,
+    )
+
+    // Unprotected streams have no MediaAssetInfo on which to store the UID.
+    audioRenderer.addPeriodFallback("setAudioFormat", EXO_FORMAT)
+    codecRenderer.addPeriodFallback("onInputFormatChanged", EXO_FORMAT_HOLDER)
+}
+
+private fun MutableClass.addPeriodFallback(formatMethod: String, parameter: String) {
+    val period = ImmutableField(type, "voidhackPeriodId", "J", AccessFlags.PRIVATE.value, null, null, null)
+        .toMutable()
+    instanceFields.add(period)
+    val invalidate = methods.single {
+        it.name == "invalidatePeriodId" && it.parameterTypes == listOf(SAMPLE_STREAM, "J") && it.returnType == "V"
+    }
+    check(invalidate.implementation!!.registerCount <= 16)
+    invalidate.addInstruction(0, "iput-wide p2, p0, $period")
+    val format = methods.single {
+        it.name == formatMethod && it.parameterTypes == listOf(parameter) && it.returnType == "V"
+    }
+    val fallback = format.instructions.indices.single { index ->
+        val ins = format.instructions[index]
+        ins.opcode == Opcode.CONST_WIDE_16 && (ins as WideLiteralInstruction).wideLiteral == 0L
+    }
+    val dest = (format.instructions[fallback] as OneRegisterInstruction).registerA
+    check(format.implementation!!.registerCount <= 16)
+    format.replaceInstruction(fallback, "iget-wide v$dest, p0, $period")
 }

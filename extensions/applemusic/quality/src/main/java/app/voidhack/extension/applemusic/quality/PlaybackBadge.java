@@ -29,10 +29,18 @@ final class PlaybackBadge {
         return other != null && queueId == other.queueId && mediaId.equals(other.mediaId);
     }
 
-    static long eventQueue(Object period, long queue) {
-        if (!(period instanceof Long)) return -1;
-        long id = (Long) period;
-        return id == 0 ? queue : id;
+    static long eventQueue(Object period) {
+        return period instanceof Long id && id > 0 ? id : -1L;
+    }
+
+    boolean compatibleWith(int otherVariant, String otherCodec) {
+        String a = normalizeCodecLabel(codec);
+        String b = normalizeCodecLabel(otherCodec);
+        if (!a.isEmpty() && !b.isEmpty() && !a.equals(b)) return false;
+        if (variant < 0 || otherVariant < 0 || variant == otherVariant) return true;
+        // HLS can omit its sample rate, so Exo reports plain Lossless for Hi-Res ALAC.
+        return (variant == VARIANT_LOSSLESS || variant == VARIANT_HI_RES_LOSSLESS)
+                && (otherVariant == VARIANT_LOSSLESS || otherVariant == VARIANT_HI_RES_LOSSLESS);
     }
 
     static PlaybackBadge decoded(long queue, String media, long eventQueue, int downloadVariant,
@@ -62,6 +70,10 @@ final class PlaybackBadge {
 
     private boolean absent() {
         return variant < 0 && codec == null && rate <= 0 && depth <= 0;
+    }
+
+    boolean hasFormat() {
+        return variant >= 0 || rate > 0 || (codec != null && !codec.isEmpty());
     }
 
     boolean needsRenderer() {

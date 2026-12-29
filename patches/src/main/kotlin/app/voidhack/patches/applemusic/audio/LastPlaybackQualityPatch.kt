@@ -103,8 +103,7 @@ private fun BytecodePatchContext.observePlayingFormat() {
     exo.instanceFields.add(period)
     val observe = "invoke-direct/range {p0 .. p0}, $EXO_PLAYER->voidhackObserveQuality()V"
     exo.addQualityHelperMethod("voidhackRecordPeriod", listOf("Ljava/lang/Object;"), "V", 4, AccessFlags.PRIVATE.value, """
-        iget-wide v0, p0, $EXO_PLAYER->playbackQueueId:J
-        invoke-static {p1, v0, v1}, $QUALITY_CONTROLLER->eventQueue(Ljava/lang/Object;J)J
+        invoke-static {p1}, $QUALITY_CONTROLLER->eventQueue(Ljava/lang/Object;)J
         move-result-wide v0
         iput-wide v0, p0, $period
         return-void
