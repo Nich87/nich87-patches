@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-29T11:48:22",
-  "description": "## [1.15.0-dev.13](https://github.com/Nich87/nich87-patches/compare/v1.15.0-dev.12...v1.15.0-dev.13) (2026-12-29)\n\n### 🐛 Bug Fixes\n\n* pause and resume unavailable track scan on HTTP 429 rate limits ([4d43dfb](https://github.com/Nich87/nich87-patches/commit/4d43dfbd31493c0b0cb132eda38fa7a268f92e0c)), closes [#73](https://github.com/Nich87/nich87-patches/issues/73)",
-  "download_url": "https://github.com/Nich87/nich87-patches/releases/download/v1.15.0-dev.13/patches-1.15.0-dev.13.mpp",
+  "created_at": "2026-12-29T13:14:24",
+  "description": "## [1.15.0-dev.14](https://github.com/Nich87/nich87-patches/compare/v1.15.0-dev.13...v1.15.0-dev.14) (2026-12-29)\n\n### 🐛 Bug Fixes\n\n* preserve native blur on minimized buttons and mini-player transitions ([c00761e](https://github.com/Nich87/nich87-patches/commit/c00761e5598a0e252e4d7631a02c784e9d6d60d0)), closes [#87](https://github.com/Nich87/nich87-patches/issues/87)",
+  "download_url": "https://github.com/Nich87/nich87-patches/releases/download/v1.15.0-dev.14/patches-1.15.0-dev.14.mpp",
   "signature_download_url": "",
-  "version": "1.15.0-dev.13"
+  "version": "1.15.0-dev.14"
 }

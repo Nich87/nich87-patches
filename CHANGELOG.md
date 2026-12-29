@@ -1,3 +1,9 @@
+## [1.15.0-dev.14](https://github.com/Nich87/nich87-patches/compare/v1.15.0-dev.13...v1.15.0-dev.14) (2026-12-29)
+
+### 🐛 Bug Fixes
+
+* preserve native blur on minimized buttons and mini-player transitions ([c00761e](https://github.com/Nich87/nich87-patches/commit/c00761e5598a0e252e4d7631a02c784e9d6d60d0)), closes [#87](https://github.com/Nich87/nich87-patches/issues/87)
+
 ## [1.15.0-dev.13](https://github.com/Nich87/nich87-patches/compare/v1.15.0-dev.12...v1.15.0-dev.13) (2026-12-29)
 
 ### 🐛 Bug Fixes
