@@ -1,3 +1,9 @@
+## [1.15.0-dev.13](https://github.com/Nich87/nich87-patches/compare/v1.15.0-dev.12...v1.15.0-dev.13) (2026-12-29)
+
+### 🐛 Bug Fixes
+
+* pause and resume unavailable track scan on HTTP 429 rate limits ([4d43dfb](https://github.com/Nich87/nich87-patches/commit/4d43dfbd31493c0b0cb132eda38fa7a268f92e0c)), closes [#73](https://github.com/Nich87/nich87-patches/issues/73)
+
 ## [1.15.0-dev.12](https://github.com/Nich87/nich87-patches/compare/v1.15.0-dev.11...v1.15.0-dev.12) (2026-12-29)
 
 ### 🐛 Bug Fixes
