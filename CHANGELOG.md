@@ -1,3 +1,9 @@
+## [1.15.0-dev.12](https://github.com/Nich87/nich87-patches/compare/v1.15.0-dev.11...v1.15.0-dev.12) (2026-12-29)
+
+### 🐛 Bug Fixes
+
+* prevent USB bit-perfect crossfade drops and fix audio quality sheet/detection ([de2b593](https://github.com/Nich87/nich87-patches/commit/de2b59339906d8d0c69467042c9a9420d3f5dca5))
+
 ## [1.15.0-dev.11](https://github.com/Nich87/nich87-patches/compare/v1.15.0-dev.10...v1.15.0-dev.11) (2026-12-29)
 
 ### ✨ New Features
