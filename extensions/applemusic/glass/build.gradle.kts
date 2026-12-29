@@ -8,4 +8,5 @@ android {
 
 dependencies {
     compileOnly(project(":extensions:applemusic:shared:library"))
+    testImplementation(libs.junit)
 }
