@@ -323,6 +323,63 @@ public class Uac2ClockTest {
     }
 
     @Test
+    public void duplicateActiveValueWithIdenticalAudioDescriptorsKeepsTheFirstPlaybackFunction() {
+        // Questyle M18i log: two complete configurations numbered 1, PCM32/24 and a raw alternate.
+        byte[] rawAlt = stream(1, 0x20, 32, 3, 1);
+        rawAlt[9 + 6] = 0;
+        rawAlt[9 + 9] = (byte) 0x80; // AS_GENERAL bmFormats: RAW_DATA
+        byte[] audio = join(uac2Function(0, 5, 5, 32), stream(1, 0x20, 24, 2, 1), rawAlt);
+        byte[] first = config(1, audio);
+        byte[] withHid = config(1, audio, bytes(9, 4, 2, 0, 0, 3, 0, 0, 0));
+        for (byte[] second : new byte[][]{first, withHid}) {
+            UsbAudioDescriptorParser.ParsedDeviceInventory inventory = UsbAudioDescriptorParser.completeInventory(
+                    join(first, second), 2, 1, (t, r, v, i, b, n, ms) -> {
+                        throw new AssertionError("Complete equivalent configurations need no readback");
+                    });
+            assertEquals(2, inventory.configurations.size());
+            UsbAudioDescriptorParser.ParsedConfiguration active = inventory.forValue(1);
+            assertNotNull(active);
+            assertEquals(0, active.configIndex);
+            assertEquals(5, active.device.commonPlaybackClock().sourceId);
+            List<UsbAudioDescriptorParser.AltSettingInfo> ranked =
+                    UsbAudioDescriptorParser.rankCandidateAltSettings(active.device, 16, 44_100, 2);
+            assertEquals(2, ranked.size());
+            assertEquals(24, ranked.get(0).bitResolution);
+            assertEquals(32, ranked.get(1).bitResolution);
+        }
+    }
+
+    @Test
+    public void duplicateActiveValueAlsoResolvesAfterDescriptorReadback() {
+        byte[] audio = config(1, uac2Function(0, 5, 5, 24));
+        UsbAudioDescriptorParser.ParsedDeviceInventory inventory = UsbAudioDescriptorParser.completeInventory(
+                null, 2, 1, (t, r, v, i, b, n, ms) -> {
+                    System.arraycopy(audio, 0, b, 0, n);
+                    return n;
+                });
+        assertEquals(2, inventory.configurations.size());
+        assertNotNull(inventory.forValue(1));
+        assertEquals(0, inventory.forValue(1).configIndex);
+    }
+
+    @Test
+    public void duplicateActiveValueCannotHideAConflictingClockEndpointOrTruncation() {
+        byte[] first = config(1, uac2Function(0, 5, 5, 24));
+        byte[] otherClock = config(1, uac2Function(0, 6, 6, 24));
+        byte[] otherInterval = first.clone();
+        otherInterval[otherInterval.length - 1] = 2;
+        for (byte[] second : new byte[][]{otherClock, otherInterval, Arrays.copyOf(first, first.length - 1)}) {
+            byte[] raw = join(first, second);
+            assertNull(UsbAudioDescriptorParser.parseForConfiguration(raw, 1));
+            for (int count : new int[]{1, 2}) {
+                UsbAudioDescriptorParser.ParsedDeviceInventory inventory = UsbAudioDescriptorParser.completeInventory(
+                        raw, count, 1, (t, r, v, i, b, n, ms) -> -1);
+                assertNull(inventory.forValue(1));
+            }
+        }
+    }
+
+    @Test
     public void descriptorReadbackRepairsTruncatedConfigAndUsesOrdinalForNonconsecutiveValue() {
         byte[] hid = config(1, bytes(9, 4, 0, 0, 0, 3, 0, 0, 0));
         byte[] audio = config(3, uac2Function(0, 5, 5, 24));

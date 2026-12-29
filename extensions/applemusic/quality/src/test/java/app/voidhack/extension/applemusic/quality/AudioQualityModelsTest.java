@@ -21,6 +21,7 @@ import static app.voidhack.extension.applemusic.quality.AudioQualityModels.USB_H
 import static app.voidhack.extension.applemusic.quality.AudioQualityModels.USB_HAL_MISMATCH_FORMAT;
 import static app.voidhack.extension.applemusic.quality.AudioQualityModels.USB_HAL_MISMATCH_NONE;
 import static app.voidhack.extension.applemusic.quality.AudioQualityModels.USB_HAL_MISMATCH_NON_PCM;
+import static app.voidhack.extension.applemusic.quality.AudioQualityModels.USB_HAL_MISMATCH_RATE;
 import static app.voidhack.extension.applemusic.quality.AudioQualityModels.USB_MIXER_ATTEMPT_FORMAT_UNSUPPORTED;
 import static app.voidhack.extension.applemusic.quality.AudioQualityModels.USB_MIXER_ATTEMPT_NONE;
 import static app.voidhack.extension.applemusic.quality.AudioQualityModels.USB_MIXER_ATTEMPT_SETTER_REJECTED;
@@ -691,6 +692,44 @@ public class AudioQualityModelsTest {
     }
 
     @Test
+    public void nativeRateMixerRequiresAnAdvertisedRateEvenWhenTheDacSupportsHigherRates() {
+        var source = new AudioQualityModels.SourceInput(
+                AudioQualityModels.VARIANT_LOSSLESS, 16, 44100, 2, 0, "alac", 0, "", "");
+        var pcm48 = new AudioQualityModels.UsbMixerOption(false, ENCODING_PCM_32BIT, 48000, 12);
+        var pcm384 = new AudioQualityModels.UsbMixerOption(false, ENCODING_PCM_32BIT, 384000, 12);
+        var pcm44 = new AudioQualityModels.UsbMixerOption(false, ENCODING_PCM_32BIT, 44100, 12);
+        for (boolean has44 : new boolean[]{false, true}) {
+            var supported = has44 ? Arrays.asList(pcm48, pcm384, pcm44) : Arrays.asList(pcm48, pcm384);
+            var pipe = new AudioQualityModels.PipelineInput(
+                    "Phone", true, true, 44100, ENCODING_PCM_16BIT, 44100, ENCODING_PCM_16BIT, 2,
+                    48000, 48000, false, 0, 0, false, false, false, true,
+                    false, false, false, supported);
+            var result = resolveUsb(source, pipe);
+            assertEquals(has44 ? USB_HAL_MISMATCH_NONE : USB_HAL_MISMATCH_RATE,
+                    result.usbPreferredMixerMismatchReason);
+            assertEquals(has44 ? PathAvailability.AVAILABLE : PathAvailability.UNAVAILABLE,
+                    availability(result, OutputPathId.USB_PREFERRED_MIXER));
+            assertEquals(AudioQualityModels.PipelineMode.MIXER, result.pipelineMode);
+            assertEquals(48000, result.deviceSampleRateHz);
+            assertEquals(has44 ? pcm44 : null, AudioQualityModels.selectBestUsbMixerOption(
+                    supported, 44100, 12, 16, ENCODING_PCM_16BIT, true));
+            assertEquals(pcm48, AudioQualityModels.selectBestUsbMixerOption(
+                    supported, 48000, 12, 24, ENCODING_PCM_FLOAT, true));
+        }
+    }
+
+    @Test
+    public void missingSourceDepthUsesKnownSinkPrecisionWithoutNarrowing() {
+        var pcm16 = new AudioQualityModels.UsbMixerOption(false, ENCODING_PCM_16BIT, 44100, 12);
+        var supported = Collections.singletonList(pcm16);
+        assertEquals(pcm16, AudioQualityModels.selectBestUsbMixerOption(
+                supported, 44100, 12, 0, ENCODING_PCM_16BIT, true));
+        assertNull(AudioQualityModels.selectBestUsbMixerOption(supported, 44100, 12, 24, ENCODING_PCM_16BIT, true));
+        assertNull(AudioQualityModels.selectBestUsbMixerOption(supported, 44100, 12, 0, ENCODING_PCM_FLOAT, true));
+        assertNull(AudioQualityModels.selectBestUsbMixerOption(supported, 44100, 12, 0, 0, true));
+    }
+
+    @Test
     public void usbHalRowsExplainUnavailableTrackAndKeepDeviceCapabilities() {
         AudioQualityModels.ResolvedSignalPath result = resolveUsbHal(
                 44100, 0, false, USB_MIXER_ATTEMPT_FORMAT_UNSUPPORTED);
@@ -698,6 +737,8 @@ public class AudioQualityModelsTest {
         assertTrue(result.usbBitPerfectSupportedByHal);
         assertFalse(result.usbPreferredMixerSupportedForTrack);
         assertFalse(result.usbBitPerfectSupportedForTrack);
+        assertEquals(USB_HAL_MISMATCH_RATE, result.usbPreferredMixerMismatchReason);
+        assertEquals(USB_HAL_MISMATCH_RATE, result.usbBitPerfectMismatchReason);
         for (AudioQualityModels.OutputPathId id : Arrays.asList(
                 AudioQualityModels.OutputPathId.USB_PREFERRED_MIXER, AudioQualityModels.OutputPathId.USB_BIT_PERFECT)) {
             AudioQualityModels.OutputPathEntry entry = result.outputPaths.stream()

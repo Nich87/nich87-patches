@@ -1,5 +1,7 @@
 package app.voidhack.extension.applemusic.quality;
 
+import app.voidhack.extension.applemusic.quality.AudioQualityModels.UsbMixerOption;
+
 import org.junit.Test;
 
 import java.nio.ByteBuffer;
@@ -7,12 +9,42 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
+import static app.voidhack.extension.applemusic.quality.AudioQualityModels.ENCODING_PCM_16BIT;
+import static app.voidhack.extension.applemusic.quality.AudioQualityModels.ENCODING_PCM_24BIT_PACKED;
+import static app.voidhack.extension.applemusic.quality.AudioQualityModels.ENCODING_PCM_32BIT;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 public class AudioQualityBitPerfectTest {
+    @Test
+    public void rejectedNativePcm16CanUseAdvertisedStereoPcm32AtTheSameRate() {
+        var native16 = new UsbMixerOption(false, ENCODING_PCM_16BIT, 44100, 12);
+        var wide32 = new UsbMixerOption(false, ENCODING_PCM_32BIT, 44100, 12);
+        var options = new ArrayList<>(Arrays.asList(
+                new UsbMixerOption(false, ENCODING_PCM_16BIT, 48000, 12),
+                new UsbMixerOption(false, ENCODING_PCM_24BIT_PACKED, 44100, 4),
+                native16, new UsbMixerOption(false, ENCODING_PCM_16BIT, 44100, 12), wide32));
+        assertEquals(native16, AudioQualityModels.selectBestUsbMixerOption(
+                options, 44100, 12, 16, ENCODING_PCM_16BIT, true));
+        assertEquals(wide32, AudioQualityBitPerfect.nextMixerAfterRejection(
+                options, native16, 16, ENCODING_PCM_16BIT));
+        assertNull(AudioQualityBitPerfect.nextMixerAfterRejection(options, wide32, 16, ENCODING_PCM_16BIT));
+    }
+
+    @Test
+    public void rejectedBitPerfectCanUseDefaultBehaviorWithoutNarrowingTheSink() {
+        var exclusive = new UsbMixerOption(true, ENCODING_PCM_32BIT, 44100, 12);
+        var standard = new UsbMixerOption(false, ENCODING_PCM_32BIT, 44100, 12);
+        var options = new ArrayList<>(Arrays.asList(exclusive, standard,
+                new UsbMixerOption(false, ENCODING_PCM_16BIT, 44100, 12)));
+        assertEquals(standard, AudioQualityBitPerfect.nextMixerAfterRejection(
+                options, exclusive, 16, ENCODING_PCM_32BIT));
+        assertNull(AudioQualityBitPerfect.nextMixerAfterRejection(options, standard, 16, ENCODING_PCM_32BIT));
+    }
+
     @Test
     public void partialPcmWriteSurvivesBluetoothAndUsbToUsbRouteChanges() {
         for (boolean anotherUsb : new boolean[]{false, true}) {

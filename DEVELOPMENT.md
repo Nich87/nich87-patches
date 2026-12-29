@@ -205,6 +205,15 @@ selectable patches sharing an internal sheet/observation base (`AudioQualityBase
   - USB Direct playback and reconnection were verified on Apple Music 7.0.3 with
     a UAC 1.0 DAC. UAC 2.0 clock validation is covered by host tests.
 
+For USB output diagnostics, run `adb logcat -s VoidhackUsbDirect VoidhackBitPerfect`
+and test the two output modes separately. USB Direct accepts repeated active
+configuration values only when the descriptors are complete and the interface
+associations and USB audio descriptors match. A configuration lookup failure
+occurs before any interface claim. The Android mixer can retry another lossless
+PCM format at the same rate and channel layout if Android rejects its first
+choice. Check `rawSupported` for the requested rate. A 384 kHz maximum alone
+does not guarantee a 44.1 kHz mixer profile.
+
 ### Binaural playback
 
 The Now Playing **Playback quality switch** offers Apple's binaural mix on speakers

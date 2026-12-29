@@ -69,6 +69,7 @@ public final class UsbDirectAudioEngine {
     public static final String ERR_UAC3_UNSUPPORTED = "UAC3_UNSUPPORTED";
     public static final String ERR_RATE_UNSUPPORTED = "RATE_UNSUPPORTED";
     public static final String ERR_CHANNEL_UNSUPPORTED = "CHANNEL_UNSUPPORTED";
+    public static final String ERR_DESCRIPTOR_FAILED = "DESCRIPTOR_FAILED";
     public static final String ERR_OPEN_FAILED = "OPEN_FAILED";
 
     public static final String ERR_SETUP_FAILED = "SETUP_FAILED";
@@ -1249,14 +1250,16 @@ public final class UsbDirectAudioEngine {
                     + " rawBytes=%d configs=%d rate=%d ch=%d bits=%d", attempt, device.getVendorId(),
                     device.getProductId(), activeValue, active.transferResult, raw == null ? 0 : raw.length,
                     device.getConfigurationCount(), fmt.sampleRate, fmt.channelCount, sourceBits));
-            if (config == null) throw operationFailure("GET_CONFIGURATION", PlaybackFailure.OPEN_FAILED);
+            if (config == null) throw operationFailure("GET_CONFIGURATION", PlaybackFailure.DESCRIPTOR_FAILED);
             if (recoveryConfigs.getOrDefault(device.getDeviceId(), activeValue) != activeValue) {
                 clearRecovery(device.getDeviceId());
             }
 
             UsbAudioDescriptorParser.ParsedDeviceInventory inventory = UsbAudioDescriptorParser.completeInventory(
                     raw, device.getConfigurationCount(), activeValue, conn::controlTransfer);
+            int activeCopies = 0;
             for (UsbAudioDescriptorParser.ParsedConfiguration entry : inventory.configurations) {
+                if (entry.configValue == activeValue) activeCopies++;
                 int uac = entry.device.uacVersion == 0 && entry.hasUac3 ? 3 : entry.device.uacVersion;
                 PatchLog.i(TAG, String.format(Locale.US, "config attempt=%d idx=%d val=%d active=%b complete=%b"
                         + " uac=%d hasUac3=%b badd=0x%02X alts=%d", attempt, entry.configIndex, entry.configValue,
@@ -1267,10 +1270,16 @@ public final class UsbDirectAudioEngine {
                 }
             }
             UsbAudioDescriptorParser.ParsedConfiguration entry = inventory.forValue(activeValue);
-            if (entry == null || !entry.complete) throw operationFailure("GET_DESCRIPTOR(active)", PlaybackFailure.OPEN_FAILED);
+            if (entry == null || !entry.complete) {
+                throw operationFailure("GET_DESCRIPTOR(active) matches=" + activeCopies, PlaybackFailure.DESCRIPTOR_FAILED);
+            }
+            if (activeCopies > 1) {
+                PatchLog.i(TAG, "equivalent USB audio configurations attempt=" + attempt + " count=" + activeCopies
+                        + " selectedIdx=" + entry.configIndex);
+            }
             UNSUPPORTED_PLAYBACK.parsed(device.getDeviceId(), entry);
             if (!entry.device.isValidPlaybackDevice()) {
-                throw operationFailure("playbackDescriptors", entry.hasUac3 ? PlaybackFailure.UAC3_UNSUPPORTED : PlaybackFailure.OPEN_FAILED);
+                throw operationFailure("playbackDescriptors", entry.hasUac3 ? PlaybackFailure.UAC3_UNSUPPORTED : PlaybackFailure.DESCRIPTOR_FAILED);
             }
             InterfaceClaims claims = new InterfaceClaims();
             claims.snapshotDrivers(config, conn.getFileDescriptor());
