@@ -4,8 +4,12 @@ import app.voidhack.extension.applemusic.shared.LibraryArtwork;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 
 final class UnavailableModels {
     private UnavailableModels() {}
@@ -163,10 +167,12 @@ final class UnavailableModels {
     static final class Candidate {
         final UnavailableTrack track;
         final List<ReplacementOption> options;
+        final boolean pending;
 
-        Candidate(UnavailableTrack track, List<ReplacementOption> options) {
+        Candidate(UnavailableTrack track, List<ReplacementOption> options, boolean pending) {
+            this.pending = pending;
             this.track = track;
-            this.options = options == null ? Collections.emptyList()
+            this.options = pending || options == null ? Collections.emptyList()
                     : Collections.unmodifiableList(new ArrayList<>(options));
         }
 
@@ -201,28 +207,73 @@ final class UnavailableModels {
         }
     }
 
+    enum PauseReason { NONE, RATE_LIMITED, CANCELLED }
+
+    static final class Lookups {
+        final Map<String, List<ReplacementOption>> equivalentsByCatalogId = new LinkedHashMap<>();
+        final Map<String, List<ReplacementOption>> isrcByCode = new LinkedHashMap<>();
+    }
+
+    /** Owned by the serial worker. Map absence means pending, an empty list means checked. */
+    static final class ScanCheckpoint {
+        final int rawLibraryTrackCount, playlistsScanned;
+        String storefront, language;
+        final List<UnavailableTrack> unavailableTracks;
+        final Set<String> availableCatalogIds;
+        final Lookups songs = new Lookups(), videos = new Lookups();
+        final Set<Long> titleOnlyPendingPids = new LinkedHashSet<>();
+        final Map<Long, List<ReplacementOption>> searchByPid = new LinkedHashMap<>();
+
+        ScanCheckpoint(int rawLibraryTrackCount, int playlistsScanned, String storefront, String language,
+                       List<UnavailableTrack> tracks, Set<String> availableCatalogIds) {
+            this.rawLibraryTrackCount = rawLibraryTrackCount;
+            this.playlistsScanned = playlistsScanned;
+            this.storefront = storefront;
+            this.language = language;
+            this.unavailableTracks = new ArrayList<>(tracks);
+            this.availableCatalogIds = new LinkedHashSet<>(availableCatalogIds);
+        }
+
+        Lookups lookups(UnavailableTrack track) { return track.musicVideo ? videos : songs; }
+
+        void reconcile(RepairSummary summary) {
+            unavailableTracks.removeIf(track -> summary.repairedPids.contains(track.persistentId));
+            titleOnlyPendingPids.removeAll(summary.repairedPids);
+            searchByPid.keySet().removeAll(summary.repairedPids);
+            availableCatalogIds.addAll(summary.availableReplacementIds);
+        }
+    }
+
     static final class ScanResult {
         final List<Candidate> candidates;
         final int totalLibrarySongs;
         final int totalPlaylistsScanned;
         final int matchedCount;
         final int unmatchedCount;
+        final int pendingCount;
+        final PauseReason pauseReason;
+        final ScanCheckpoint checkpoint;
+        final long retryAfterMs;
         final String storefront;
         final String language;
 
-        ScanResult(List<Candidate> candidates, int totalLibrarySongs, int totalPlaylistsScanned,
-                   String storefront, String language) {
+        ScanResult(List<Candidate> candidates, ScanCheckpoint checkpoint, PauseReason reason, long retryAfterMs) {
             this.candidates = Collections.unmodifiableList(new ArrayList<>(candidates));
-            this.totalLibrarySongs = totalLibrarySongs;
-            this.totalPlaylistsScanned = totalPlaylistsScanned;
-            int matched = 0;
+            totalLibrarySongs = checkpoint.rawLibraryTrackCount;
+            totalPlaylistsScanned = checkpoint.playlistsScanned;
+            int matched = 0, pending = 0;
             for (Candidate candidate : candidates) {
-                if (candidate.hasOptions()) matched++;
+                if (candidate.pending) pending++;
+                else if (candidate.hasOptions()) matched++;
             }
-            this.matchedCount = matched;
-            this.unmatchedCount = candidates.size() - matched;
-            this.storefront = storefront == null ? "" : storefront;
-            this.language = language == null ? "" : language;
+            matchedCount = matched;
+            pendingCount = pending;
+            unmatchedCount = candidates.size() - matched - pending;
+            storefront = checkpoint.storefront;
+            language = checkpoint.language;
+            pauseReason = pending == 0 ? PauseReason.NONE : reason;
+            this.checkpoint = pending == 0 ? null : checkpoint;
+            this.retryAfterMs = retryAfterMs;
         }
 
         int unavailableCount() { return candidates.size(); }
@@ -230,6 +281,8 @@ final class UnavailableModels {
 
     static final class RepairSummary {
         final int repaired;
+        final Set<Long> repairedPids;
+        final Set<String> availableReplacementIds;
         final int reusedFromLibrary;
         final int playlistsUpdated;
         final int favoritesRestored;
@@ -238,9 +291,12 @@ final class UnavailableModels {
         final int notProcessed;
         final String lastError;
 
-        RepairSummary(int repaired, int reusedFromLibrary, int playlistsUpdated, int favoritesRestored,
+        RepairSummary(Set<Long> repairedPids, Set<String> availableReplacementIds,
+                      int reusedFromLibrary, int playlistsUpdated, int favoritesRestored,
                       int originalsRemoved, int failed, int notProcessed, String lastError) {
-            this.repaired = repaired;
+            this.repairedPids = Collections.unmodifiableSet(new LinkedHashSet<>(repairedPids));
+            this.availableReplacementIds = Collections.unmodifiableSet(new LinkedHashSet<>(availableReplacementIds));
+            this.repaired = repairedPids.size();
             this.reusedFromLibrary = reusedFromLibrary;
             this.playlistsUpdated = playlistsUpdated;
             this.favoritesRestored = favoritesRestored;

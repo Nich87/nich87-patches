@@ -14,7 +14,7 @@ import static app.voidhack.extension.applemusic.shared.MusicReflection.call;
 import static app.voidhack.extension.applemusic.shared.MusicReflection.create;
 import static app.voidhack.extension.applemusic.shared.MusicReflection.invoke;
 
-public final class MusicLibrary {
+public final class MusicLibrary implements LibraryEdits {
     private static final String NATIVE = "com.apple.android.medialibrary.javanative.medialibrary.";
     public static final String ENTITY_CONVERTER = binding("C6.a", "C6.a", "u7i", "p9i");
     public final Object library;

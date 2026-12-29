@@ -31,7 +31,10 @@ public final class AmpCatalog {
 
     public StorefrontInfo resolveStorefront() throws IOException {
         checkCancelled();
-        byte[] body = ampGet("storefront", AMP_BASE + "/v1/me/storefront");
+        return parseStorefrontResponse(ampGet("storefront", AMP_BASE + "/v1/me/storefront"));
+    }
+
+    public static StorefrontInfo parseStorefrontResponse(byte[] body) throws IOException {
         try {
             return parseStorefrontResponse(new JSONObject(new String(body, StandardCharsets.UTF_8)), Locale.getDefault());
         } catch (JSONException exception) {
@@ -43,56 +46,92 @@ public final class AmpCatalog {
     }
 
     public byte[] ampGet(String operation, String url) throws IOException {
+        return ampGet(operation, url, null);
+    }
+
+    public byte[] ampGet(String operation, String url, CatalogRateLimit limits) throws IOException {
         validateAmpUrl(url);
         ensureAuthTokens(false);
         boolean refreshedToken = false;
         for (int attempt = 0; ; attempt++) {
             checkCancelled();
-            List<String> keys = new ArrayList<>();
-            List<String> values = new ArrayList<>();
-            keys.add("Authorization"); values.add("Bearer " + devToken);
-            if (musicUserToken != null && !musicUserToken.isEmpty()) {
-                keys.add("Media-User-Token"); values.add(musicUserToken);
-            }
-            keys.add("Accept-Language"); values.add(Locale.getDefault().toLanguageTag());
-            keys.add("Cache-Control"); values.add("no-cache");
-            try (MusicReflection.Handle data = new MusicReflection.Handle(MusicReflection.invoke(DATA, "create", new byte[0], 0, true));
-                 MusicReflection.Handle headerKeys = new MusicReflection.Handle(MusicReflection.create(VECTOR, (Object) keys.toArray(new String[0])));
-                 MusicReflection.Handle headerValues = new MusicReflection.Handle(MusicReflection.create(VECTOR, (Object) values.toArray(new String[0])));
-                 MusicReflection.Handle response = new MusicReflection.Handle(MusicReflection.call(MusicReflection.create(LibraryDaap.TRANSPORT),
-                         "a", "GET", url, "", data.value, headerKeys.value, headerValues.value, DEFAULT_TIMEOUT_SECONDS, false))) {
-                int status = (Integer) MusicReflection.call(response.value, "getHttpStatusCode");
-                if (status == 401 && !refreshedToken) {
+            try {
+                if (limits == null) return getOnce(operation, url, false);
+                return limits.execute(operation, () -> getOnce(operation, url, true));
+            } catch (LibraryDaap.Failure failure) {
+                if (failure.kind != LibraryDaap.Kind.HTTP) throw failure;
+                if (failure.status == 401 && !refreshedToken) {
                     refreshedToken = true;
                     ensureAuthTokens(true);
                     continue;
                 }
-                if (LibraryDaap.shouldRetry(operation, "GET", status, attempt)) {
-                    LibraryDaap.pause(cancelled, LibraryDaap.retryBackoffMs(operation, attempt), true);
-                    continue;
-                }
-                if (status != 200) throw new LibraryDaap.Failure(LibraryDaap.Kind.HTTP, status, operation);
-                try (MusicReflection.Handle body = new MusicReflection.Handle(MusicReflection.call(response.value, "getBodyResponse"))) {
-                    Object content = body.get();
-                    if (content == null) throw new LibraryDaap.Failure(LibraryDaap.Kind.PROTOCOL, operation + ":null_body");
-                    long size = (Long) MusicReflection.call(content, "getLength");
-                    if (size <= 0 || size > DaapCodec.MAX_BODY) {
-                        throw new LibraryDaap.Failure(LibraryDaap.Kind.PROTOCOL, operation + ":body_size=" + size);
-                    }
-                    byte[] bytes = (byte[]) MusicReflection.call(content, "toBytes");
-                    if (bytes == null || bytes.length != size) {
-                        throw new LibraryDaap.Failure(LibraryDaap.Kind.PROTOCOL, operation + ":read_mismatch");
-                    }
-                    checkCancelled();
-                    return bytes;
-                }
-            } catch (ReflectiveOperationException exception) {
-                LibraryDaap.Failure failure = new LibraryDaap.Failure(LibraryDaap.Kind.PROTOCOL,
-                        operation + ":reflect=" + LibraryDiagnostics.causeName(exception));
-                failure.initCause(exception);
-                throw failure;
+                if (!LibraryDaap.shouldRetry(operation, "GET", failure.status, attempt)) throw failure;
+                LibraryDaap.pause(cancelled, LibraryDaap.retryBackoffMs(operation, attempt), true);
             }
         }
+    }
+
+    private byte[] getOnce(String operation, String url, boolean readRetryAfter) throws IOException {
+        List<String> keys = new ArrayList<>();
+        List<String> values = new ArrayList<>();
+        keys.add("Authorization"); values.add("Bearer " + devToken);
+        if (musicUserToken != null && !musicUserToken.isEmpty()) {
+            keys.add("Media-User-Token"); values.add(musicUserToken);
+        }
+        keys.add("Accept-Language"); values.add(Locale.getDefault().toLanguageTag());
+        keys.add("Cache-Control"); values.add("no-cache");
+        try (MusicReflection.Handle data = new MusicReflection.Handle(MusicReflection.invoke(DATA, "create", new byte[0], 0, true));
+             MusicReflection.Handle headerKeys = new MusicReflection.Handle(MusicReflection.create(VECTOR, (Object) keys.toArray(new String[0])));
+             MusicReflection.Handle headerValues = new MusicReflection.Handle(MusicReflection.create(VECTOR, (Object) values.toArray(new String[0])));
+             MusicReflection.Handle response = new MusicReflection.Handle(MusicReflection.call(MusicReflection.create(LibraryDaap.TRANSPORT),
+                     "a", "GET", url, "", data.value, headerKeys.value, headerValues.value, DEFAULT_TIMEOUT_SECONDS, false))) {
+            int status = (Integer) MusicReflection.call(response.value, "getHttpStatusCode");
+            if (status != 200) {
+                throw new LibraryDaap.Failure(LibraryDaap.Kind.HTTP, status, operation,
+                        status == 429 && readRetryAfter ? retryAfter(response.value) : null);
+            }
+            try (MusicReflection.Handle body = new MusicReflection.Handle(MusicReflection.call(response.value, "getBodyResponse"))) {
+                Object content = body.get();
+                if (content == null) throw new LibraryDaap.Failure(LibraryDaap.Kind.PROTOCOL, operation + ":null_body");
+                long size = (Long) MusicReflection.call(content, "getLength");
+                if (size <= 0 || size > DaapCodec.MAX_BODY) {
+                    throw new LibraryDaap.Failure(LibraryDaap.Kind.PROTOCOL, operation + ":body_size=" + size);
+                }
+                byte[] bytes = (byte[]) MusicReflection.call(content, "toBytes");
+                if (bytes == null || bytes.length != size) {
+                    throw new LibraryDaap.Failure(LibraryDaap.Kind.PROTOCOL, operation + ":read_mismatch");
+                }
+                checkCancelled();
+                return bytes;
+            }
+        } catch (ReflectiveOperationException exception) {
+            LibraryDaap.Failure failure = new LibraryDaap.Failure(LibraryDaap.Kind.PROTOCOL,
+                    operation + ":reflect=" + LibraryDiagnostics.causeName(exception));
+            failure.initCause(exception);
+            throw failure;
+        }
+    }
+
+    static String retryAfter(Object response) {
+        if (response == null) return null;
+        try (MusicReflection.Handle keys = headerVector(response, "getHeadersKeys");
+             MusicReflection.Handle values = headerVector(response, "getHeadersValues")) {
+            if (keys == null || values == null) return null;
+            long size = (Long) MusicReflection.call(keys.value, "size");
+            if (size != (Long) MusicReflection.call(values.value, "size")) return null;
+            for (long i = 0; i < size; i++) {
+                if ("Retry-After".equalsIgnoreCase((String) MusicReflection.call(keys.value, "get", i))) {
+                    return (String) MusicReflection.call(values.value, "get", i);
+                }
+            }
+        } catch (ReflectiveOperationException | RuntimeException ignored) { }
+        return null;
+    }
+
+    private static MusicReflection.Handle headerVector(Object response, String method)
+            throws ReflectiveOperationException {
+        Object vector = MusicReflection.call(response, method);
+        return vector == null ? null : new MusicReflection.Handle(vector);
     }
 
     public static StorefrontInfo parseStorefrontResponse(JSONObject root, Locale deviceLocale) {

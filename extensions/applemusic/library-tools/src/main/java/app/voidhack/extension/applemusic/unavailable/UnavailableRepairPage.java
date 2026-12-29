@@ -57,6 +57,7 @@ import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
+import java.util.function.LongSupplier;
 
 final class UnavailableRepairPage {
     private static final LruCache<String, Bitmap> ARTWORK_CACHE = new LruCache<>(64);
@@ -143,18 +144,38 @@ final class UnavailableRepairPage {
     }
 
     void message(String message, String actionLabel, Runnable action) {
-        message(message, actionLabel, action, null, null);
+        messageBody(message, null);
+        footer(actionLabel, true, action);
     }
 
-    void message(String message, String actionLabel, Runnable action, String secondaryLabel, Runnable secondaryAction) {
+    void result(String message, Runnable rescan, Runnable resume, Runnable saveLog) {
+        messageBody(message, saveLog);
+        if (resume == null) footer(label("rescan"), true, rescan);
+        else footer(label("resume"), true, resume, label("rescan"), rescan);
+    }
+
+    private void messageBody(String message, Runnable saveLog) {
         ScrollView scroll = new ScrollView(activity);
+        LinearLayout content = new LinearLayout(activity);
+        content.setOrientation(LinearLayout.VERTICAL);
         TextView body = text(message, 16, false, primary);
         body.setTextIsSelectable(true);
         body.setPadding(dp(24), dp(24), dp(24), dp(24));
         body.setLineSpacing(dp(5), 1);
-        scroll.addView(body);
+        content.addView(body);
+        if (saveLog != null) content.addView(textAction("save_log", saveLog));
+        scroll.addView(content);
         body(scroll);
-        footer(actionLabel, true, action, secondaryLabel, secondaryAction);
+    }
+
+    private TextView textAction(String name, Runnable callback) {
+        TextView button = action(label(name), false);
+        button.setTextSize(15);
+        button.setOnClickListener(view -> {
+            hideKeyboard();
+            callback.run();
+        });
+        return button;
     }
 
     void progress(String message, Runnable stop) {
@@ -188,6 +209,7 @@ final class UnavailableRepairPage {
                     UnavailablePreviewPlayer previewPlayer,
                     Consumer<String> queryChanged,
                     Consumer<Boolean> hideUnmatchedChanged,
+                    Runnable resume, Runnable rescan, Runnable saveLog, LongSupplier cooldown,
                     Runnable proceed) {
         LinearLayout header = new LinearLayout(activity);
         header.setOrientation(LinearLayout.VERTICAL);
@@ -250,6 +272,29 @@ final class UnavailableRepairPage {
         list.setSelector(ripple(null));
         list.setScrollBarStyle(View.SCROLLBARS_OUTSIDE_OVERLAY);
 
+        if (scan.pendingCount > 0) {
+            LinearLayout banner = new LinearLayout(activity);
+            banner.setOrientation(LinearLayout.VERTICAL);
+            banner.setBackground(round(fill, 10));
+            banner.setPadding(dp(12), dp(10), dp(12), 0);
+            boolean limited = scan.pauseReason == UnavailableModels.PauseReason.RATE_LIMITED;
+            banner.addView(text(label(limited ? "paused_limited" : "paused_stopped"), 15, true, primary));
+            banner.addView(text(label("paused_counts", scan.matchedCount, scan.unmatchedCount, scan.pendingCount),
+                    14, false, secondary));
+            if (cooldown.getAsLong() > 0) {
+                TextView delay = text("", 14, false, secondary);
+                banner.addView(delay);
+                updateCooldown(delay, cooldown);
+            }
+            LinearLayout actions = new LinearLayout(activity);
+            actions.addView(textAction("rescan", rescan), new LinearLayout.LayoutParams(0, -2, 1));
+            if (saveLog != null) {
+                actions.addView(textAction("save_log", saveLog), new LinearLayout.LayoutParams(0, -2, 1));
+            }
+            banner.addView(actions);
+            list.addHeaderView(banner, null, false);
+        }
+
         String emptyText = scan.unavailableCount() == 0
                 ? label("all_playable", scan.totalLibrarySongs)
                 : label("no_matches");
@@ -260,7 +305,8 @@ final class UnavailableRepairPage {
         container.addView(empty, new FrameLayout.LayoutParams(-1, -1));
         body(container);
 
-        TextView repair = footer(label("selected", selected.size()), !selected.isEmpty(), proceed);
+        TextView repair = footer(label("selected", selected.size()), !selected.isEmpty(), proceed,
+                scan.pendingCount > 0 ? label("resume") : null, resume);
         CandidateRows adapter = new CandidateRows(scan, selected, chosenOptionIds, previewPlayer);
         if (previewPlayer != null) {
             previewPlayer.setListener(() -> { if (!dismissed) adapter.notifyDataSetChanged(); });
@@ -274,7 +320,7 @@ final class UnavailableRepairPage {
             repair.setText(label("selected", selected.size()));
             repair.setEnabled(!selected.isEmpty());
             repair.setAlpha(selected.isEmpty() ? 0.45f : 1f);
-            empty.setVisibility(adapter.getCount() == 0 ? View.VISIBLE : View.GONE);
+            empty.setVisibility(adapter.getCount() == 0 && scan.pendingCount == 0 ? View.VISIBLE : View.GONE);
         };
         adapter.changed = update;
         adapter.filter(query, hideUnmatched);
@@ -306,6 +352,17 @@ final class UnavailableRepairPage {
         });
         update.run();
         root.requestFocus();
+    }
+
+    private void updateCooldown(TextView delay, LongSupplier cooldown) {
+        if (dismissed) return;
+        long ms = cooldown.getAsLong();
+        if (ms <= 0) {
+            delay.setVisibility(View.GONE);
+            return;
+        }
+        delay.setText(label("cooldown", 1 + (ms - 1) / 1000));
+        delay.postDelayed(() -> updateCooldown(delay, cooldown), 1000);
     }
 
     void review(List<UnavailableModels.Selection> selections,
@@ -608,7 +665,7 @@ final class UnavailableRepairPage {
                 }
                 previewRow.addView(pills);
             } else {
-                TextView none = text(label("no_replacement"), 13, false, secondary);
+                TextView none = text(label(item.pending ? "pending" : "no_replacement"), 13, false, secondary);
                 previewRow.addView(none);
             }
             row.addView(previewRow);

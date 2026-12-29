@@ -1,6 +1,12 @@
 package app.voidhack.extension.applemusic.unavailable;
 
+import app.voidhack.extension.applemusic.shared.CatalogRateLimit;
+import app.voidhack.extension.applemusic.shared.LibraryEdits;
 import app.voidhack.extension.applemusic.shared.MusicLibrary;
+import app.voidhack.extension.applemusic.unavailable.UnavailableModels.PauseReason;
+import app.voidhack.extension.applemusic.unavailable.UnavailableModels.ScanCheckpoint;
+import app.voidhack.extension.applemusic.unavailable.UnavailableModels.UnavailableTrack;
+import app.voidhack.extension.applemusic.unavailable.UnavailableModels.ReplacementOption;
 import app.voidhack.extension.applemusic.shared.LibraryDaap;
 import app.voidhack.extension.applemusic.library.LibraryBackup;
 import app.voidhack.extension.applemusic.metadata.LibraryMetadata;
@@ -24,6 +30,7 @@ import static app.voidhack.extension.applemusic.shared.MusicReflection.text;
 final class UnavailableRepairService {
     interface Progress {
         void update(String stage, int completed, int total);
+        default void waiting(long seconds) {}
     }
 
     private static final int VERIFY_ADD_ATTEMPTS = 20;
@@ -31,18 +38,34 @@ final class UnavailableRepairService {
 
     private final AtomicBoolean cancelled;
     private final UnavailableCatalog catalog;
+    private final Map<Long, PartialRepair> partialRepairs = new LinkedHashMap<>();
+
+    private static final class PartialRepair {
+        // A rescan can miss failed targets. Only a saved write locks the replacement.
+        final Set<Long> targetPlaylists = new LinkedHashSet<>();
+        final Set<Long> writtenPlaylists = new LinkedHashSet<>();
+        String catalogId;
+    }
+
     private volatile int lastLibrarySongs = -1;
     private volatile int lastUnavailableSongs = -1;
 
     UnavailableRepairService(AtomicBoolean cancelled) {
-        this.cancelled = cancelled;
-        this.catalog = new UnavailableCatalog(cancelled);
+        this(cancelled, new UnavailableCatalog(cancelled));
     }
 
+    UnavailableRepairService(AtomicBoolean cancelled, UnavailableCatalog catalog) {
+        this.cancelled = cancelled;
+        this.catalog = catalog;
+    }
+
+    CatalogRateLimit limits() { return catalog.limits; }
     int lastLibrarySongs() { return lastLibrarySongs; }
     int lastUnavailableSongs() { return lastUnavailableSongs; }
 
     UnavailableModels.ScanResult scan(Progress progress) throws ReflectiveOperationException, IOException {
+        catalog.beginScan();
+        lastLibrarySongs = lastUnavailableSongs = -1;
         progress.update("library", 0, 0);
         MusicLibrary music = new MusicLibrary(cancelled);
         List<Object> librarySongs = music.songs();
@@ -117,109 +140,144 @@ final class UnavailableRepairService {
         }
         lastUnavailableSongs = unavailableTracks.size();
 
-        if (unavailableTracks.isEmpty()) {
-            return new UnavailableModels.ScanResult(Collections.emptyList(), librarySongs.size(),
-                    playlistsScanned, "", "");
-        }
+        checkCancelled();
+        return resume(new ScanCheckpoint(librarySongs.size(), playlistsScanned, "", "",
+                unavailableTracks, availableLibraryCatalogIds), progress);
+    }
 
-        progress.update("storefront", 0, 0);
-        UnavailableCatalog.StorefrontInfo storefrontInfo = catalog.resolveStorefront();
-
-        // Tier 1: Apple Music official equivalents (songs & music videos separately)
-        Set<String> songCatalogIds = new LinkedHashSet<>();
-        Set<String> videoCatalogIds = new LinkedHashSet<>();
-        for (UnavailableModels.UnavailableTrack track : unavailableTracks) {
-            if (!track.catalogId.isEmpty()) {
-                if (track.musicVideo) videoCatalogIds.add(track.catalogId);
-                else songCatalogIds.add(track.catalogId);
+    UnavailableModels.ScanResult resume(ScanCheckpoint state, Progress progress) throws IOException {
+        lastLibrarySongs = state.rawLibraryTrackCount;
+        lastUnavailableSongs = state.unavailableTracks.size();
+        PauseReason reason = PauseReason.NONE;
+        // Reuse this service's catalog session, including any cooldown left by Stop or a long Retry-After.
+        catalog.limits.setCountdown(progress::waiting);
+        try {
+            if (state.storefront.isEmpty() && !state.unavailableTracks.isEmpty()) {
+                progress.update("storefront", 0, 0);
+                UnavailableCatalog.StorefrontInfo info = catalog.resolveStorefront();
+                state.storefront = info.storefront;
+                state.language = info.language;
             }
-        }
-        int totalEquiv = songCatalogIds.size() + videoCatalogIds.size();
-        progress.update("equivalents", 0, totalEquiv);
-        Map<String, List<UnavailableModels.ReplacementOption>> songEquiv = catalog.fetchEquivalents(
-                storefrontInfo.storefront, storefrontInfo.language, songCatalogIds, false,
-                done -> progress.update("equivalents", done, totalEquiv));
-        Map<String, List<UnavailableModels.ReplacementOption>> videoEquiv = catalog.fetchEquivalents(
-                storefrontInfo.storefront, storefrontInfo.language, videoCatalogIds, true,
-                done -> progress.update("equivalents", songCatalogIds.size() + done, totalEquiv));
-
-        // Tier 2: Same-recording alternative albums via ISRC
-        Set<String> songIsrcs = new LinkedHashSet<>();
-        Set<String> videoIsrcs = new LinkedHashSet<>();
-        collectIsrcs(songEquiv, songIsrcs);
-        collectIsrcs(videoEquiv, videoIsrcs);
-        int totalIsrcs = songIsrcs.size() + videoIsrcs.size();
-        Map<String, List<UnavailableModels.ReplacementOption>> songByIsrc = Collections.emptyMap();
-        Map<String, List<UnavailableModels.ReplacementOption>> videoByIsrc = Collections.emptyMap();
-        if (totalIsrcs > 0) {
-            progress.update("isrc", 0, totalIsrcs);
-            songByIsrc = catalog.fetchByIsrc(storefrontInfo.storefront, storefrontInfo.language, songIsrcs, false,
-                    done -> progress.update("isrc", done, totalIsrcs));
-            videoByIsrc = catalog.fetchByIsrc(storefrontInfo.storefront, storefrontInfo.language, videoIsrcs, true,
-                    done -> progress.update("isrc", songIsrcs.size() + done, totalIsrcs));
-        }
-
-        // Tier 3: Catalog search fallback ONLY for tracks without an Apple equivalent
-        List<UnavailableModels.UnavailableTrack> needsSearch = new ArrayList<>();
-        for (UnavailableModels.UnavailableTrack track : unavailableTracks) {
-            Map<String, List<UnavailableModels.ReplacementOption>> eqMap = track.musicVideo ? videoEquiv : songEquiv;
-            List<UnavailableModels.ReplacementOption> eq = eqMap.get(track.catalogId);
-            if (eq == null || eq.isEmpty()) {
-                needsSearch.add(track);
+            fetchBatches(state, false, progress);
+            fetchBatches(state, true, progress);
+            List<UnavailableTrack> needsSearch = new ArrayList<>();
+            for (UnavailableTrack track : state.unavailableTracks) {
+                if (equivalents(state, track).isEmpty()) needsSearch.add(track);
             }
-        }
-        Map<Long, List<UnavailableModels.ReplacementOption>> searchByPid = new LinkedHashMap<>();
-        if (!needsSearch.isEmpty()) {
-            progress.update("search", 0, needsSearch.size());
-            int searched = 0;
-            for (UnavailableModels.UnavailableTrack track : needsSearch) {
+            int searched = state.searchByPid.size();
+            if (searched < needsSearch.size()) progress.update("search", searched, needsSearch.size());
+            for (UnavailableTrack track : needsSearch) {
+                if (state.searchByPid.containsKey(track.persistentId)) continue;
                 checkCancelled();
-                List<UnavailableModels.ReplacementOption> hits = catalog.searchCatalog(
-                        storefrontInfo.storefront, storefrontInfo.language, track);
-                searchByPid.put(track.persistentId, hits);
+                List<ReplacementOption> hits = catalog.searchCatalog(state, track);
+                state.searchByPid.put(track.persistentId, hits);
+                state.titleOnlyPendingPids.remove(track.persistentId);
                 progress.update("search", ++searched, needsSearch.size());
             }
+        } catch (CatalogRateLimit.Exhausted limit) {
+            reason = PauseReason.RATE_LIMITED;
+        } catch (CancellationException stopped) {
+            reason = PauseReason.CANCELLED;
+        } finally {
+            catalog.limits.setCountdown(null);
         }
+        return assemble(state, reason);
+    }
 
-        // Assemble candidates
-        List<UnavailableModels.Candidate> candidates = new ArrayList<>(unavailableTracks.size());
-        for (UnavailableModels.UnavailableTrack track : unavailableTracks) {
-            Map<String, List<UnavailableModels.ReplacementOption>> eqMap = track.musicVideo ? videoEquiv : songEquiv;
-            Map<String, List<UnavailableModels.ReplacementOption>> isrcMap = track.musicVideo ? videoByIsrc : songByIsrc;
-            List<UnavailableModels.ReplacementOption> eq = eqMap.get(track.catalogId);
-            List<UnavailableModels.ReplacementOption> isrcAlts = new ArrayList<>();
-            if (eq != null) {
-                for (UnavailableModels.ReplacementOption opt : eq) {
-                    if (!opt.isrc.isEmpty()) {
-                        List<UnavailableModels.ReplacementOption> sameRecording = isrcMap.get(opt.isrc);
-                        if (sameRecording != null) isrcAlts.addAll(sameRecording);
-                    }
+    private void fetchBatches(ScanCheckpoint state, boolean byIsrc, Progress progress) throws IOException {
+        Set<String> songs = new LinkedHashSet<>(), videos = new LinkedHashSet<>();
+        for (UnavailableTrack track : state.unavailableTracks) {
+            Set<String> keys = track.musicVideo ? videos : songs;
+            if (byIsrc) {
+                for (ReplacementOption option : equivalents(state, track)) {
+                    if (validIsrc(option.isrc)) keys.add(option.isrc);
                 }
+            } else if (!track.catalogId.isEmpty()) {
+                keys.add(track.catalogId);
             }
-            List<UnavailableModels.ReplacementOption> options = UnavailableMatcher.buildReplacementOptions(
-                    track, eq, isrcAlts, searchByPid.get(track.persistentId), availableLibraryCatalogIds);
-            candidates.add(new UnavailableModels.Candidate(track, options));
         }
+        Map<String, List<ReplacementOption>> songResults = byIsrc
+                ? state.songs.isrcByCode : state.songs.equivalentsByCatalogId;
+        Map<String, List<ReplacementOption>> videoResults = byIsrc
+                ? state.videos.isrcByCode : state.videos.equivalentsByCatalogId;
+        int total = songs.size() + videos.size();
+        songs.removeAll(songResults.keySet());
+        videos.removeAll(videoResults.keySet());
+        if (songs.isEmpty() && videos.isEmpty()) return;
+        String stage = byIsrc ? "isrc" : "equivalents";
+        int done = total - songs.size() - videos.size();
+        progress.update(stage, done, total);
+        catalog.fetchBatches(state.storefront, state.language, songs, false, byIsrc, songResults,
+                count -> progress.update(stage, done + count, total));
+        catalog.fetchBatches(state.storefront, state.language, videos, true, byIsrc, videoResults,
+                count -> progress.update(stage, done + songs.size() + count, total));
+    }
 
-        // Sort: matched first, then album, disc, track number, title
+    private static boolean validIsrc(String value) { return value.matches("[A-Za-z0-9]{8,16}"); }
+
+    private static List<ReplacementOption> equivalents(ScanCheckpoint state, UnavailableTrack track) {
+        return state.lookups(track).equivalentsByCatalogId.getOrDefault(track.catalogId, Collections.emptyList());
+    }
+
+    UnavailableModels.ScanResult assemble(ScanCheckpoint state, PauseReason reason) {
+        List<UnavailableModels.Candidate> candidates = new ArrayList<>(state.unavailableTracks.size());
+        for (UnavailableTrack track : state.unavailableTracks) {
+            List<ReplacementOption> eq = equivalents(state, track);
+            List<ReplacementOption> hits = state.searchByPid.get(track.persistentId);
+            boolean pending = eq.isEmpty() && hits == null;
+            List<ReplacementOption> isrcAlts = new ArrayList<>();
+            for (ReplacementOption opt : eq) {
+                if (!validIsrc(opt.isrc)) continue;
+                List<ReplacementOption> sameRecording = state.lookups(track).isrcByCode.get(opt.isrc);
+                if (sameRecording == null) pending = true;
+                else isrcAlts.addAll(sameRecording);
+            }
+            List<ReplacementOption> options = pending ? Collections.emptyList()
+                    : UnavailableMatcher.buildReplacementOptions(track, eq, isrcAlts, hits, state.availableCatalogIds);
+            candidates.add(new UnavailableModels.Candidate(track, options, pending));
+        }
         candidates.sort(Comparator
                 .comparing((UnavailableModels.Candidate c) -> !c.hasOptions())
+                .thenComparing(c -> c.pending)
                 .thenComparing(c -> c.track.album.toLowerCase(Locale.ROOT))
                 .thenComparingInt(c -> c.track.discNumber)
                 .thenComparingInt(c -> c.track.trackNumber)
                 .thenComparing(c -> c.track.title.toLowerCase(Locale.ROOT)));
-
-        return new UnavailableModels.ScanResult(candidates, librarySongs.size(), playlistsScanned,
-                storefrontInfo.storefront, storefrontInfo.language);
+        return new UnavailableModels.ScanResult(candidates, state, reason, catalog.limits.remainingMs());
     }
 
     UnavailableModels.RepairSummary repair(List<UnavailableModels.Selection> selections,
                                            boolean removeOriginals,
                                            Progress progress) throws ReflectiveOperationException, IOException {
         if (selections == null || selections.isEmpty()) {
-            return new UnavailableModels.RepairSummary(0, 0, 0, 0, 0, 0, 0, "");
+            return new UnavailableModels.RepairSummary(Collections.emptySet(), Collections.emptySet(),
+                    0, 0, 0, 0, 0, 0, "");
         }
-        MusicLibrary music = new MusicLibrary(cancelled);
+        return repair(new MusicLibrary(cancelled), selections, removeOriginals, progress);
+    }
+
+    UnavailableModels.RepairSummary repair(LibraryEdits music, List<UnavailableModels.Selection> requested,
+                                           boolean removeOriginals, Progress progress)
+            throws ReflectiveOperationException, IOException {
+        List<UnavailableModels.Selection> selections = new ArrayList<>();
+        int failed = 0;
+        String lastError = "";
+        for (UnavailableModels.Selection sel : requested) {
+            long pid = sel.track.persistentId;
+            PartialRepair partial = partialRepairs.get(pid);
+            if (!sel.track.editablePlaylists.isEmpty()) {
+                partial = partialRepairs.computeIfAbsent(pid, k -> new PartialRepair());
+                for (UnavailableModels.PlaylistRef pl : sel.track.editablePlaylists) {
+                    partial.targetPlaylists.add(pl.persistentId);
+                }
+            }
+            if (partial != null && partial.catalogId != null && !partial.catalogId.equals(sel.replacement.catalogId)) {
+                failed++;
+                lastError = "stage=playlists | VERIFICATION [partial_repair_requires:" + partial.catalogId + "]";
+            } else {
+                selections.add(sel);
+            }
+        }
         progress.update("adding", 0, selections.size());
 
         // Snapshot currently available library tracks by catalogId -> Song object (with persistentId)
@@ -238,8 +296,6 @@ final class UnavailableRepairService {
             }
         }
 
-        int failed = 0;
-        String lastError = "";
         int processedSteps = 0;
         if (!toAddById.isEmpty()) {
             List<LibraryBackup.Track> batch = new ArrayList<>(toAddById.size());
@@ -269,24 +325,25 @@ final class UnavailableRepairService {
         // Identify which selections are verified ready in Library (or playlist-only)
         Map<Long, UnavailableModels.Selection> verifiedLibraryRepairs = new LinkedHashMap<>();
         Map<Long, Object> verifiedReplacementObjects = new LinkedHashMap<>();
-        List<UnavailableModels.Selection> playlistOnlyRepairs = new ArrayList<>();
-        Set<Long> failedTrackPids = new LinkedHashSet<>();
+        Set<String> availableReplacementIds = new LinkedHashSet<>();
 
         for (UnavailableModels.Selection sel : selections) {
             if (sel.track.inLibrary) {
                 Object addedObj = availableByCatalogId.get(sel.replacement.catalogId);
                 if (addedObj != null && (Long) call(addedObj, "getPersistentId") != 0L) {
+                    availableReplacementIds.add(sel.replacement.catalogId);
                     verifiedLibraryRepairs.put(sel.track.persistentId, sel);
                     verifiedReplacementObjects.put(sel.track.persistentId, addedObj);
                 } else {
                     failed++;
-                    failedTrackPids.add(sel.track.persistentId);
                     if (lastError.isEmpty()) {
                         lastError = "stage=adding | VERIFICATION [missing_after_add:" + sel.replacement.catalogId + "]";
                     }
                 }
             } else {
-                playlistOnlyRepairs.add(sel);
+                if (availableByCatalogId.containsKey(sel.replacement.catalogId)) {
+                    availableReplacementIds.add(sel.replacement.catalogId);
+                }
             }
         }
 
@@ -315,14 +372,15 @@ final class UnavailableRepairService {
 
         // Step 3: Update affected editable playlists IN-PLACE (before deleting original tracks!)
         Map<Long, List<UnavailableModels.Selection>> selectionsByPlaylist = new LinkedHashMap<>();
-        for (UnavailableModels.Selection sel : verifiedLibraryRepairs.values()) {
-            for (UnavailableModels.PlaylistRef pl : sel.track.editablePlaylists) {
-                selectionsByPlaylist.computeIfAbsent(pl.persistentId, k -> new ArrayList<>()).add(sel);
-            }
-        }
-        for (UnavailableModels.Selection sel : playlistOnlyRepairs) {
-            for (UnavailableModels.PlaylistRef pl : sel.track.editablePlaylists) {
-                selectionsByPlaylist.computeIfAbsent(pl.persistentId, k -> new ArrayList<>()).add(sel);
+        Map<Long, Set<Long>> unverified = new LinkedHashMap<>();
+        for (UnavailableModels.Selection sel : selections) {
+            long pid = sel.track.persistentId;
+            if (sel.track.inLibrary && !verifiedLibraryRepairs.containsKey(pid)) continue;
+            PartialRepair partial = partialRepairs.get(pid);
+            Set<Long> required = partial == null ? new LinkedHashSet<>() : new LinkedHashSet<>(partial.targetPlaylists);
+            unverified.put(pid, required);
+            for (long playlist : required) {
+                selectionsByPlaylist.computeIfAbsent(playlist, k -> new ArrayList<>()).add(sel);
             }
         }
 
@@ -337,8 +395,17 @@ final class UnavailableRepairService {
                 List<UnavailableModels.Selection> plSelections = entry.getValue();
                 try {
                     boolean updated = updateSinglePlaylistInPlace(music, playlistPid, plSelections,
-                            verifiedReplacementObjects, availableByCatalogId);
-                    if (updated) playlistsUpdated++;
+                            verifiedReplacementObjects, availableByCatalogId, unverified);
+                    boolean verified = true;
+                    for (UnavailableModels.Selection sel : plSelections) {
+                        long pid = sel.track.persistentId;
+                        if (unverified.get(pid).contains(playlistPid)) {
+                            verified = false;
+                            playlistFailedOriginalPids.add(pid);
+                            lastError = "stage=playlists | VERIFICATION [replacement_unconfirmed]";
+                        }
+                    }
+                    if (updated && verified) playlistsUpdated++;
                 } catch (Exception plError) {
                     lastError = LibraryMetadata.diagnostic("playlists", plIndex, selectionsByPlaylist.size(), plError);
                     for (UnavailableModels.Selection sel : plSelections) {
@@ -350,11 +417,12 @@ final class UnavailableRepairService {
         }
 
         // Step 4: Remove original unavailable library items (ONLY when verified added AND all its playlists succeeded!)
-        int originalsRemoved = 0;
+        Set<Long> removed = new LinkedHashSet<>();
+        Set<Long> removalFailed = new LinkedHashSet<>();
         if (removeOriginals && !verifiedLibraryRepairs.isEmpty() && !cancelled.get()) {
             List<UnavailableModels.Selection> removable = new ArrayList<>();
             for (UnavailableModels.Selection sel : verifiedLibraryRepairs.values()) {
-                if (!playlistFailedOriginalPids.contains(sel.track.persistentId)) {
+                if (unverified.get(sel.track.persistentId).isEmpty()) {
                     removable.add(sel);
                 }
             }
@@ -364,40 +432,41 @@ final class UnavailableRepairService {
                 if (cancelled.get()) break;
                 try {
                     music.deleteTrack(sel.track.persistentId);
-                    originalsRemoved++;
+                    removed.add(sel.track.persistentId);
                 } catch (Exception deleteError) {
+                    removalFailed.add(sel.track.persistentId);
                     lastError = LibraryMetadata.diagnostic("removing", removedIdx, removable.size(), deleteError);
                 }
                 progress.update("removing", ++removedIdx, removable.size());
             }
         }
 
-        int repaired = verifiedLibraryRepairs.size();
-        for (UnavailableModels.Selection sel : playlistOnlyRepairs) {
-            if (!playlistFailedOriginalPids.contains(sel.track.persistentId)) {
-                repaired++;
-            } else {
+        Set<Long> repaired = new LinkedHashSet<>();
+        for (UnavailableModels.Selection sel : selections) {
+            long pid = sel.track.persistentId;
+            if (sel.track.inLibrary && !verifiedLibraryRepairs.containsKey(pid)) continue;
+            if (playlistFailedOriginalPids.contains(pid) || removalFailed.contains(pid)) {
                 failed++;
+                continue;
             }
+            if (sel.track.inLibrary && removeOriginals && !removed.contains(pid)) continue;
+            if (unverified.get(pid).isEmpty()) repaired.add(pid);
         }
-        int notProcessed = Math.max(0, selections.size() - repaired - failed);
-        return new UnavailableModels.RepairSummary(repaired, reusedFromLibrary, playlistsUpdated,
-                favoritesRestored, originalsRemoved, failed, notProcessed, lastError);
+        partialRepairs.keySet().removeAll(repaired);
+        int notProcessed = Math.max(0, requested.size() - repaired.size() - failed);
+        return new UnavailableModels.RepairSummary(repaired, availableReplacementIds, reusedFromLibrary,
+                playlistsUpdated, favoritesRestored, removed.size(), failed, notProcessed, lastError);
     }
 
     private boolean updateSinglePlaylistInPlace(
-            MusicLibrary music,
+            LibraryEdits music,
             long playlistPid,
             List<UnavailableModels.Selection> plSelections,
             Map<Long, Object> verifiedReplacementObjects,
-            Map<String, Object> availableByCatalogId) throws ReflectiveOperationException, IOException {
+            Map<String, Object> availableByCatalogId,
+            Map<Long, Set<Long>> unverified) throws ReflectiveOperationException, IOException {
         List<Object> currentItems = music.playlistSongs(playlistPid);
         if (currentItems.isEmpty()) return false;
-
-        Map<Long, UnavailableModels.Selection> byOldPid = new LinkedHashMap<>();
-        for (UnavailableModels.Selection sel : plSelections) {
-            byOldPid.put(sel.track.persistentId, sel);
-        }
 
         // Build current PID list + target replacement objects (some may have pid == 0 for playlist-only items)
         List<Long> currentPids = new ArrayList<>(currentItems.size());
@@ -412,9 +481,10 @@ final class UnavailableRepairService {
         Map<Long, Long> oldToNewPid = new LinkedHashMap<>();
         Map<Long, Object> syntheticCatalogItem = new LinkedHashMap<>();
         long nextSynthetic = -1L;
-        for (Map.Entry<Long, UnavailableModels.Selection> entry : byOldPid.entrySet()) {
-            long oldPid = entry.getKey();
-            UnavailableModels.Selection sel = entry.getValue();
+        Set<Long> originalPids = new LinkedHashSet<>(currentPids);
+        for (UnavailableModels.Selection sel : plSelections) {
+            long oldPid = sel.track.persistentId;
+            if (!originalPids.contains(oldPid)) continue;
             Object libObj = verifiedReplacementObjects.get(oldPid);
             if (libObj == null) libObj = availableByCatalogId.get(sel.replacement.catalogId);
             if (libObj != null) {
@@ -425,6 +495,7 @@ final class UnavailableRepairService {
                     continue;
                 }
             }
+            while (itemByPid.containsKey(nextSynthetic)) nextSynthetic--;
             long synthetic = nextSynthetic--;
             oldToNewPid.put(oldPid, synthetic);
             syntheticCatalogItem.put(synthetic, MusicLibrary.catalogSong(
@@ -433,18 +504,45 @@ final class UnavailableRepairService {
         }
 
         UnavailableMatcher.PlaylistReplacementPlan plan = UnavailableMatcher.planPlaylistReplacement(currentPids, oldToNewPid);
-        if (!plan.changed) return false;
-
-        List<Object> orderedObjects = new ArrayList<>(plan.newOrderedPids.size());
-        for (Long pid : plan.newOrderedPids) {
-            Object obj = pid < 0L ? syntheticCatalogItem.get(pid) : itemByPid.get(pid);
-            if (obj != null) orderedObjects.add(obj);
+        if (plan.changed) {
+            List<Object> orderedObjects = new ArrayList<>(plan.newOrderedPids.size());
+            for (Long pid : plan.newOrderedPids) {
+                Object obj = syntheticCatalogItem.containsKey(pid) ? syntheticCatalogItem.get(pid) : itemByPid.get(pid);
+                if (obj == null) throw new IOException("Missing playlist item");
+                orderedObjects.add(obj);
+            }
+            music.replacePlaylistTracks(playlistPid, orderedObjects);
+            for (UnavailableModels.Selection sel : plSelections) {
+                long pid = sel.track.persistentId;
+                if (oldToNewPid.containsKey(pid)) {
+                    PartialRepair partial = partialRepairs.get(pid);
+                    partial.catalogId = sel.replacement.catalogId;
+                    partial.writtenPlaylists.add(playlistPid);
+                }
+            }
+            currentItems = music.playlistSongs(playlistPid);
         }
-        music.replacePlaylistTracks(playlistPid, orderedObjects);
-        return true;
+
+        // A missing original alone proves nothing. Recheck even previously saved playlists.
+        Set<Long> presentPids = new LinkedHashSet<>();
+        Set<String> presentIds = new LinkedHashSet<>();
+        for (Object item : currentItems) {
+            presentPids.add((Long) call(item, "getPersistentId"));
+            presentIds.add(extractCatalogId(item));
+        }
+        for (UnavailableModels.Selection sel : plSelections) {
+            long pid = sel.track.persistentId;
+            PartialRepair partial = partialRepairs.get(pid);
+            if (partial.writtenPlaylists.contains(playlistPid)
+                    && partial.catalogId.equals(sel.replacement.catalogId)
+                    && !presentPids.contains(pid) && presentIds.contains(partial.catalogId)) {
+                unverified.get(pid).remove(playlistPid);
+            }
+        }
+        return plan.changed;
     }
 
-    private Map<String, Object> waitForAddedTracks(MusicLibrary music, Set<String> expectedCatalogIds, Progress progress)
+    private Map<String, Object> waitForAddedTracks(LibraryEdits music, Set<String> expectedCatalogIds, Progress progress)
             throws ReflectiveOperationException {
         Map<String, Object> indexed = indexAvailableLibrarySongs(music);
         for (int attempt = 0; attempt < VERIFY_ADD_ATTEMPTS; attempt++) {
@@ -460,7 +558,7 @@ final class UnavailableRepairService {
         return indexed;
     }
 
-    private Map<String, Object> indexAvailableLibrarySongs(MusicLibrary music) throws ReflectiveOperationException {
+    private Map<String, Object> indexAvailableLibrarySongs(LibraryEdits music) throws ReflectiveOperationException {
         Map<String, Object> map = new LinkedHashMap<>();
         for (Object item : music.songs()) {
             checkCancelled();
@@ -507,15 +605,6 @@ final class UnavailableRepairService {
         } catch (ReflectiveOperationException | RuntimeException ignored) {}
         return new RawTrack(pid, cloudId, catalogId, title, artist, album, duration,
                 trackNumber, discNumber, likeState, musicVideo, inLibrary, albumPid, artworkToken);
-    }
-
-    private static void collectIsrcs(Map<String, List<UnavailableModels.ReplacementOption>> map, Set<String> out) {
-        if (map == null) return;
-        for (List<UnavailableModels.ReplacementOption> options : map.values()) {
-            for (UnavailableModels.ReplacementOption option : options) {
-                if (!option.isrc.isEmpty()) out.add(option.isrc);
-            }
-        }
     }
 
     private void checkCancelled() {

@@ -1,6 +1,7 @@
 package app.voidhack.extension.applemusic.unavailable;
 
 import app.voidhack.extension.applemusic.shared.AmpCatalog;
+import app.voidhack.extension.applemusic.shared.CatalogRateLimit;
 import app.voidhack.extension.applemusic.shared.LibraryArtwork;
 import app.voidhack.extension.applemusic.shared.LibraryDaap;
 import app.voidhack.extension.applemusic.shared.LibraryDiagnostics;
@@ -31,12 +32,28 @@ public final class UnavailableCatalog {
     private static final int EQUIVALENTS_BATCH_SIZE = 50;
     private static final int ISRC_BATCH_SIZE = 25;
 
+    interface Request {
+        byte[] get(String operation, String url, CatalogRateLimit limits) throws IOException;
+    }
+
     private final AtomicBoolean cancelled;
-    private final AmpCatalog amp;
+    private final Request request;
+    private AmpCatalog amp;
+    final CatalogRateLimit limits;
 
     UnavailableCatalog(AtomicBoolean cancelled) {
+        this(cancelled, new CatalogRateLimit(cancelled), null);
+    }
+
+    UnavailableCatalog(AtomicBoolean cancelled, CatalogRateLimit limits, Request request) {
+        this.limits = limits;
         this.cancelled = cancelled;
-        this.amp = new AmpCatalog(cancelled);
+        this.request = request;
+    }
+
+    void beginScan() {
+        amp = null;
+        limits.beginScan();
     }
 
     static final class StorefrontInfo {
@@ -50,113 +67,61 @@ public final class UnavailableCatalog {
     }
 
     StorefrontInfo resolveStorefront() throws IOException {
-        return new StorefrontInfo(amp.resolveStorefront());
+        return new StorefrontInfo(AmpCatalog.parseStorefrontResponse(
+                ampGet("storefront", AMP_BASE + "/v1/me/storefront")));
     }
 
     static StorefrontInfo parseStorefrontResponse(JSONObject root, Locale deviceLocale) {
         return new StorefrontInfo(AmpCatalog.parseStorefrontResponse(root, deviceLocale));
     }
 
-    Map<String, List<UnavailableModels.ReplacementOption>> fetchEquivalents(
-            String storefront, String language, Set<String> catalogIds, boolean musicVideo,
-            IntConsumer progress) throws IOException {
-        Map<String, List<UnavailableModels.ReplacementOption>> result = new LinkedHashMap<>();
-        List<String> validIds = new ArrayList<>();
-        for (String id : catalogIds) {
-            if (id != null && id.matches("[1-9][0-9]{0,18}")) validIds.add(id);
-        }
-        if (validIds.isEmpty()) return result;
+    void fetchBatches(String storefront, String language, Set<String> keys, boolean musicVideo,
+                      boolean byIsrc, Map<String, List<UnavailableModels.ReplacementOption>> completed,
+                      IntConsumer progress) throws IOException {
+        List<String> pending = new ArrayList<>(keys);
+        String operation = byIsrc ? "isrc" : "equivalents";
+        int batchSize = byIsrc ? ISRC_BATCH_SIZE : EQUIVALENTS_BATCH_SIZE;
         String resource = musicVideo ? "music-videos" : "songs";
         String langQuery = encodeQueryParam(language);
-        for (int start = 0; start < validIds.size(); start += EQUIVALENTS_BATCH_SIZE) {
+        for (int start = 0; start < pending.size(); start += batchSize) {
             checkCancelled();
-            List<String> batch = validIds.subList(start, Math.min(start + EQUIVALENTS_BATCH_SIZE, validIds.size()));
+            List<String> batch = pending.subList(start, Math.min(start + batchSize, pending.size()));
             String url = AMP_BASE + "/v1/catalog/" + storefront + "/" + resource
-                    + "?filter%5Bequivalents%5D=" + String.join(",", batch)
+                    + "?filter%5B" + operation + "%5D=" + String.join(",", batch)
                     + (langQuery.isEmpty() ? "" : "&l=" + langQuery);
-            byte[] body;
+            Map<String, List<UnavailableModels.ReplacementOption>> parsed;
             try {
-                body = ampGet("equivalents", url);
+                byte[] body = ampGet(operation, url);
+                JSONObject root = new JSONObject(new String(body, StandardCharsets.UTF_8));
+                parsed = byIsrc ? parseIsrcResponse(root, musicVideo) : parseEquivalentsResponse(root, musicVideo);
             } catch (LibraryDaap.Failure failure) {
-                if (failure.kind == LibraryDaap.Kind.HTTP && failure.status == 404) {
-                    if (progress != null) progress.accept(Math.min(start + EQUIVALENTS_BATCH_SIZE, validIds.size()));
-                    continue;
-                }
-                throw failure;
-            }
-            try {
-                Map<String, List<UnavailableModels.ReplacementOption>> parsed = parseEquivalentsResponse(
-                        new JSONObject(new String(body, StandardCharsets.UTF_8)), musicVideo);
-                for (Map.Entry<String, List<UnavailableModels.ReplacementOption>> entry : parsed.entrySet()) {
-                    result.computeIfAbsent(entry.getKey(), k -> new ArrayList<>()).addAll(entry.getValue());
-                }
+                if (failure.kind != LibraryDaap.Kind.HTTP || failure.status != 404) throw failure;
+                parsed = Collections.emptyMap();
             } catch (JSONException exception) {
                 LibraryDaap.Failure failure = new LibraryDaap.Failure(LibraryDaap.Kind.PROTOCOL,
-                        "equivalents:json=" + LibraryDiagnostics.causeName(exception));
+                        operation + ":json=" + LibraryDiagnostics.causeName(exception));
                 failure.initCause(exception);
                 throw failure;
             }
-            if (progress != null) progress.accept(Math.min(start + EQUIVALENTS_BATCH_SIZE, validIds.size()));
+            for (String key : batch) completed.put(key, parsed.getOrDefault(key, Collections.emptyList()));
+            progress.accept(start + batch.size());
         }
-        return result;
-    }
-
-    Map<String, List<UnavailableModels.ReplacementOption>> fetchByIsrc(
-            String storefront, String language, Set<String> isrcs, boolean musicVideo,
-            IntConsumer progress) throws IOException {
-        Map<String, List<UnavailableModels.ReplacementOption>> result = new LinkedHashMap<>();
-        List<String> valid = new ArrayList<>();
-        for (String isrc : isrcs) {
-            if (isrc != null && isrc.matches("[A-Za-z0-9]{8,16}")) valid.add(isrc);
-        }
-        if (valid.isEmpty()) return result;
-        String resource = musicVideo ? "music-videos" : "songs";
-        String langQuery = encodeQueryParam(language);
-        for (int start = 0; start < valid.size(); start += ISRC_BATCH_SIZE) {
-            checkCancelled();
-            List<String> batch = valid.subList(start, Math.min(start + ISRC_BATCH_SIZE, valid.size()));
-            String url = AMP_BASE + "/v1/catalog/" + storefront + "/" + resource
-                    + "?filter%5Bisrc%5D=" + String.join(",", batch)
-                    + (langQuery.isEmpty() ? "" : "&l=" + langQuery);
-            byte[] body;
-            try {
-                body = ampGet("isrc", url);
-            } catch (LibraryDaap.Failure failure) {
-                if (failure.kind == LibraryDaap.Kind.HTTP && failure.status == 404) {
-                    if (progress != null) progress.accept(Math.min(start + ISRC_BATCH_SIZE, valid.size()));
-                    continue;
-                }
-                throw failure;
-            }
-            try {
-                Map<String, List<UnavailableModels.ReplacementOption>> parsed = parseIsrcResponse(
-                        new JSONObject(new String(body, StandardCharsets.UTF_8)), musicVideo);
-                for (Map.Entry<String, List<UnavailableModels.ReplacementOption>> entry : parsed.entrySet()) {
-                    result.computeIfAbsent(entry.getKey(), k -> new ArrayList<>()).addAll(entry.getValue());
-                }
-            } catch (JSONException exception) {
-                LibraryDaap.Failure failure = new LibraryDaap.Failure(LibraryDaap.Kind.PROTOCOL,
-                        "isrc:json=" + LibraryDiagnostics.causeName(exception));
-                failure.initCause(exception);
-                throw failure;
-            }
-            if (progress != null) progress.accept(Math.min(start + ISRC_BATCH_SIZE, valid.size()));
-        }
-        return result;
     }
 
     List<UnavailableModels.ReplacementOption> searchCatalog(
-            String storefront, String language, UnavailableModels.UnavailableTrack track) throws IOException {
+            UnavailableModels.ScanCheckpoint state, UnavailableModels.UnavailableTrack track) throws IOException {
         checkCancelled();
         String title = track.title.trim();
         String artist = track.artist.trim();
         if (title.isEmpty()) return Collections.emptyList();
-        String primaryTerm = artist.isEmpty() ? title : title + " " + artist;
-        List<UnavailableModels.ReplacementOption> results = executeSearch(storefront, language, primaryTerm, track.musicVideo);
-        if (results.isEmpty() && !artist.isEmpty()) {
-            results = executeSearch(storefront, language, title, track.musicVideo);
+        if (!artist.isEmpty() && !state.titleOnlyPendingPids.contains(track.persistentId)) {
+            List<UnavailableModels.ReplacementOption> hits = executeSearch(
+                    state.storefront, state.language, title + " " + artist, track.musicVideo);
+            if (!hits.isEmpty()) return hits;
+            state.titleOnlyPendingPids.add(track.persistentId);
         }
-        return results;
+        checkCancelled();
+        return executeSearch(state.storefront, state.language, title, track.musicVideo);
     }
 
     private List<UnavailableModels.ReplacementOption> executeSearch(
@@ -318,7 +283,9 @@ public final class UnavailableCatalog {
     }
 
     byte[] ampGet(String operation, String url) throws IOException {
-        return amp.ampGet(operation, url);
+        if (request != null) return request.get(operation, url, limits);
+        if (amp == null) amp = new AmpCatalog(cancelled);
+        return amp.ampGet(operation, url, limits);
     }
 
     public static boolean isArtworkAuthority(String packageName, String authority) {

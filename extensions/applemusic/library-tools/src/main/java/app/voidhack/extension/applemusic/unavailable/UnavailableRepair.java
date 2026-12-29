@@ -49,7 +49,7 @@ public final class UnavailableRepair extends Fragment {
     private final Map<Long, String> chosenOptionIds = new HashMap<>();
     private final List<String> events = new ArrayList<>();
 
-    private UnavailableRepairService service;
+    private final UnavailableRepairService service = new UnavailableRepairService(cancelled);
     private UnavailableModels.ScanResult scan;
     private UnavailableRepairPage page;
     private UnavailablePreviewPlayer previewPlayer;
@@ -153,6 +153,8 @@ public final class UnavailableRepair extends Fragment {
                 page.candidates(scan, selected, chosenOptionIds, query, hideUnmatched, previewPlayer,
                         value -> query = value,
                         value -> hideUnmatched = value,
+                        this::resumeScan, this::startScan, diagnosticLog.isEmpty() ? null : this::saveLog,
+                        service.limits()::remainingMs,
                         () -> { stopPreview(); screen = Screen.CONFIRM; render(); });
                 break;
             case CONFIRM:
@@ -166,11 +168,8 @@ public final class UnavailableRepair extends Fragment {
                         value -> removeOriginals = value, this::startRepair);
                 break;
             case RESULT:
-                if (diagnosticLog.isEmpty()) {
-                    page.message(outcome, label("rescan"), this::startScan);
-                } else {
-                    page.message(outcome, label("rescan"), this::startScan, label("save_log"), this::saveLog);
-                }
+                page.result(outcome, this::startScan, scan != null && scan.pendingCount > 0 ? this::resumeScan : null,
+                        diagnosticLog.isEmpty() ? null : this::saveLog);
                 break;
         }
     }
@@ -191,24 +190,43 @@ public final class UnavailableRepair extends Fragment {
         chosenOptionIds.clear();
         query = "";
         hideUnmatched = false;
+        scan = null;
+        runScan(null);
+    }
+
+    private void resumeScan() {
+        if (scan != null && scan.checkpoint != null) runScan(scan.checkpoint);
+    }
+
+    private void runScan(UnavailableModels.ScanCheckpoint checkpoint) {
         diagnosticLog = "";
-        resetTimeline("library");
-        begin(label("progress_library"));
+        resetTimeline(checkpoint == null ? "library" : "resume");
+        begin(label(checkpoint == null ? "progress_library" : "resume"));
         worker.execute(() -> {
-            UnavailableRepairService next = null;
             try {
-                next = new UnavailableRepairService(cancelled);
-                UnavailableRepairService active = next;
-                UnavailableModels.ScanResult result = active.scan((stage, count, total) -> {
-                    currentStage = stage;
-                    currentCompleted = count;
-                    currentTotal = total;
-                    recordProgress(stage, count, total);
-                    setProgress(formatStageProgress(stage, count, total));
-                });
+                UnavailableRepairService.Progress progress = new UnavailableRepairService.Progress() {
+                    @Override public void update(String stage, int count, int total) {
+                        currentStage = stage;
+                        currentCompleted = count;
+                        currentTotal = total;
+                        recordProgress(stage, count, total);
+                        setProgress(formatStageProgress(stage, count, total));
+                    }
+
+                    @Override public void waiting(long seconds) {
+                        String status = formatStageProgress(currentStage, currentCompleted, currentTotal);
+                        setProgress(seconds == 0 ? status : label("progress_limited", seconds, status));
+                    }
+                };
+                UnavailableModels.ScanResult result = checkpoint == null
+                        ? service.scan(progress) : service.resume(checkpoint, progress);
+                if (result.pendingCount > 0 && service.limits().lastLimit() != null) {
+                    String diagnostic = "stage=" + currentStage + " (" + currentCompleted + "/" + currentTotal
+                            + ") pause=" + result.pauseReason + " | " + service.limits().lastLimit().getMessage();
+                    recordDiagnosticSummary("scan", result, diagnostic, null);
+                }
                 deliver(() -> {
                     busy = false;
-                    service = active;
                     scan = result;
                     screen = Screen.LIST;
                     render();
@@ -216,7 +234,7 @@ public final class UnavailableRepair extends Fragment {
             } catch (CancellationException exception) {
                 finishWith(label("scan_stopped"));
             } catch (Exception exception) {
-                finishWith(reportFailure("scan", next, exception));
+                finishWith(reportFailure("scan", exception));
             }
         });
     }
@@ -242,19 +260,24 @@ public final class UnavailableRepair extends Fragment {
             return;
         }
         boolean removeAfter = removeOriginals;
-        diagnosticLog = "";
+        UnavailableModels.ScanResult reviewed = scan;
+        if (reviewed.pendingCount == 0) diagnosticLog = "";
         resetTimeline("adding");
         begin(label("progress_adding", 0, targets.size()));
         worker.execute(() -> {
-            UnavailableRepairService active = service != null ? service : new UnavailableRepairService(cancelled);
             try {
-                UnavailableModels.RepairSummary summary = active.repair(targets, removeAfter, (stage, count, total) -> {
+                UnavailableModels.RepairSummary summary = service.repair(targets, removeAfter, (stage, count, total) -> {
                     currentStage = stage;
                     currentCompleted = count;
                     currentTotal = total;
                     recordProgress(stage, count, total);
                     setProgress(formatStageProgress(stage, count, total));
                 });
+                UnavailableModels.ScanResult remaining = reviewed;
+                if (reviewed.checkpoint != null) {
+                    reviewed.checkpoint.reconcile(summary);
+                    remaining = service.assemble(reviewed.checkpoint, reviewed.pauseReason);
+                }
                 StringBuilder text = new StringBuilder();
                 text.append(label("repair_result_header", summary.repaired));
                 if (summary.reusedFromLibrary > 0) {
@@ -278,13 +301,19 @@ public final class UnavailableRepair extends Fragment {
                 text.append("\n\n").append(label("repair_result_footer"));
                 if (!summary.lastError.isEmpty()) {
                     text.append("\n\nDetails: ").append(summary.lastError);
-                    recordDiagnosticSummary("repair", active, summary.lastError);
+                    recordDiagnosticSummary("repair", reviewed, summary.lastError, null);
                 }
-                finishWith(text.toString());
+                UnavailableModels.ScanResult reconciled = remaining;
+                deliver(() -> {
+                    selected.removeAll(summary.repairedPids);
+                    chosenOptionIds.keySet().removeAll(summary.repairedPids);
+                    scan = reconciled;
+                    showResult(text.toString());
+                });
             } catch (CancellationException exception) {
                 finishWith(label("scan_stopped"));
             } catch (Exception exception) {
-                finishWith(reportFailure("repair", active, exception));
+                finishWith(reportFailure("repair", exception));
             }
         });
     }
@@ -359,12 +388,14 @@ public final class UnavailableRepair extends Fragment {
     }
 
     private void finishWith(String value) {
-        deliver(() -> {
-            busy = false;
-            outcome = value;
-            screen = Screen.RESULT;
-            render();
-        });
+        deliver(() -> showResult(value));
+    }
+
+    private void showResult(String value) {
+        busy = false;
+        outcome = value;
+        screen = Screen.RESULT;
+        render();
     }
 
     private void deliver(Runnable action) {
@@ -394,41 +425,27 @@ public final class UnavailableRepair extends Fragment {
         else events.set(MAX_EVENTS - 1, entry);
     }
 
-    private void recordDiagnosticSummary(String action, UnavailableRepairService currentService, String diagnostic) {
+    private void recordDiagnosticSummary(String action, UnavailableModels.ScanResult result,
+                                         String diagnostic, Throwable error) {
         List<String> snapshot;
         synchronized (this) {
             long elapsed = SystemClock.elapsedRealtime() - operationStartMs;
-            if (events.size() < MAX_EVENTS) events.add("+" + elapsed + "ms WARN " + diagnostic);
-            else events.set(MAX_EVENTS - 1, "+" + elapsed + "ms WARN " + diagnostic);
+            String event = "+" + elapsed + "ms " + (error == null ? "WARN " : "ERROR ") + diagnostic;
+            if (events.size() < MAX_EVENTS) events.add(event);
+            else events.set(MAX_EVENTS - 1, event);
             snapshot = new ArrayList<>(events);
         }
         SimpleDateFormat utc = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.ROOT);
         utc.setTimeZone(TimeZone.getTimeZone("UTC"));
-        int totalSongs = currentService == null ? -1 : currentService.lastLibrarySongs();
-        int unavailable = currentService == null ? -1 : currentService.lastUnavailableSongs();
-        diagnosticLog = LibraryMetadata.formatLogReport(
+        diagnosticLog = UnavailableDiagnostics.formatLogReport(
                 utc.format(new Date()), appVersion(),
                 "Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")",
-                Locale.getDefault().toLanguageTag(), action, totalSongs, unavailable, snapshot, diagnostic, null);
+                Locale.getDefault().toLanguageTag(), action, service, result, snapshot, diagnostic, error);
     }
 
-    private String reportFailure(String action, UnavailableRepairService currentService, Exception exception) {
+    private String reportFailure(String action, Exception exception) {
         String diagnostic = LibraryMetadata.diagnostic(currentStage, currentCompleted, currentTotal, exception);
-        List<String> snapshot;
-        synchronized (this) {
-            long elapsed = SystemClock.elapsedRealtime() - operationStartMs;
-            if (events.size() < MAX_EVENTS) events.add("+" + elapsed + "ms ERROR " + diagnostic);
-            else events.set(MAX_EVENTS - 1, "+" + elapsed + "ms ERROR " + diagnostic);
-            snapshot = new ArrayList<>(events);
-        }
-        SimpleDateFormat utc = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.ROOT);
-        utc.setTimeZone(TimeZone.getTimeZone("UTC"));
-        int totalSongs = currentService == null ? -1 : currentService.lastLibrarySongs();
-        int unavailable = currentService == null ? -1 : currentService.lastUnavailableSongs();
-        diagnosticLog = LibraryMetadata.formatLogReport(
-                utc.format(new Date()), appVersion(),
-                "Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")",
-                Locale.getDefault().toLanguageTag(), action, totalSongs, unavailable, snapshot, diagnostic, exception);
+        recordDiagnosticSummary(action, scan, diagnostic, exception);
         PatchLog.w(TAG, "Unavailable track " + action + " failed: " + diagnostic + "\n" + LibraryMetadata.stackSummary(exception));
         return errorMessage(exception) + "\n\nDetails: " + diagnostic;
     }
