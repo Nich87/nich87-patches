@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-29T13:14:24",
-  "description": "## [1.15.0-dev.14](https://github.com/Nich87/nich87-patches/compare/v1.15.0-dev.13...v1.15.0-dev.14) (2026-12-29)\n\n### 🐛 Bug Fixes\n\n* preserve native blur on minimized buttons and mini-player transitions ([c00761e](https://github.com/Nich87/nich87-patches/commit/c00761e5598a0e252e4d7631a02c784e9d6d60d0)), closes [#87](https://github.com/Nich87/nich87-patches/issues/87)",
-  "download_url": "https://github.com/Nich87/nich87-patches/releases/download/v1.15.0-dev.14/patches-1.15.0-dev.14.mpp",
+  "created_at": "2026-12-29T14:18:21",
+  "description": "## [1.15.0-dev.15](https://github.com/Nich87/nich87-patches/compare/v1.15.0-dev.14...v1.15.0-dev.15) (2026-12-29)\n\n### 🐛 Bug Fixes\n\n* handle duplicate USB DAC configurations and retry native-rate mixer formats ([2f343dc](https://github.com/Nich87/nich87-patches/commit/2f343dc1f30bd23da6fb7d34ab8ec1eb0475a289)), closes [#68](https://github.com/Nich87/nich87-patches/issues/68)",
+  "download_url": "https://github.com/Nich87/nich87-patches/releases/download/v1.15.0-dev.15/patches-1.15.0-dev.15.mpp",
   "signature_download_url": "",
-  "version": "1.15.0-dev.14"
+  "version": "1.15.0-dev.15"
 }

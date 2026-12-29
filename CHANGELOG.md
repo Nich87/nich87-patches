@@ -1,3 +1,9 @@
+## [1.15.0-dev.15](https://github.com/Nich87/nich87-patches/compare/v1.15.0-dev.14...v1.15.0-dev.15) (2026-12-29)
+
+### 🐛 Bug Fixes
+
+* handle duplicate USB DAC configurations and retry native-rate mixer formats ([2f343dc](https://github.com/Nich87/nich87-patches/commit/2f343dc1f30bd23da6fb7d34ab8ec1eb0475a289)), closes [#68](https://github.com/Nich87/nich87-patches/issues/68)
+
 ## [1.15.0-dev.14](https://github.com/Nich87/nich87-patches/compare/v1.15.0-dev.13...v1.15.0-dev.14) (2026-12-29)
 
 ### 🐛 Bug Fixes
