@@ -1,3 +1,9 @@
+## [1.15.1-dev.1](https://github.com/Nich87/nich87-patches/compare/v1.15.0...v1.15.1-dev.1) (2026-12-31)
+
+### 🐛 Bug Fixes
+
+* apply Apple Music Wi-Fi settings to Ethernet connections ([09fb4d0](https://github.com/Nich87/nich87-patches/commit/09fb4d0b99cce6881753dd28a793fb6c7eda0e3a)), closes [#92](https://github.com/Nich87/nich87-patches/issues/92)
+
 ## [1.15.0](https://github.com/Nich87/nich87-patches/compare/v1.14.0...v1.15.0) (2026-12-31)
 
 ### ✨ New Features
