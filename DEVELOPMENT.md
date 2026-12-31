@@ -165,6 +165,27 @@ not independent playback clocks: a per-word `AnimatorSet` cancels its paired
 `TimeAnimator` on completion. The timer has no stable reference to the player
 view, and pausing it alone would leave the owning animation advancing.
 
+### Disable audio ducking
+
+Select the optional **Disable audio ducking** patch to keep local playback at
+the same volume during notifications. The switch under **Settings → Nich87
+Patches → Audio & Playback** starts on. Changes apply to the next request,
+even during playback. Navigation prompts and other apps can make the same
+request. Calls and other interruptions that require a pause still take priority.
+
+Android can lower the volume without notifying Apple Music. The patch sets
+`setWillPauseWhenDucked(true)` on the local controller's audio focus request
+to route ducking to its existing listener. With the switch on, the listener
+ignores only `AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK`. With it off, Apple Music
+lowers the volume to 20% and restores it on focus gain. In both cases the
+controller handles focus changes directly, so Android's usual fade when
+another player takes focus may be absent.
+
+To verify, play a track, post a notification with sound from another app and
+repeat with the switch off. Check both the controller volume and the ducked
+players in `adb shell dumpsys audio`. A transient focus loss should pause and
+resume playback. A permanent loss should pause it without auto-resuming.
+
 ### Audio quality signal path & USB DAC bit-perfect output
 
 Audio quality inspection and USB DAC playback are split into two independently
