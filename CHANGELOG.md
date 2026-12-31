@@ -1,3 +1,9 @@
+## [1.16.0-dev.1](https://github.com/Nich87/nich87-patches/compare/v1.15.1-dev.1...v1.16.0-dev.1) (2026-12-31)
+
+### ✨ New Features
+
+* add an option to disable audio ducking in Apple Music ([f76cebc](https://github.com/Nich87/nich87-patches/commit/f76cebcc26009c1a64dad5d5e300a26632017357)), closes [#91](https://github.com/Nich87/nich87-patches/issues/91)
+
 ## [1.15.1-dev.1](https://github.com/Nich87/nich87-patches/compare/v1.15.0...v1.15.1-dev.1) (2026-12-31)
 
 ### 🐛 Bug Fixes
