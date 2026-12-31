@@ -265,6 +265,21 @@ in Apple Music after patching, OAuth requires a browser that supports Android
 Auth Tab. You can also set the ID when applying the patch to register its
 callback in the APK manifest. [Discord mobile account linking](https://docs.discord.com/developers/discord-social-sdk/development-guides/account-linking-on-mobile)
 
+### Ethernet connectivity
+
+`Fix Ethernet connectivity` is enabled by default. Apple Music uses its Wi-Fi
+settings for lyrics, browsing, streaming quality and downloads when the active
+network passes the app's validation and reports Ethernet without cellular
+transport. The network name, Wi-Fi radio metrics and download diagnostics
+keep the original transport check.
+
+To verify, disable Wi-Fi and mobile data and connect Ethernet. Check that
+uncached lyrics open in Now Playing, library refresh and catalog search work,
+and queued downloads resume. Change the Wi-Fi streaming quality and verify
+that the player follows it over Ethernet. Repeat on Wi-Fi, then check cellular
+with mobile data use disabled in the app. Disconnect all networks and confirm
+that downloaded lyrics remain available.
+
 ### LRCLIB lyrics & Local LRC lyrics
 
 External lyrics providers are split into two independently selectable patches
