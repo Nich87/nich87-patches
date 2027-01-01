@@ -5,6 +5,7 @@ import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLa
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.util.smali.ExternalLabel
 import app.voidhack.patches.applemusic.appearance.MainActivityCreated
+import app.voidhack.patches.applemusic.navigation.miniPlayerTransport
 import app.voidhack.patches.applemusic.shared.appleMusicBytecodePatch
 import app.voidhack.patches.applemusic.shared.appleMusicCompatibility
 import app.voidhack.patches.applemusic.shared.appleMusicNowPlayingExtension
@@ -17,11 +18,11 @@ private const val GESTURES = "Lapp/voidhack/extension/applemusic/gestures/NowPla
 @Suppress("unused")
 val nowPlayingGesturesPatch = appleMusicBytecodePatch(
     name = "Now Playing swipe gestures",
-    description = "Adds left/right swipe to change tracks and upward swipe to open lyrics or playback queue on Now Playing.",
+    description = "Swipe left or right to change tracks on Now Playing, the mini-player, or the track header in Lyrics and Queue. Swipe up on Now Playing to open Lyrics or Queue.",
     default = false,
 ) { finish ->
     category("Now Playing")
-    dependsOn(appleMusicNowPlayingExtension)
+    dependsOn(appleMusicNowPlayingExtension, miniPlayerTransport)
 
     compatibleWith(appleMusicCompatibility)
     dependsOn(playerTouchDispatch)

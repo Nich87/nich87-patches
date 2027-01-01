@@ -19,7 +19,8 @@ public final class GestureSettingsPage extends SettingsPage {
         LinearLayout body = createScrollBody();
         LinearLayout tracks = card();
         body.addView(tracks, cardParams());
-        addSwitchRow(tracks, PatchSettings.label(activity, PatchSettings.SWIPE_TRACKS), null,
+        addSwitchRow(tracks, PatchSettings.label(activity, PatchSettings.SWIPE_TRACKS),
+                PatchSettings.label(activity, "now_playing_swipe_tracks_summary"),
                 preferences.getBoolean(PatchSettings.SWIPE_TRACKS, true),
                 enabled -> preferences.edit().putBoolean(PatchSettings.SWIPE_TRACKS, enabled).apply());
         body.addView(sectionHeader(PatchSettings.label(activity, PatchSettings.SWIPE_UP)));

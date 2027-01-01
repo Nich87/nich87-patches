@@ -15,6 +15,8 @@ import android.widget.TextView;
 import java.util.function.BooleanSupplier;
 
 import static app.voidhack.extension.applemusic.gestures.NowPlayingGestures.find;
+import static app.voidhack.extension.applemusic.gestures.NowPlayingGestures.isMini;
+import static app.voidhack.extension.applemusic.gestures.NowPlayingGestures.isSong;
 import static app.voidhack.extension.applemusic.gestures.NowPlayingGestures.opacity;
 
 final class TrackSwipeMotion extends AnimatorListenerAdapter implements ViewTreeObserver.OnPreDrawListener, Runnable {
@@ -41,13 +43,17 @@ final class TrackSwipeMotion extends AnimatorListenerAdapter implements ViewTree
         this.policy = policy;
         this.finished = finished;
         width = page.getWidth();
-        title = (TextView) find(page, "title");
-        card = find(page, "fullplayerSongImage");
+        boolean song = isSong(page);
+        title = (TextView) find(page, song ? "title" : "mini_player_title");
+        card = song ? find(page, "fullplayerSongImage") : null;
         video = find(card, "video_surface");
         fullscreen = find(card, "enter_full_screen");
-        motion = find(find(page.getRootView(), "player_root"), "motion_switcher");
+        motion = song ? find(find(page.getRootView(), "player_root"), "motion_switcher") : null;
         image = (ImageView) find(card, "artwork_image");
-        targets = new View[]{title, find(page, "subtitle"), showCover() ? find(page, "artwork_container") : null};
+        // Compact artwork can host live video. Move only the track text, leaving controls in place.
+        targets = song
+                ? new View[]{title, find(page, "subtitle"), showCover() ? find(page, "artwork_container") : null}
+                : new View[]{find(page, isMini(page) ? "miniplayer_text_container" : "text_metadata_container"), null, null};
         for (int i = 0; i < targets.length; i++) {
             if (targets[i] == null) continue;
             origins[i] = targets[i].getTranslationX();
