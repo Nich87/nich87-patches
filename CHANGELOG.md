@@ -1,3 +1,9 @@
+## [1.16.0-dev.3](https://github.com/Nich87/nich87-patches/compare/v1.16.0-dev.2...v1.16.0-dev.3) (2027-01-01)
+
+### 🐛 Bug Fixes
+
+* align immersive artwork with stacked controls in landscape ([f36d24f](https://github.com/Nich87/nich87-patches/commit/f36d24f45a8d9d3b8c423ea3f68f245ee50caec5)), closes [#93](https://github.com/Nich87/nich87-patches/issues/93)
+
 ## [1.16.0-dev.2](https://github.com/Nich87/nich87-patches/compare/v1.16.0-dev.1...v1.16.0-dev.2) (2027-01-01)
 
 ### ✨ New Features

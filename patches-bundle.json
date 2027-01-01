@@ -1,7 +1,7 @@
 {
-  "created_at": "2027-01-01T10:06:24",
-  "description": "## [1.16.0-dev.2](https://github.com/Nich87/nich87-patches/compare/v1.16.0-dev.1...v1.16.0-dev.2) (2027-01-01)\n\n### ✨ New Features\n\n* extend Now Playing swipes to the mini-player and Lyrics and Queue headers ([42dedb0](https://github.com/Nich87/nich87-patches/commit/42dedb084cbe8c2ebaf16445812b7b92b91da218))",
-  "download_url": "https://github.com/Nich87/nich87-patches/releases/download/v1.16.0-dev.2/patches-1.16.0-dev.2.mpp",
+  "created_at": "2027-01-01T10:58:48",
+  "description": "## [1.16.0-dev.3](https://github.com/Nich87/nich87-patches/compare/v1.16.0-dev.2...v1.16.0-dev.3) (2027-01-01)\n\n### 🐛 Bug Fixes\n\n* align immersive artwork with stacked controls in landscape ([f36d24f](https://github.com/Nich87/nich87-patches/commit/f36d24f45a8d9d3b8c423ea3f68f245ee50caec5)), closes [#93](https://github.com/Nich87/nich87-patches/issues/93)",
+  "download_url": "https://github.com/Nich87/nich87-patches/releases/download/v1.16.0-dev.3/patches-1.16.0-dev.3.mpp",
   "signature_download_url": "",
-  "version": "1.16.0-dev.2"
+  "version": "1.16.0-dev.3"
 }
