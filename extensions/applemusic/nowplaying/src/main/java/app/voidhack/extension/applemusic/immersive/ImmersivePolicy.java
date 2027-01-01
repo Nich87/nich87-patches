@@ -169,18 +169,21 @@ final class ImmersivePolicy {
         return active && playing && !touching && !reactionOpen && !phoneLandscape && timeout > 0;
     }
 
-    // All inputs are physical X coordinates in the player root. NaN denotes an unmeasured edge.
+    // A wide window can still stack artwork above the controls. Only use a guideline
+    // after the measured edges confirm separate columns. Zero means a single column.
     static float splitFraction(float width, float divider, float artworkEnd, float contentStart, boolean rtl) {
+        if (width <= 0 || !(rtl ? artworkEnd >= contentStart : artworkEnd <= contentStart)) return 0f;
         if (insideColumns(divider, width)) return divider / width;
-        if (rtl ? artworkEnd >= contentStart : artworkEnd <= contentStart) {
-            float middle = (artworkEnd + contentStart) / 2;
-            if (insideColumns(middle, width)) return middle / width;
-        }
-        return .5f;
+        float middle = (artworkEnd + contentStart) / 2;
+        return insideColumns(middle, width) ? middle / width : .5f;
     }
 
-    static boolean insideColumns(float x, float width) {
-        return width > 0 && x >= .25f * width && x <= .75f * width;
+    private static boolean insideColumns(float x, float width) {
+        return x >= .25f * width && x <= .75f * width;
+    }
+
+    static float coverLeft(float width, float side, float centerFraction) {
+        return Math.max(0f, Math.min(width - side, width * centerFraction - side / 2));
     }
 
     static final class SplitGeometry {

@@ -35,7 +35,7 @@ final class ImmersiveArtworkView extends View {
     };
     private Future<?> job;
     private boolean crop, split, rtl, hidden;
-    private float splitFraction = .5f;
+    private float anchorFraction = .5f;
     private ImmersivePolicy.SplitGeometry geometry;
     private long changed;
     private float quiet, fromQuiet, titleProgress;
@@ -50,6 +50,10 @@ final class ImmersiveArtworkView extends View {
     }
 
     boolean ready() { return state.ready(); }
+
+    boolean containsCover(float x, float y) {
+        return (crop ? bounds : hero).contains(x, y);
+    }
 
     void source(Bitmap bitmap) {
         if (bitmap != null && bitmap.isRecycled()) bitmap = null;
@@ -127,11 +131,11 @@ final class ImmersiveArtworkView extends View {
     }
 
     void style(boolean newCrop, boolean newSplit, boolean newRtl, float newFraction) {
-        if (crop == newCrop && split == newSplit && rtl == newRtl && splitFraction == newFraction) return;
+        if (crop == newCrop && split == newSplit && rtl == newRtl && anchorFraction == newFraction) return;
         crop = newCrop;
         split = newSplit;
         rtl = newRtl;
-        splitFraction = newFraction;
+        anchorFraction = newFraction;
         rebuild();
     }
 
@@ -160,11 +164,11 @@ final class ImmersiveArtworkView extends View {
         if (w <= 0 || h <= 0) return;
         bounds.set(0, 0, w, h);
         if (split) {
-            geometry = new ImmersivePolicy.SplitGeometry(w, h, splitFraction, rtl);
+            geometry = new ImmersivePolicy.SplitGeometry(w, h, anchorFraction, rtl);
             hero.set(geometry.left, 0, geometry.right, h);
         } else {
             float side = Math.min(w, h);
-            float left = (w - side) / 2;
+            float left = ImmersivePolicy.coverLeft(w, side, anchorFraction);
             hero.set(left, 0, left + side, side);
         }
         if (current != null) current.layout();
@@ -249,7 +253,7 @@ final class ImmersiveArtworkView extends View {
             int layer = alpha < 255 ? c.saveLayerAlpha(bounds, alpha) : c.save();
             int artworkLayer = c.save();
             float zoom = split ? 1 : 1 + .035f * quiet;
-            c.scale(zoom, zoom, bounds.centerX(), bounds.centerY());
+            c.scale(zoom, zoom, crop ? bounds.centerX() : hero.centerX(), bounds.centerY());
             coverPaint.setShader(null);
             if (!crop) c.drawBitmap(data.atmosphere, null, bounds, coverPaint);
             coverPaint.setShader(cover);
