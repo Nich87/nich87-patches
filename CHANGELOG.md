@@ -1,3 +1,9 @@
+## [1.16.0-dev.2](https://github.com/Nich87/nich87-patches/compare/v1.16.0-dev.1...v1.16.0-dev.2) (2027-01-01)
+
+### ✨ New Features
+
+* extend Now Playing swipes to the mini-player and Lyrics and Queue headers ([42dedb0](https://github.com/Nich87/nich87-patches/commit/42dedb084cbe8c2ebaf16445812b7b92b91da218))
+
 ## [1.16.0-dev.1](https://github.com/Nich87/nich87-patches/compare/v1.15.1-dev.1...v1.16.0-dev.1) (2026-12-31)
 
 ### ✨ New Features

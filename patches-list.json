@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "1.16.0-dev.1",
+  "version": "1.16.0-dev.2",
   "patches": [
     {
       "name": "Add a song to multiple playlists",
@@ -3068,7 +3068,7 @@
     },
     {
       "name": "Now Playing swipe gestures",
-      "description": "Adds left/right swipe to change tracks and upward swipe to open lyrics or playback queue on Now Playing.",
+      "description": "Swipe left or right to change tracks on Now Playing, the mini-player, or the track header in Lyrics and Queue. Swipe up on Now Playing to open Lyrics or Queue.",
       "default": false,
       "category": "Now Playing",
       "compatiblePackages": [

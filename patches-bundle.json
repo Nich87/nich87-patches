@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-31T11:50:11",
-  "description": "## [1.16.0-dev.1](https://github.com/Nich87/nich87-patches/compare/v1.15.1-dev.1...v1.16.0-dev.1) (2026-12-31)\n\n### ✨ New Features\n\n* add an option to disable audio ducking in Apple Music ([f76cebc](https://github.com/Nich87/nich87-patches/commit/f76cebcc26009c1a64dad5d5e300a26632017357)), closes [#91](https://github.com/Nich87/nich87-patches/issues/91)",
-  "download_url": "https://github.com/Nich87/nich87-patches/releases/download/v1.16.0-dev.1/patches-1.16.0-dev.1.mpp",
+  "created_at": "2027-01-01T10:06:24",
+  "description": "## [1.16.0-dev.2](https://github.com/Nich87/nich87-patches/compare/v1.16.0-dev.1...v1.16.0-dev.2) (2027-01-01)\n\n### ✨ New Features\n\n* extend Now Playing swipes to the mini-player and Lyrics and Queue headers ([42dedb0](https://github.com/Nich87/nich87-patches/commit/42dedb084cbe8c2ebaf16445812b7b92b91da218))",
+  "download_url": "https://github.com/Nich87/nich87-patches/releases/download/v1.16.0-dev.2/patches-1.16.0-dev.2.mpp",
   "signature_download_url": "",
-  "version": "1.16.0-dev.1"
+  "version": "1.16.0-dev.2"
 }
