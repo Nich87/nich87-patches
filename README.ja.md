@@ -93,7 +93,7 @@ https://github.com/user-attachments/assets/85db8424-fd96-4523-a3c8-d5f4a4a7e504
 | **Mini-player previous button**<br>ミニプレイヤーに「前の曲」ボタンを追加 | スマートフォンのミニプレイヤーで、再生・一時停止ボタンの左に Apple Music 標準の「前の曲」ボタンを追加します。 |  |
 | **Minimize bottom bar on scroll**<br>スクロール時に下部バーを縮小 | スマートフォンで下にスクロールすると、ミニプレイヤーと下部タブが 1 行にまとまります。左のボタンは、現在のタブに合わせて切り替えるか、指定したタブを開くように設定できます。 |  |
 | **Music recommendations**<br>おすすめの曲 | 再生履歴、好きなジャンル、関連アーティストをもとに Apple Music の曲を紹介する「おすすめ」をライブラリに追加します。 |  |
-| **Now Playing swipe gestures**<br>「再生中」画面でのスワイプ操作 | 「再生中」で左右にスワイプして曲を切り替えたり、上にスワイプして歌詞や再生キューを開いたりできます。 |  |
+| **Now Playing swipe gestures**<br>「再生中」画面でのスワイプ操作 | 「再生中」、ミニプレイヤー、歌詞や再生キューの上部にある曲情報を左右にスワイプして曲を切り替えられます。「再生中」では上にスワイプして歌詞や再生キューを開けます。 |  |
 | **On-device pronunciation guides**<br>端末上で発音ガイドを生成 | Kuromoji のオフライン日本語辞書と Android ICU を使い、Apple Music の歌詞、自作の歌詞、外部の歌詞に発音ガイドを付けます。単語単位で同期するカラオケ歌詞と非同期歌詞にも対応します。 |  |
 | **On-device vocal separation**<br>端末上でボーカルを分離 | 歌詞画面にボーカルと伴奏のバランスを調整するスライダーを追加します。モデルを一度ダウンロードすると、ステレオと Dolby Atmos の PCM 音声で使えます。 |  |
 | **Playback history**<br>再生履歴 | Apple Music で最近聴いた曲を一覧から選んで再生できる「再生履歴」をライブラリに追加します。 |  |

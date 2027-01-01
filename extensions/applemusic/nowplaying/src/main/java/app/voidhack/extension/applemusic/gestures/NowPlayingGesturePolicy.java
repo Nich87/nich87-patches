@@ -92,8 +92,8 @@ final class NowPlayingGesturePolicy {
         if (time - startTime >= longPressTimeout) disarmed = true;
         if (!pending()) return false;
         float dx = x - startX, dy = y - startY;
-        // Yield early to sheet collapse, but tolerate downward drift in a horizontal swipe.
-        if (dy > slop && Math.abs(dx) < 1.5f * dy) {
+        // Yield early to native sheet drags, including upward expansion from the mini-player.
+        if ((dy > slop || (upward == Action.NONE && dy < -slop)) && Math.abs(dx) < 1.5f * Math.abs(dy)) {
             disarmed = true;
             return false;
         }

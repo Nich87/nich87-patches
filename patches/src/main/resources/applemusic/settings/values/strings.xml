@@ -6,6 +6,7 @@
     <string name="voidhack_settings_glass">Liquid Glass</string>
     <string name="voidhack_settings_now_playing_gestures">Now Playing swipe gestures</string>
     <string name="voidhack_settings_now_playing_swipe_tracks">Swipe left/right to change tracks</string>
+    <string name="voidhack_settings_now_playing_swipe_tracks_summary">Works on Now Playing, the mini-player, and the track header in Lyrics and Queue.</string>
     <string name="voidhack_settings_now_playing_swipe_up">Swipe up</string>
     <string name="voidhack_settings_queue">Queue</string>
     <string name="voidhack_settings_off">Off</string>
