@@ -36,11 +36,14 @@ public final class PatchSettings {
     public static boolean navigation() { return false; }
     public static boolean minimizeBottomBar() { return false; }
     public static boolean immersive() { return false; }
+    public static boolean tabletSplit() { return false; }
     public static boolean nowPlayingGestures() { return false; }
+    public static boolean queueControls() { return false; }
     public static boolean tempoKey() { return false; }
     public static boolean lyrics() { return false; }
     public static boolean binaural() { return false; }
     public static boolean sing() { return false; }
+    public static boolean disableAudioDucking() { return false; }
     public static boolean backgroundPlayback() { return false; }
     public static boolean libraryTools() { return false; }
     public static boolean metadataRepair() { return false; }
@@ -117,7 +120,9 @@ public final class PatchSettings {
             });
             addContributor("now_playing",activity,section -> {
                 if(immersive()) contribute(section,"app.voidhack.extension.applemusic.immersive.ImmersiveSettings");
+                if(tabletSplit()) contribute(section,"app.voidhack.extension.applemusic.tablet.SplitVolume");
                 if(nowPlayingGestures()) contribute(section,"app.voidhack.extension.applemusic.gestures.NowPlayingGestures");
+                if(queueControls()) contribute(section,"app.voidhack.extension.applemusic.queue.QueueControls");
                 if(tempoKey()) contribute(section,"app.voidhack.extension.applemusic.analysis.TempoKeyController");
             });
             if (lyricsTitle != null) {
@@ -132,6 +137,7 @@ public final class PatchSettings {
             addContributor("audio",activity,section -> {
                 if(binaural()) contribute(section,"app.voidhack.extension.applemusic.quality.BinauralSettings");
                 if(sing()) contribute(section,"app.voidhack.extension.applemusic.sing.SingSettings");
+                if(disableAudioDucking()) contribute(section,"app.voidhack.extension.applemusic.playback.AudioDucking");
                 if(backgroundPlayback()) contribute(section,"app.voidhack.extension.applemusic.playback.BackgroundPlayback");
             });
             addContributor("library",activity,section -> {

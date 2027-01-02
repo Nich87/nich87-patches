@@ -32,10 +32,12 @@ public final class NowPlayingGestures implements View.OnAttachStateChangeListene
             "lyrics_main_content", "queue_main_content", "vocal_ctrl", "vocal_ctrl_drag_limits",
             "voidhack_sing_slot", "voidhack_translations_button", "enter_full_screen"
     };
+    private static final String[] MINI_BUTTONS = {"buttons_container", "overflow_button", "lyrics_button", "queue_button"};
+    private static final String[] HEADER_BUTTONS = {"list_favorite_icon", "list_left_icon"};
     private static final HashMap<String, Integer> ids = new HashMap<>();
     private static final WeakHashMap<Activity, NowPlayingGestures> active = new WeakHashMap<>();
 
-    private final WeakReference<View> song;
+    private final WeakReference<View> surface;
     private final WeakReference<Activity> owner;
     private final NowPlayingGesturePolicy policy;
     private TrackSwipeMotion motion;
@@ -48,7 +50,7 @@ public final class NowPlayingGestures implements View.OnAttachStateChangeListene
 
     private NowPlayingGestures(Activity activity, View page, MotionEvent event, SharedPreferences prefs, boolean allowUp) {
         owner = new WeakReference<>(activity);
-        song = new WeakReference<>(page);
+        surface = new WeakReference<>(page);
         page.addOnAttachStateChangeListener(this);
         policy = new NowPlayingGesturePolicy(ViewConfiguration.get(page.getContext()).getScaledTouchSlop(),
                 page.getResources().getDisplayMetrics().density, ViewConfiguration.getLongPressTimeout());
@@ -64,14 +66,14 @@ public final class NowPlayingGestures implements View.OnAttachStateChangeListene
 
     public static void cancelForChrome(Activity activity, View page) {
         NowPlayingGestures current = active.get(activity);
-        if (current == null || current.song.get() != page) return;
+        if (current == null || current.surface.get() != page) return;
         current.policy.cancel();
         if (current.motion != null) current.motion.stop(false);
     }
 
     private void finish(Activity activity, boolean commit) {
         if (!active.remove(activity, this)) return;
-        View page = song.get();
+        View page = surface.get();
         if (page != null) page.removeOnAttachStateChangeListener(this);
         if (motion != null) motion.stop(commit);
     }
@@ -119,7 +121,7 @@ public final class NowPlayingGestures implements View.OnAttachStateChangeListene
         // Keep the gesture registered until the reentrant CANCEL has reached the native target.
         if (!wasClaimed && policy.claimed()) {
             current.cancelNativeTouch(activity, event);
-            View page = current.song.get();
+            View page = current.surface.get();
             if (active.get(activity) != current || page == null || !page.isAttachedToWindow()) return true;
             if (policy.trackDirection() != 0 && ValueAnimator.areAnimatorsEnabled()
                     && !ImmersivePlayerController.ownsChrome(page)) {
@@ -178,47 +180,87 @@ public final class NowPlayingGestures implements View.OnAttachStateChangeListene
         return view.getAlpha() * (Build.VERSION.SDK_INT >= 29 ? view.getTransitionAlpha() : 1f);
     }
 
-    private static View activeSong(Activity activity) {
+    static boolean isMini(View view) {
+        return view.getId() == id(view, "mini_player_content");
+    }
+
+    static boolean isSong(View view) {
+        return view.getId() == id(view, "player_container");
+    }
+
+    private static boolean settled(View view) {
+        return view != null && view.isShown() && opacity(view) >= .99f;
+    }
+
+    // Apple's full-screen network error covers the player without changing isShown() or sheet state.
+    private static boolean coveredByNetworkError(View decor) {
+        if (!(find(decor, "main_container") instanceof ViewGroup main)) return false;
+        for (int i = main.getChildCount() - 1; i >= 0; i--) {
+            View child = main.getChildAt(i);
+            if ("NETWORK_ERROR_TAG".equals(child.getTag()) && child.isShown() && opacity(child) > .01f) return true;
+        }
+        return false;
+    }
+
+    // Keep the exact view identity so a sheet drag or page change cancels a pending skip.
+    private static View activeSurface(Activity activity) {
         if (!activity.hasWindowFocus() || activity.isFinishing() || activity.isDestroyed()) return null;
-        View sheet = find(activity.getWindow().peekDecorView(), "player_sheet_container");
-        if (sheet == null || !sheet.isShown() || sheetState(sheet) != 3) return null;
+        View decor = activity.getWindow().peekDecorView();
+        View sheet = find(decor, "player_sheet_container");
+        if (!settled(sheet) || coveredByNetworkError(decor)) return null;
+        if (sheet.getParent() instanceof View parent && !settled(parent)) return null;
         AccessibilityManager accessibility = activity.getSystemService(AccessibilityManager.class);
         if (accessibility != null && accessibility.isTouchExplorationEnabled()) return null;
         View root = find(sheet, "player_root");
+        if (!settled(root)) return null;
+        int state = sheetState(sheet);
+        if (state == 4) { // Collapsed. The outer mini_player touch panel fills the sheet.
+            View mini = find(root, "mini_player");
+            View content = find(mini, "mini_player_content");
+            return settled(mini) && settled(content) ? content : null;
+        }
+        if (state != 3) return null;
         View host = find(root, "player_fragments_host");
         if (!(host instanceof ViewGroup pages) || !host.isShown() || opacity(root) * opacity(host) < .99f) return null;
 
         // The host also contains a divider. During crossfades neither page should own a swipe.
-        View song = null;
+        View page = null;
         for (int i = 0; i < pages.getChildCount(); i++) {
-            View page = pages.getChildAt(i);
-            if (!(page instanceof ViewGroup) || !page.isShown() || opacity(page) <= .01f) continue;
-            if (song != null || opacity(page) < .99f || page.getId() != id(page, "player_container")) return null;
-            song = page;
+            View child = pages.getChildAt(i);
+            if (!(child instanceof ViewGroup) || !child.isShown() || opacity(child) <= .01f) continue;
+            if (page != null || opacity(child) < .99f) return null;
+            page = child;
         }
-        return song;
+        if (page == null || isSong(page)) return page;
+        View header = find(page, "current_player_item");
+        if (!settled(header) || header.getParent() != page) return null;
+        return find(header, "lyrics_thumbnail_container") != null || find(header, "queue_thumbnail_container") != null
+                ? header : null;
     }
 
-    private static View visibleControls(View page) {
-        View controls = find(page, "player_controls");
+    private static View controls(View surface) {
+        if (isMini(surface)) return surface;
+        // Lyrics can fade its controls while the track header is still visible.
+        if (!isSong(surface)) return find((View) surface.getParent(), "player_controls");
+        View controls = find(surface, "player_controls");
         if (controls == null || !controls.isShown() || opacity(controls) <= .01f
-                || ImmersivePlayerController.ownsChrome(page)) return null;
+                || ImmersivePlayerController.ownsChrome(surface)) return null;
         return controls;
     }
 
     private View button(Activity activity, Action target) {
-        View page = song.get();
-        if (page == null || page != activeSong(activity)) return null;
-        View controls = visibleControls(page);
+        View page = surface.get();
+        if (page == null || page != activeSurface(activity)) return null;
+        View controls = controls(page);
         if (controls == null) return null;
         String name, description = null;
         switch (target) {
             case NEXT:
-                name = "next_fast_forward";
+                name = isMini(page) ? "mini_player_next_btn" : "next_fast_forward";
                 description = "upnext_button_next_track";
                 break;
             case PREVIOUS:
-                name = "previous_rewind";
+                name = isMini(page) ? "mini_player_back_btn" : "previous_rewind";
                 description = "upnext_button_previous_track";
                 break;
             case LYRICS: name = "player_lyrics"; break;
@@ -226,7 +268,9 @@ public final class NowPlayingGestures implements View.OnAttachStateChangeListene
             default: return null;
         }
         View button = find(controls, name);
-        if (button == null || !button.isShown() || !button.isEnabled() || !button.isClickable()) return null;
+        // The phone mini-player binds a hidden Previous button. The compact bar can hide both.
+        if (button == null || !button.isEnabled() || !button.isClickable() || !button.hasOnClickListeners()) return null;
+        if (isSong(page) && !button.isShown()) return null;
         if (description != null) {
             // The same views can be rebound to 30-second jumps.
             int label = button.getResources().getIdentifier(description, "string", activity.getPackageName());
@@ -238,9 +282,9 @@ public final class NowPlayingGestures implements View.OnAttachStateChangeListene
     }
 
     private static NowPlayingGestures start(Activity activity, MotionEvent event) {
-        View page = activeSong(activity);
+        View page = activeSurface(activity);
         if (page == null) return null;
-        View controls = visibleControls(page);
+        View controls = controls(page);
         if (controls == null) return null;
         float x = event.getX(), y = event.getY();
         View decor = page.getRootView();
@@ -261,10 +305,24 @@ public final class NowPlayingGestures implements View.OnAttachStateChangeListene
         }
         Rect hit = new Rect();
         if (!page.getGlobalVisibleRect(hit) || !hit.contains((int) x, (int) y)) return null;
-        int centerY = hit.centerY();
-        if (excluded(page, (int) x, (int) y, hit) || !controls.getGlobalVisibleRect(hit)) return null;
-        boolean allowUp = NowPlayingGesturePolicy.inUpwardZone(y, centerY, hit.contains((int) x, (int) y));
+        boolean allowUp = false;
+        if (isSong(page)) {
+            int centerY = hit.centerY();
+            if (excluded(page, (int) x, (int) y, hit) || !controls.getGlobalVisibleRect(hit)) return null;
+            allowUp = NowPlayingGesturePolicy.inUpwardZone(y, centerY, hit.contains((int) x, (int) y));
+        } else if (overButton(page, (int) x, (int) y, hit)) {
+            return null;
+        }
         return new NowPlayingGestures(activity, page, event, PatchSettings.appearancePreferences(activity), allowUp);
+    }
+
+    private static boolean overButton(View surface, int x, int y, Rect hit) {
+        String[] names = isMini(surface) ? MINI_BUTTONS : HEADER_BUTTONS;
+        for (String name : names) {
+            View button = find(surface, name);
+            if (button != null && button.isShown() && button.getGlobalVisibleRect(hit) && hit.contains(x, y)) return true;
+        }
+        return false;
     }
 
     private static boolean excluded(View view, int x, int y, Rect hit) {

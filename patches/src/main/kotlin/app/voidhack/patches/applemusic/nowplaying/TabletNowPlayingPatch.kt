@@ -1,13 +1,16 @@
 package app.voidhack.patches.applemusic.nowplaying
 
+import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
+import app.morphe.patcher.methodCall
 import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patcher.patch.resourcePatch
+import app.morphe.patcher.patch.stringOption
 import app.morphe.patcher.util.proxy.mutableTypes.MutableClass
 import app.morphe.patcher.util.smali.ExternalLabel
 import app.voidhack.patches.applemusic.appearance.MusicContentViewCreated
@@ -18,6 +21,7 @@ import app.voidhack.patches.applemusic.shared.appleMusicBytecodePatch
 import app.voidhack.patches.applemusic.shared.appleMusicCompatibility
 import app.voidhack.patches.applemusic.shared.appleMusicLyricsExtension
 import app.voidhack.patches.applemusic.shared.appleMusicTabletExtension
+import app.voidhack.patches.applemusic.shared.enableSettingsEntry
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
@@ -36,8 +40,13 @@ private const val TABLET_CONTROLS = "app.voidhack.extension.applemusic.tablet.Sp
 private const val SPLIT_LAYOUT = "layout-sw600dp-w720dp-land"
 private const val SPLIT_DIMEN = "@dimen/voidhack_split_"
 private const val ACTION_SIZE = "${SPLIT_DIMEN}action_button_size"
+private const val ACTION_PADDING = "${SPLIT_DIMEN}action_button_padding"
+private const val ACTION_GAP = 22
+private const val ACTION_END = 24
 private const val EDGE_PADDING = "${SPLIT_DIMEN}edge_action_padding"
 private const val ROW_MARGIN = "${SPLIT_DIMEN}controls_bottom_margin"
+private const val CONTENT = "@id/voidhack_split_content"
+private const val VOLUME = "@id/voidhack_split_volume"
 private const val NATIVE_LYRIC_TEXT = "com.apple.android.music.common.views.CustomTextView"
 private const val TABLET_LYRIC_TEXT = "app.voidhack.extension.applemusic.tablet.TabletLyricTextView"
 private const val PHONE_LAYOUT = "layout-land"
@@ -141,11 +150,18 @@ private fun Element.addSingSlot(
     appendChild(slot)
 }
 
-private fun Element.trackHeader(compact: Boolean) {
+private enum class SplitLayout { COMPACT, CLASSIC, IPADOS }
+
+private fun Element.trackHeader(layout: SplitLayout) {
+    val compact = layout == SplitLayout.COMPACT
     val (cover, details) = children().partition { it.id().endsWith("_thumbnail_container") }
     val card = cover.single()
     android("orientation", "vertical")
-    val gutter = if (compact) "16dp" else "52dp"
+    val gutter = when (layout) {
+        SplitLayout.COMPACT -> "16dp"
+        SplitLayout.CLASSIC -> "52dp"
+        SplitLayout.IPADOS -> "38dp"
+    }
     android("paddingStart", gutter)
     android("paddingEnd", gutter)
     val artwork = ownerDocument.createElement("app.voidhack.extension.applemusic.tablet.SplitArtwork")
@@ -162,20 +178,39 @@ private fun Element.trackHeader(compact: Boolean) {
     row.height("wrap_content")
     row.android("gravity", "center_vertical")
     row.android("paddingTop", if (compact) "2dp" else "16dp")
+    if (layout == SplitLayout.IPADOS) {
+        card.setAttribute("app:cardCornerRadius", "@dimen/corner_radius_l")
+        row.android("layout_gravity", "center_horizontal")
+        row.android("id", "@+id/voidhack_split_metadata")
+        details.single { it.id() == "text_metadata_container" }.apply {
+            android("paddingStart", "0dp")
+            for (label in children().filter { it.id() == "mini_player_title" || it.id() == "mini_player_subtitle" }) {
+                label.android("textSize", "${SPLIT_DIMEN}metadata_text_size")
+            }
+        }
+        details.single { it.id() == "list_favorite_icon" }.apply {
+            android("minWidth", "48dp")
+            android("paddingEnd", "4dp")
+        }
+        details.single { it.id() == "list_left_icon" }.apply {
+            android("minWidth", "48dp")
+            android("paddingStart", "20dp")
+            android("paddingEnd", "0dp")
+        }
+    }
     appendChild(row)
     details.forEach { row.appendChild(it) }
 }
 
-private fun Element.splitSheet(lyrics: Boolean, compact: Boolean) {
+private fun Element.splitSheet(lyrics: Boolean, layout: SplitLayout) {
+    val compact = layout == SplitLayout.COMPACT
+    val ipad = layout == SplitLayout.IPADOS
     val actionSize = if (compact) "48dp" else ACTION_SIZE
     val actionPadding = if (compact) "6dp" else EDGE_PADDING
     val actionMargin = if (compact) "4dp" else ROW_MARGIN
     val translationScale = if (compact) "centerInside" else "fitCenter"
-    val header = children().single { it.id() == "current_player_item" }
     val rootMarginTop = getAttribute("android:layout_marginTop")
-    if (!compact && rootMarginTop.isNotEmpty()) {
-        header.android("layout_marginTop", rootMarginTop)
-    }
+    if (ipad) ownerDocument.renameNode(this, null, "app.voidhack.extension.applemusic.tablet.SplitSheet")
     removeAttribute("android:layout_marginTop")
     if (lyrics) {
         val footer = ownerDocument.createElement("FrameLayout")
@@ -184,6 +219,7 @@ private fun Element.splitSheet(lyrics: Boolean, compact: Boolean) {
         footer.height("wrap_content")
         footer.constraint("Bottom_toBottomOf", "parent")
         footer.android("layout_marginBottom", if (compact) "4dp" else "12dp")
+        if (ipad) footer.android("layout_marginEnd", "${SPLIT_DIMEN}footer_actions_width")
         footer.android("elevation", "4dp")
         appendChild(footer)
     }
@@ -196,10 +232,12 @@ private fun Element.splitSheet(lyrics: Boolean, compact: Boolean) {
                 view.height("0dp")
                 view.constraint("Bottom_toTopOf", "@id/controls")
                 view.android("layout_marginBottom", "0dp")
-                if (compact) {
-                    view.android("layout_marginTop", "2dp")
+                when {
+                    compact -> view.android("layout_marginTop", "2dp")
+                    ipad -> view.android("layout_marginTop", "@dimen/current_player_margin_top")
+                    rootMarginTop.isNotEmpty() -> view.android("layout_marginTop", rootMarginTop)
                 }
-                if (view.tagName != "include") view.trackHeader(compact)
+                if (view.tagName != "include") view.trackHeader(layout)
             }
             "controls" -> {
                 ownerDocument.renameNode(view, null, TABLET_CONTROLS)
@@ -207,7 +245,12 @@ private fun Element.splitSheet(lyrics: Boolean, compact: Boolean) {
                 view.children().single().setAttribute("layout", controlsLayout)
                 view.width("0dp")
                 view.constraint("Start_toStartOf", "parent")
-                view.constraint("End_toStartOf", DIVIDER)
+                if (ipad) {
+                    view.constraint("End_toEndOf", "parent")
+                    view.constraint("Height_min", "228dp")
+                } else {
+                    view.constraint("End_toStartOf", DIVIDER)
+                }
                 if (compact) {
                     view.height("wrap_content")
                     view.removeAttribute("app:layout_constraintHeight_default")
@@ -224,6 +267,11 @@ private fun Element.splitSheet(lyrics: Boolean, compact: Boolean) {
                 view.removeAttribute("app:layout_constraintBottom_toTopOf")
                 view.constraint("Top_toTopOf", "parent")
                 if (!compact) view.android("layout_marginTop", "12dp")
+                if (ipad) {
+                    view.android("layout_marginEnd", "${ACTION_END}dp")
+                    view.width("72dp")
+                    view.removeAttribute("app:layout_constraintStart_toEndOf")
+                }
             }
             "sticky_header_clip_container" -> {
                 view.rightColumn()
@@ -231,6 +279,7 @@ private fun Element.splitSheet(lyrics: Boolean, compact: Boolean) {
             }
             "recycler_view_gradients", "loading_progress", "no_lyrics_available_message" -> {
                 view.rightColumn()
+                if (ipad) view.android("layout_marginBottom", "${SPLIT_DIMEN}panel_bottom_inset")
                 if (view.getAttribute("app:layout_constraintTop_toBottomOf") == "@id/current_player_item") {
                     view.removeAttribute("app:layout_constraintTop_toBottomOf")
                     view.constraint("Top_toTopOf", "parent")
@@ -247,7 +296,7 @@ private fun Element.splitSheet(lyrics: Boolean, compact: Boolean) {
                         list.android("fadingEdgeLength", if (compact) "12dp" else "48dp")
                         if (!compact) {
                             list.android("paddingStart", "16dp")
-                            list.android("paddingEnd", "16dp")
+                            list.android("paddingEnd", if (ipad) "48dp" else "16dp")
                             list.android("scrollbarStyle", "outsideOverlay")
                         }
                     }
@@ -265,6 +314,10 @@ private fun Element.splitSheet(lyrics: Boolean, compact: Boolean) {
             }
             "controls_tap_target" -> view.android("visibility", "gone")
             "translations_button", "vocal_ctrl", "va_bubble_tip", "translations_bubble_tip" -> {
+                if (ipad) {
+                    view.tabletLyricTool()
+                    continue
+                }
                 view.removeAttribute("app:layout_constraintEnd_toEndOf")
                 view.constraint("End_toStartOf", DIVIDER)
                 if (view.id() == "translations_button" || view.id() == "vocal_ctrl") {
@@ -294,7 +347,7 @@ private fun Element.splitSheet(lyrics: Boolean, compact: Boolean) {
             }
         }
     }
-    if (!lyrics) {
+    if (!ipad && !lyrics) {
         addTranslationsButton(
             startTo = "parent",
             endAttr = "End_toStartOf",
@@ -307,7 +360,7 @@ private fun Element.splitSheet(lyrics: Boolean, compact: Boolean) {
             scaleType = translationScale,
         )
     }
-    addSingAnchor(
+    if (!ipad) addSingAnchor(
         startTo = "parent",
         endAttr = "End_toStartOf",
         endTo = DIVIDER,
@@ -317,6 +370,42 @@ private fun Element.splitSheet(lyrics: Boolean, compact: Boolean) {
         size = actionSize,
     )
     divider()
+}
+
+private fun Element.tabletLyricTool() {
+    if (id().endsWith("_bubble_tip")) {
+        rightColumn()
+        if (id() == "va_bubble_tip") {
+            removeAttribute("app:layout_constraintBottom_toTopOf")
+            constraint("Top_toBottomOf", "@id/vocal_ctrl")
+        }
+        return
+    }
+    for (attr in listOf("Start_toStartOf", "End_toStartOf", "Bottom_toTopOf", "Horizontal_bias", "Vertical_bias")) {
+        removeAttribute("app:layout_constraint$attr")
+    }
+    constraint("End_toEndOf", "parent")
+    val padding = if (id() == "vocal_ctrl") EDGE_PADDING else ACTION_PADDING
+    for (edge in listOf("Start", "End", "Top", "Bottom")) android("padding$edge", padding)
+    if (id() == "vocal_ctrl") {
+        android("minWidth", ACTION_SIZE)
+        android("minHeight", ACTION_SIZE)
+        android("layout_marginTop", "20dp")
+        android("layout_marginEnd", "${ACTION_END}dp")
+        android("layout_marginBottom", "0dp")
+        constraint("Top_toTopOf", "parent")
+    } else {
+        removeAttribute("app:layout_constraintTop_toTopOf")
+        width(ACTION_SIZE)
+        height(ACTION_SIZE)
+        android("scaleType", "fitCenter")
+        android("visibility", "invisible")
+        android("enabled", "false")
+        android("tint", "@color/voidhack_split_translation")
+        android("layout_marginBottom", ROW_MARGIN)
+        android("layout_marginEnd", "${SPLIT_DIMEN}translation_end")
+        constraint("Bottom_toBottomOf", "@id/controls")
+    }
 }
 
 private fun Element.phonePlayer() {
@@ -379,7 +468,7 @@ private fun Element.phonePlayer() {
     addSingSlot("@id/player_controls", "4dp", "0.96")
 }
 
-private fun Element.tabletSongPlayer() {
+private fun Element.tabletSongPlayer(showSing: Boolean) {
     for (view in children()) {
         if (view.id() == "player_controls") {
             view.setAttribute("layout", TABLET_SONG_CONTROLS)
@@ -395,7 +484,7 @@ private fun Element.tabletSongPlayer() {
         size = "44dp",
         padding = "5dp",
     )
-    addSingSlot(
+    if (showSing) addSingSlot(
         controlsId = "@id/player_controls",
         marginBottom = "@dimen/action_button_space_margin_bottom",
         bias = "1.0",
@@ -423,16 +512,24 @@ private fun Element.tabletSongControls() {
     }
 }
 
+private fun Element.addBarrier(id: String, direction: String, references: String): Element {
+    val barrier = ownerDocument.createElement("androidx.constraintlayout.widget.Barrier")
+    barrier.android("id", "@+id/$id")
+    barrier.width("wrap_content")
+    barrier.height("wrap_content")
+    barrier.setAttribute("app:barrierDirection", direction)
+    barrier.setAttribute("app:constraint_referenced_ids", references)
+    appendChild(barrier)
+    return barrier
+}
+
+private fun Element.addTimelineBarrier() =
+    addBarrier("voidhack_timeline_bottom", "bottom", "seek_bar_controls,live_radio_container")
+
 private fun Element.phoneControls(lyricTools: Boolean) {
     height("wrap_content")
     android("paddingBottom", "4dp")
-    val timeline = ownerDocument.createElement("androidx.constraintlayout.widget.Barrier")
-    timeline.android("id", "@+id/voidhack_timeline_bottom")
-    timeline.width("wrap_content")
-    timeline.height("wrap_content")
-    timeline.setAttribute("app:barrierDirection", "bottom")
-    timeline.setAttribute("app:constraint_referenced_ids", "seek_bar_controls,live_radio_container")
-    appendChild(timeline)
+    addTimelineBarrier()
     for (view in children()) {
         when (view.id()) {
             "play_pause", "previous_rewind", "next_fast_forward",
@@ -472,7 +569,7 @@ private fun Element.phoneControls(lyricTools: Boolean) {
     }
 }
 
-private fun Element.splitControls() {
+private fun Element.classicControls() {
     for (view in children()) {
         when (view.id()) {
             "play_pause", "previous_rewind", "next_fast_forward" -> {
@@ -511,6 +608,132 @@ private fun Element.splitControls() {
                 view.constraint("Start_toStartOf", "parent")
                 view.constraint("End_toEndOf", "parent")
                 view.constraint("Horizontal_bias", if (view.id() == "player_lyrics") "0.27" else "0.73")
+            }
+        }
+    }
+}
+
+private fun Element.ipadControls() {
+    divider()
+    val content = ownerDocument.createElement("Space")
+    content.android("id", "@+id/voidhack_split_content")
+    content.width("wrap_content")
+    content.height("0dp")
+    content.constraint("Start_toStartOf", "parent")
+    content.constraint("End_toStartOf", DIVIDER)
+    content.constraint("Top_toTopOf", "parent")
+    appendChild(content)
+
+    // At 600dp tall the cover can be narrower than five accessible buttons.
+    val transport = ownerDocument.createElement("Space")
+    transport.android("id", "@+id/voidhack_split_transport")
+    transport.width("0dp")
+    transport.height("0dp")
+    transport.constraint("Start_toStartOf", CONTENT)
+    transport.constraint("End_toEndOf", CONTENT)
+    // Let the outer icons reach the artwork edges without shrinking the five touch targets.
+    transport.android("layout_marginStart", "-11dp")
+    transport.android("layout_marginEnd", "-11dp")
+    transport.constraint("Top_toTopOf", "parent")
+    transport.constraint("Width_min", "${SPLIT_DIMEN}transport_min_width")
+    appendChild(transport)
+
+    val volume = ownerDocument.createElement("app.voidhack.extension.applemusic.tablet.SplitVolume")
+    volume.android("id", "@+id/voidhack_split_volume")
+    volume.width("0dp")
+    volume.height("48dp")
+    volume.constraint("Start_toStartOf", CONTENT)
+    volume.constraint("End_toEndOf", CONTENT)
+    volume.constraint("Bottom_toTopOf", "@id/player_lyrics")
+    appendChild(volume)
+
+    // The existing action handler dispatches by ID. Only the split transport owns these IDs.
+    for (name in listOf("button_shuffle", "button_repeat")) {
+        val mode = ownerDocument.createElement("app.voidhack.extension.applemusic.tablet.SplitModeButton")
+        mode.android("id", "@id/$name")
+        mode.width("48dp")
+        mode.height("48dp")
+        mode.android("padding", "11dp")
+        mode.android("enabled", "false")
+        mode.android("scaleType", "fitCenter")
+        mode.android("tint", "@color/player_button_selector_vibrant")
+        mode.android("background", "?selectableItemBackgroundBorderless")
+        mode.constraint("Top_toTopOf", "@id/play_pause")
+        mode.constraint("Bottom_toBottomOf", "@id/play_pause")
+        mode.constraint(if (name == "button_shuffle") "Left_toLeftOf" else "Right_toRightOf", "@id/voidhack_split_transport")
+        appendChild(mode)
+    }
+    addTimelineBarrier()
+    addBarrier("voidhack_route_end", "end", "media_route_button,shareplay_badge")
+        .setAttribute("app:barrierAllowsGoneWidgets", "false")
+
+    for (view in children()) {
+        when (view.id()) {
+            "seek_bar_controls", "live_radio_container" -> {
+                view.width("0dp")
+                view.constraint("Start_toStartOf", CONTENT)
+                view.constraint("End_toEndOf", CONTENT)
+            }
+            "play_pause", "previous_rewind", "next_fast_forward" -> {
+                view.android("padding", "${SPLIT_DIMEN}transport_padding")
+                view.android("scaleType", "fitCenter")
+                view.constraint("Top_toBottomOf", "@id/voidhack_timeline_bottom")
+                view.constraint("Bottom_toTopOf", VOLUME)
+                view.height("${SPLIT_DIMEN}play_button_size")
+                if (view.id() == "play_pause") {
+                    view.width("${SPLIT_DIMEN}play_button_size")
+                    view.constraint("Start_toStartOf", CONTENT)
+                    view.constraint("End_toEndOf", CONTENT)
+                } else {
+                    // Previous and next have a physical order even in RTL locales.
+                    view.removeAttribute("android:layout_marginEnd")
+                    view.removeAttribute("android:layout_marginStart")
+                    view.width("0dp")
+                    view.constraint("Width_max", "${SPLIT_DIMEN}skip_button_width")
+                    if (view.id() == "previous_rewind") view.constraint("Left_toRightOf", "@id/button_shuffle")
+                    else view.constraint("Right_toLeftOf", "@id/button_repeat")
+                }
+            }
+            "media_route_button", "shareplay_badge" -> {
+                view.constraint("Start_toStartOf", CONTENT)
+                view.constraint("End_toEndOf", CONTENT)
+                view.constraint("Horizontal_bias", "0")
+                if (view.id() == "media_route_button") {
+                    view.width(ACTION_SIZE)
+                    view.height(ACTION_SIZE)
+                    view.android("padding", ACTION_PADDING)
+                    view.android("layout_marginStart", "${SPLIT_DIMEN}cast_margin_start")
+                }
+            }
+            "router_name_textview" -> {
+                view.removeAttribute("app:layout_constraintStart_toStartOf")
+                view.removeAttribute("app:layout_constraintTop_toBottomOf")
+                view.constraint("Start_toEndOf", "@id/voidhack_route_end")
+                view.constraint("End_toEndOf", CONTENT)
+                view.constraint("Horizontal_bias", "0")
+                view.constraint("Top_toTopOf", "@id/player_lyrics")
+                view.constraint("Bottom_toBottomOf", "@id/player_lyrics")
+                view.setAttribute("app:layout_constrainedWidth", "true")
+                view.android("layout_marginStart", "8dp")
+                view.android("layout_marginTop", "0dp")
+                view.android("singleLine", "true")
+                view.android("ellipsize", "end")
+            }
+            "player_lyrics", "player_queue" -> {
+                view.width(ACTION_SIZE)
+                view.height(ACTION_SIZE)
+                view.android("padding", ACTION_PADDING)
+                view.android("scaleType", "fitCenter")
+                view.android("layout_marginBottom", ROW_MARGIN)
+                view.removeAttribute("app:layout_constraintStart_toEndOf")
+                view.removeAttribute("android:layout_marginStart")
+                if (view.id() == "player_lyrics") {
+                    view.constraint("End_toStartOf", "@id/player_queue")
+                    view.android("layout_marginEnd", "${ACTION_GAP}dp")
+                } else {
+                    view.constraint("End_toEndOf", "parent")
+                    view.android("layout_marginEnd", "${ACTION_END}dp")
+                }
             }
         }
     }
@@ -569,8 +792,45 @@ private fun Element.compactMiniPlayer() {
     }
 }
 
-private val tabletNowPlayingResources = resourcePatch {
+private fun splitDimensions(ipad: Boolean): Map<String, List<Int>> {
+    if (!ipad) return mapOf(
+        "controls_bottom_margin" to listOf(20, 28, 44),
+        "action_button_size" to listOf(52, 54, 56),
+        "action_button_padding" to listOf(9, 10, 10),
+        "edge_action_padding" to listOf(7, 7, 8),
+        "play_button_size" to listOf(72, 80, 84),
+        "skip_button_width" to listOf(74, 82, 90),
+        "skip_button_height" to listOf(66, 72, 80),
+        "transport_padding" to listOf(12, 11, 17),
+        "transport_spacing" to listOf(46, 50, 54),
+    )
+    val actions = listOf(52, 54, 56)
+    val translationEnd = actions.map { ACTION_END + 2 * (it + ACTION_GAP) }
+    val margin = listOf(12, 16, 24)
+    val play = listOf(56, 72, 80)
+    return mapOf(
+        "metadata_text_size" to listOf(18, 20, 20),
+        "controls_bottom_margin" to margin,
+        "panel_bottom_inset" to actions.zip(margin) { size, bottom -> size + bottom + 4 },
+        "translation_end" to translationEnd,
+        "footer_actions_width" to translationEnd.zip(actions) { end, size -> end + size + 4 },
+        // MediaRouteButton centers the native 22dp Cast glyph regardless of symmetric padding.
+        "cast_margin_start" to actions.map { (22 - it) / 2 },
+        "action_button_size" to actions,
+        "action_button_padding" to listOf(9, 10, 10),
+        "edge_action_padding" to listOf(7, 7, 8),
+        "play_button_size" to play,
+        // Four 48dp targets and a little room for independent pixel rounding.
+        "transport_min_width" to play.map { it + 4 * 48 + 4 },
+        "skip_button_width" to listOf(62, 74, 82),
+        "transport_padding" to listOf(8, 11, 14),
+    )
+}
+
+private fun tabletNowPlayingResources(useIpadLayout: () -> Boolean) = resourcePatch {
     execute {
+        val ipad = useIpadLayout()
+        val layout = if (ipad) SplitLayout.IPADOS else SplitLayout.CLASSIC
         fun variant(source: String, destination: String, transform: Element.() -> Unit) {
             val path = "res/$destination.xml"
             val file = get(path, false)
@@ -579,12 +839,35 @@ private val tabletNowPlayingResources = resourcePatch {
             document(path).use { it.documentElement.transform() }
         }
         for (sheet in listOf("fragment_player_lyrics_sheet", "fragment_player_queue_sheet", "new_fragment_player_queue_view")) {
-            variant(sheet, "$SPLIT_LAYOUT/$sheet") { splitSheet(lyrics = sheet == "fragment_player_lyrics_sheet", compact = false) }
-            variant(sheet, "$PHONE_LAYOUT/$sheet") { splitSheet(lyrics = sheet == "fragment_player_lyrics_sheet", compact = true) }
+            val lyrics = sheet == "fragment_player_lyrics_sheet"
+            variant(sheet, "$SPLIT_LAYOUT/$sheet") { splitSheet(lyrics, layout) }
+            variant(sheet, "$PHONE_LAYOUT/$sheet") { splitSheet(lyrics, SplitLayout.COMPACT) }
         }
-        variant("layout_currently_playing_header", "$SPLIT_LAYOUT/layout_currently_playing_header") { trackHeader(false) }
-        variant("layout_currently_playing_header", "$PHONE_LAYOUT/layout_currently_playing_header") { trackHeader(true) }
-        variant("constraint_player_media_controls", "layout/voidhack_split_media_controls", Element::splitControls)
+        variant("layout_currently_playing_header", "$SPLIT_LAYOUT/layout_currently_playing_header") { trackHeader(layout) }
+        variant("layout_currently_playing_header", "$PHONE_LAYOUT/layout_currently_playing_header") { trackHeader(SplitLayout.COMPACT) }
+        variant("constraint_player_media_controls", "layout/voidhack_split_media_controls") {
+            if (ipad) ipadControls() else classicControls()
+        }
+        if (ipad) {
+            // Native control fades can show a disabled translations button again.
+            val translationTint = get("res/color/voidhack_split_translation.xml", false)
+            translationTint.parentFile.mkdirs()
+            translationTint.writeText("""
+                <selector xmlns:android="http://schemas.android.com/apk/res/android">
+                    <item android:state_enabled="false" android:color="@android:color/transparent" />
+                    <item android:color="@color/player_vibrant_secondary" />
+                </selector>
+            """.trimIndent())
+            variant("layout_player_buttons", "$SPLIT_LAYOUT/layout_player_buttons") {
+                // Keep all three includes in data-binding order. Autoplay stays in the queue header.
+                android("paddingStart", "0dp")
+                android("paddingEnd", "0dp")
+                for (view in children().filter { it.id() in setOf("button_shuffle", "button_repeat") }) {
+                    view.android("id", "@+id/voidhack_hidden_${view.id()}")
+                    view.android("visibility", "gone")
+                }
+            }
+        }
         variant("constraint_player_media_controls", "layout/voidhack_compact_lyrics_controls") { phoneControls(true) }
         variant("constraint_player_media_controls", "layout/voidhack_tablet_song_controls", Element::tabletSongControls)
         variant("music_player", "$PHONE_LAYOUT/music_player", Element::phonePlayer)
@@ -631,10 +914,20 @@ private val tabletNowPlayingResources = resourcePatch {
             host.children().firstOrNull { it.id() == "nav_bar_divider" }?.android("background", "@android:color/transparent")
             ownerDocument.renameNode(host, null, "app.voidhack.extension.applemusic.tablet.LandscapePlayerHost")
         }
-        // Place On-device vocal separation's Sing button in the controls row alongside playback buttons.
+        // Only the iPadOS lyrics page anchors Sing at the top.
         for (dir in listOf(PHONE_LAYOUT, SPLIT_LAYOUT)) {
             val compact = dir == PHONE_LAYOUT
             val size = if (compact) "48dp" else ACTION_SIZE
+            val position = if (compact || !ipad) """
+                app:layout_constraintEnd_toEndOf="$SING_ANCHOR"
+                app:layout_constraintBottom_toBottomOf="$SING_ANCHOR"
+            """ else """
+                android:tag="voidhack_sing_top"
+                android:layout_marginTop="20dp"
+                android:layout_marginEnd="${ACTION_END}dp"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintTop_toTopOf="parent"
+            """
             val slot = get("res/$dir/voidhack_sing_slot.xml", false)
             slot.parentFile.mkdirs()
             slot.writeText("""
@@ -644,8 +937,7 @@ private val tabletNowPlayingResources = resourcePatch {
                     android:layout_width="$size"
                     android:layout_height="$size"
                     android:padding="${if (compact) "6dp" else EDGE_PADDING}"
-                    app:layout_constraintEnd_toEndOf="$SING_ANCHOR"
-                    app:layout_constraintBottom_toBottomOf="$SING_ANCHOR" />
+                    $position />
             """.trimIndent())
         }
         // Stock pronunciation and translation views inherit a fixed 20sp title style.
@@ -688,6 +980,13 @@ private val tabletNowPlayingResources = resourcePatch {
                 label.setAttribute("name", "voidhack_tablet_lyric_size")
                 label.textContent = title
                 strings.documentElement.appendChild(label)
+                if (ipad) {
+                    val volume = strings.createElement("string")
+                    volume.setAttribute("name", "voidhack_split_volume_title")
+                    volume.textContent = if (directory == "values-ja") "タブレットの分割表示に音量スライダーを表示"
+                        else "Show volume slider in tablet split view"
+                    strings.documentElement.appendChild(volume)
+                }
             }
         }
         val phoneText = get("res/values-w480dp-land/dimens.xml", false)
@@ -699,25 +998,16 @@ private val tabletNowPlayingResources = resourcePatch {
             </resources>
         """.trimIndent())
         // Values by available window height: compact, at least 720dp, and at least 900dp.
-        val splitDimens = mapOf(
-            "controls_bottom_margin" to listOf(20, 28, 44),
-            "action_button_size" to listOf(52, 54, 56),
-            "action_button_padding" to listOf(9, 10, 10),
-            "edge_action_padding" to listOf(7, 7, 8),
-            "play_button_size" to listOf(72, 80, 84),
-            "skip_button_width" to listOf(74, 82, 90),
-            "skip_button_height" to listOf(66, 72, 80),
-            "transport_padding" to listOf(12, 11, 17),
-            "transport_spacing" to listOf(46, 50, 54),
-        )
+        val splitDimens = splitDimensions(ipad)
+        fun dimension(name: String, size: Int) = if (name == "metadata_text_size") "${size}sp" else "${size}dp"
         fun splitDimensXml(tier: Int) = splitDimens.entries.joinToString("\n") { (name, sizes) ->
-            """<dimen name="voidhack_split_$name">${sizes[tier]}dp</dimen>"""
+            """<dimen name="voidhack_split_$name">${dimension(name, sizes[tier])}</dimen>"""
         }
         document("res/values/dimens.xml").use { dimens ->
             for ((name, sizes) in splitDimens) {
                 val value = dimens.createElement("dimen")
                 value.setAttribute("name", "voidhack_split_$name")
-                value.textContent = "${sizes[0]}dp"
+                value.textContent = dimension(name, sizes[0])
                 dimens.documentElement.appendChild(value)
             }
         }
@@ -752,11 +1042,15 @@ private val tabletNowPlayingResources = resourcePatch {
             </resources>
         """.trimIndent())
         // Keep the roomy song controls on large landscape windows.
-        val tabletPlayerPath = "res/layout-sw600dp-land/music_player.xml"
-        val tabletPlayer = get(tabletPlayerPath, false)
-        tabletPlayer.parentFile.mkdirs()
-        get("res/layout-w600dp/music_player.xml").copyTo(tabletPlayer)
-        document(tabletPlayerPath).use { it.documentElement.tabletSongPlayer() }
+        fun tabletSong(directory: String, showSing: Boolean) {
+            val path = "res/$directory/music_player.xml"
+            val player = get(path, false)
+            player.parentFile.mkdirs()
+            get("res/layout-w600dp/music_player.xml").copyTo(player)
+            document(path).use { it.documentElement.tabletSongPlayer(showSing) }
+        }
+        tabletSong("layout-sw600dp-land", showSing = true)
+        if (ipad) tabletSong(SPLIT_LAYOUT, showSing = false)
     }
 
     // Liquid Glass edits the original drawer during execution. Move it afterwards, retaining
@@ -907,6 +1201,28 @@ private fun BytecodePatchContext.keepTopNavActions() {
     }
 }
 
+private object BubblePointer : Fingerprint(
+    parameters = listOf("Landroid/view/View;", "F", "F", "Z", "Z"),
+    returnType = "V",
+    filters = listOf(methodCall(name = "getShapeAppearanceModel"), methodCall(name = "setShapeAppearanceModel")),
+)
+
+// The stock one-shot listeners assume a full-width card above the phone action row.
+// Only SplitSheet defers the initial edge until it can measure the actual card and anchor.
+private fun BytecodePatchContext.bindSplitPointers() {
+    val sheet = "Lapp/voidhack/extension/applemusic/tablet/SplitSheet;"
+    val render = BubblePointer.method
+    check(AccessFlags.STATIC.isSet(render.accessFlags) && checkNotNull(render.implementation).registerCount in 6..16)
+    render.addInstructionsWithLabels(0, """
+        invoke-static {p0, p1, p2, p4}, $sheet->deferPointer(Landroid/view/View;FFZ)Z
+        move-result v0
+        if-eqz v0, :native
+        return-void
+    """, ExternalLabel("native", render.getInstruction(0)))
+    mutableClassDefBy(sheet).methods.single { it.name == "renderPointer" }.addInstruction(0,
+        "invoke-static/range {p0 .. p4}, $render")
+}
+
 @Suppress("unused")
 val tabletNowPlayingPatch = appleMusicBytecodePatch(
     name = "Tablet split-view Now Playing",
@@ -917,10 +1233,26 @@ val tabletNowPlayingPatch = appleMusicBytecodePatch(
     category("Now Playing")
     dependsOn(appleMusicTabletExtension)
 
-    dependsOn(tabletNowPlayingResources, lyricsSettingsPatch)
+    val layouts = mapOf("Classic" to "classic", "iPadOS" to "ipados")
+    val splitLayout by stringOption(
+        key = "splitLayout",
+        default = "classic",
+        values = layouts,
+        title = "Split layout",
+        description = "Classic keeps the action row under the artwork. iPadOS moves lyrics and Up Next controls to the right and adds a volume slider.",
+        required = true,
+        validator = { it?.lowercase() in layouts.values },
+    )
+    fun useIpadLayout() = splitLayout.equals("ipados", ignoreCase = true)
+    dependsOn(tabletNowPlayingResources(::useIpadLayout), lyricsSettingsPatch)
     compatibleWith(appleMusicCompatibility)
     execute {
         enableLyricsFeature("landscapeLyricSize")
+        if (useIpadLayout()) {
+            enableSettingsEntry("tabletSplit")
+            bindSplitTransport()
+            bindSplitPointers()
+        }
         keepTopNavActions()
         fitTopNavPadding()
         fitCollectionHeader()

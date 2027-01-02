@@ -6,9 +6,12 @@
     <string name="voidhack_settings_glass">Liquid Glass</string>
     <string name="voidhack_settings_now_playing_gestures">再生中の画面でのスワイプ操作</string>
     <string name="voidhack_settings_now_playing_swipe_tracks">左右にスワイプして曲を切り替える</string>
+    <string name="voidhack_settings_now_playing_swipe_tracks_summary">「再生中」、ミニプレイヤー、歌詞や再生キューの上部にある曲情報で使えます。</string>
     <string name="voidhack_settings_now_playing_swipe_up">上にスワイプ</string>
     <string name="voidhack_settings_queue">キュー</string>
     <string name="voidhack_settings_off">オフ</string>
+    <string name="voidhack_settings_keep_queue_controls_visible">再生キューで再生コントロールを常に表示</string>
+    <string name="voidhack_settings_keep_queue_controls_visible_summary">再生キューをスクロールしたり曲を並べ替えたりしても、再生コントロールが隠れなくなります。</string>
     <string name="voidhack_settings_tempo_key">曲のテンポとキーを表示</string>
     <string name="voidhack_settings_tempo_key_description">再生中の画面で、音質バッジの下にBPMとキーを表示します。</string>
     <string name="voidhack_settings_minimize_bottom_bar">スクロール時に下部バーを縮小</string>
@@ -24,6 +27,8 @@
     <string name="voidhack_settings_glass_reset">デフォルトに戻す</string>
     <string name="voidhack_settings_lyrics">歌詞</string>
     <string name="voidhack_settings_audio">オーディオと再生</string>
+    <string name="voidhack_settings_disable_audio_ducking">通知時に音量を下げない</string>
+    <string name="voidhack_settings_disable_audio_ducking_summary">通知音やナビの音声案内が流れても、音楽の音量を維持します。</string>
     <string name="voidhack_settings_background_playback">アプリを閉じても再生を続ける</string>
     <string name="voidhack_settings_background_playback_summary">最近使ったアプリの一覧からApple Musicをスワイプして消しても、音楽の再生を続けます。</string>
     <string name="voidhack_settings_library">ライブラリ</string>

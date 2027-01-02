@@ -21,6 +21,9 @@ public final class SplitControls extends FrameLayout implements PlayerUiBridge.S
 
     private View lyrics;
     private View queue;
+    private SplitModeButton shuffle;
+    private SplitModeButton repeat;
+    private Object modeActions;
     private View lyricsList;
     private View queueList;
     private boolean spansBothColumns;
@@ -61,7 +64,33 @@ public final class SplitControls extends FrameLayout implements PlayerUiBridge.S
         lyrics = namedView(this, "player_lyrics");
         queue = namedView(this, "player_queue");
         spansBothColumns = namedView(this, "artwork_guideline_end") != null;
+        if (spansBothColumns) {
+            shuffle = (SplitModeButton) namedView(this, "button_shuffle");
+            repeat = (SplitModeButton) namedView(this, "button_repeat");
+            View.OnClickListener click = button -> {
+                if (modeActions != null) clickMode(modeActions, button);
+            };
+            shuffle.setOnClickListener(click);
+            repeat.setOnClickListener(click);
+        }
     }
+
+    /** Called by the media controls binding on the owning page, including remote state changes. */
+    public static void bindModes(View route, Object actions, Object state) {
+        if (route == null || !(route.getParent() instanceof View root)
+                || !(root.getParent() instanceof SplitControls controls) || !controls.spansBothColumns) return;
+        controls.modeActions = actions;
+        if (actions == null || state == null) {
+            controls.shuffle.setEnabled(false);
+            controls.repeat.setEnabled(false);
+            return;
+        }
+        renderModes(controls.shuffle, controls.repeat, state);
+    }
+
+    // Linked to the original app's renderer and click handler by TabletTransport.kt.
+    private static void renderModes(View shuffle, View repeat, Object state) {}
+    private static void clickMode(Object actions, View button) {}
 
     private static View namedView(View root, String name) {
         int id = root.getResources().getIdentifier(name, "id", root.getContext().getPackageName());
@@ -265,10 +294,8 @@ public final class SplitControls extends FrameLayout implements PlayerUiBridge.S
                 lyricsList = list;
                 list.setOnTouchListener(lyricsRevealTouch);
             }
-            // Portrait queue pads queue_main_content by controls.getHeight() so items clear bottom
-            // controls; in split view controls are in the left column, and keeping that bottom
-            // padding with clipToPadding=false + requiresFadingEdge places a horizontal fade band
-            // across the middle of the queue list at controls.getTop().
+            // The panel already reserves space for its bottom buttons. Native padding uses
+            // the entire transport height and would put a fade across the middle of the list.
             View queueContent = namedView(page, "queue_main_content");
             if (queueContent != null) {
                 queueList = queueContent;

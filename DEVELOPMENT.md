@@ -165,6 +165,27 @@ not independent playback clocks: a per-word `AnimatorSet` cancels its paired
 `TimeAnimator` on completion. The timer has no stable reference to the player
 view, and pausing it alone would leave the owning animation advancing.
 
+### Disable audio ducking
+
+Select the optional **Disable audio ducking** patch to keep local playback at
+the same volume during notifications. The switch under **Settings → Nich87
+Patches → Audio & Playback** starts on. Changes apply to the next request,
+even during playback. Navigation prompts and other apps can make the same
+request. Calls and other interruptions that require a pause still take priority.
+
+Android can lower the volume without notifying Apple Music. The patch sets
+`setWillPauseWhenDucked(true)` on the local controller's audio focus request
+to route ducking to its existing listener. With the switch on, the listener
+ignores only `AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK`. With it off, Apple Music
+lowers the volume to 20% and restores it on focus gain. In both cases the
+controller handles focus changes directly, so Android's usual fade when
+another player takes focus may be absent.
+
+To verify, play a track, post a notification with sound from another app and
+repeat with the switch off. Check both the controller volume and the ducked
+players in `adb shell dumpsys audio`. A transient focus loss should pause and
+resume playback. A permanent loss should pause it without auto-resuming.
+
 ### Audio quality signal path & USB DAC bit-perfect output
 
 Audio quality inspection and USB DAC playback are split into two independently
@@ -264,6 +285,21 @@ redirect URI. The default ID is `1578746577605103749`. If you change the ID
 in Apple Music after patching, OAuth requires a browser that supports Android
 Auth Tab. You can also set the ID when applying the patch to register its
 callback in the APK manifest. [Discord mobile account linking](https://docs.discord.com/developers/discord-social-sdk/development-guides/account-linking-on-mobile)
+
+### Ethernet connectivity
+
+`Fix Ethernet connectivity` is enabled by default. Apple Music uses its Wi-Fi
+settings for lyrics, browsing, streaming quality and downloads when the active
+network passes the app's validation and reports Ethernet without cellular
+transport. The network name, Wi-Fi radio metrics and download diagnostics
+keep the original transport check.
+
+To verify, disable Wi-Fi and mobile data and connect Ethernet. Check that
+uncached lyrics open in Now Playing, library refresh and catalog search work,
+and queued downloads resume. Change the Wi-Fi streaming quality and verify
+that the player follows it over Ethernet. Repeat on Wi-Fi, then check cellular
+with mobile data use disabled in the app. Disconnect all networks and confirm
+that downloaded lyrics remain available.
 
 ### LRCLIB lyrics & Local LRC lyrics
 
@@ -554,16 +590,32 @@ Compact wide windows put artwork beside track details and playback controls.
 On phones, an embedded native lyrics preview appears above the track metadata
 when lyrics are available. Opening lyrics or Up Next places that panel beside
 the artwork and track details. Playback buttons sit directly below the timeline.
-All three Now Playing views (song, lyrics and Up Next) share the same 5-button bottom row
-(translation/pronunciation, lyrics, cast, Up Next and vocal separation), and the
-translation/pronunciation menu opens above the button when anchored at the
-bottom edge. The lyrics source button sits below the lyrics.
+In compact layouts, the song, lyrics and Up Next views share a bottom row for
+translation or pronunciation, lyrics, cast, Up Next and optional vocal separation.
+The translation menu opens above the row. The source button sits below the lyrics.
 
-Wide windows with at least 720 dp of available width and a smallest width
-of 600 dp show the same unified 5-button row on the song view and in the left
-column of both lyrics and Up Next, giving the right-hand lyrics and Up Next
-panels full top-to-bottom height with a compact 12 dp edge fade and a centered
-source pill footer when LRCLIB is active.
+For landscape windows at least 720 dp wide with a smallest width of at least
+600 dp, choose **Split layout** in the patch options before applying the patch.
+Both layouts keep the song view centered. Changing layouts requires repatching.
+
+- **Classic** (default) keeps the five-button row on the song view and below
+  the artwork in the left column. Lyrics and Up Next use the full height of the
+  right column. The lyrics source is centered below the lyrics. Shuffle, repeat
+  and autoplay stay together in the Up Next header.
+- **iPadOS** aligns track details and the timeline with the cover. Shuffle and
+  repeat flank the playback buttons, with cast below. Lyrics and Up Next sit
+  at the bottom of the right column. The lyrics panel also shows the translation
+  or pronunciation menu and lyrics source when available. The optional vocal
+  separation slider expands down from the upper corner of the lyrics panel.
+  Autoplay stays in the Up Next header.
+
+Only **iPadOS** adds an Android media volume slider below the playback buttons.
+To hide it, turn off **Show volume slider in tablet split view** under
+**Nich87 Patches → Now Playing**. Devices with fixed volume hide it automatically.
+
+In Morphe Desktop CLI, use
+`-e "Tablet split-view Now Playing" -O splitLayout=ipados` for iPadOS.
+Omit `-O` or use `-O splitLayout=classic` for Classic.
 
 ### Playback history
 

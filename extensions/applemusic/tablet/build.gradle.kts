@@ -10,4 +10,5 @@ dependencies {
     compileOnly(project(":extensions:applemusic:shared:library"))
     compileOnly(libs.androidx.recyclerview)
     compileOnly(libs.androidx.constraintlayout)
+    testImplementation(libs.junit)
 }

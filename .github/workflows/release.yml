@@ -7,6 +7,9 @@ on:
 jobs:
   release:
     name: Release
+    outputs:
+      published: ${{ steps.release.outputs.new_release_published }}
+      tag: ${{ steps.release.outputs.new_release_git_tag }}
     permissions:
       contents: write
       packages: write
@@ -57,3 +60,15 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: ./gradlew :patches:buildAndroid clean --no-daemon
+
+  issue-labels:
+    needs: release
+    if: >-
+      !cancelled() && needs.release.outputs.published == 'true' &&
+      (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
+    permissions:
+      contents: read
+      issues: write
+    uses: ./.github/workflows/issue_labels.yml
+    with:
+      release_tag: ${{ needs.release.outputs.tag }}

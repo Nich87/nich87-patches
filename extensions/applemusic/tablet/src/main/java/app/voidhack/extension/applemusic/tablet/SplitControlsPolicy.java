@@ -14,6 +14,21 @@ public final class SplitControlsPolicy {
 
     private SplitControlsPolicy() {}
 
+    // FrameLayout truncates a half pixel while ConstraintLayout rounds it up.
+    // Equal integer gutters keep the cover, metadata and timeline on the same pixel.
+    static int centeredSide(int width, int side) {
+        return side > 1 ? side - ((width - side) & 1) : side;
+    }
+
+    // Material traverses the top edge left-to-right and the bottom edge right-to-left,
+    // starting after the rounded corner. A wide pointer spans just under 4x its height.
+    static float pointerCenter(boolean top, int cardLeft, int width, float radius, float height, float anchorX) {
+        float length = Math.max(0, width - 2 * radius);
+        float inset = Math.min(2 * height, length / 2);
+        float center = (top ? anchorX - cardLeft : cardLeft + width - anchorX) - radius;
+        return Math.max(inset, Math.min(length - inset, center));
+    }
+
     public static boolean useTabletLayout(int width, int height) {
         return width > height;
     }

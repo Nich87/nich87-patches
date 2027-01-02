@@ -26,6 +26,18 @@ internal class LyricsControlsMethods(player: MutableClass) {
                 ref?.definingClass == "Landroid/os/Handler;" && ref.name == handlerCall
             }
     }
+
+    fun guardLyricsFade() {
+        // The three-second timer and the scroll listener both request INVISIBLE here.
+        // Up Next shares this method, but only the lyrics fragment implements Host.
+        check(checkNotNull(fade.implementation).registerCount > 3) { "No scratch register in $fade" }
+        fade.addInstructionsWithLabels(0, """
+            invoke-static {p0, p1}, $HOOK->shouldBlockFade(Ljava/lang/Object;I)Z
+            move-result v0
+            if-eqz v0, :native_fade
+            return-void
+        """, ExternalLabel("native_fade", fade.getInstruction(0)))
+    }
 }
 
 @Suppress("unused")
@@ -59,15 +71,6 @@ val lyricsControlsPatch = appleMusicBytecodePatch(
             return-void
         """)
 
-        // The three-second timer and the scroll listener both request INVISIBLE here.
-        // Up Next shares this method, but only the lyrics fragment implements Host.
-        val fade = controls.fade
-        check(checkNotNull(fade.implementation).registerCount > 3) { "No scratch register in $fade" }
-        fade.addInstructionsWithLabels(0, """
-            invoke-static {p0, p1}, $HOOK->shouldBlockFade(Ljava/lang/Object;I)Z
-            move-result v0
-            if-eqz v0, :native_fade
-            return-void
-        """, ExternalLabel("native_fade", fade.getInstruction(0)))
+        controls.guardLyricsFade()
     }
 }

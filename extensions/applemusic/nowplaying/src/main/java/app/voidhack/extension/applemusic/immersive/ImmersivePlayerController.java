@@ -53,6 +53,7 @@ public final class ImmersivePlayerController implements ViewTreeObserver.OnPreDr
     private boolean ownsCard, systemBarsHiddenByUs, keepScreenOnByUs;
     private int ownedBars, priorBehavior, state;
     private float offset, chromeProgress, assignedAlpha;
+    private float splitFraction, coverCenterFraction;
     private final Runnable timeout = () -> { if (isCurrent() && mayAutoHide()) chrome(true, true); };
     private final Runnable hold = this::openFromArtwork;
 
@@ -250,17 +251,20 @@ public final class ImmersivePlayerController implements ViewTreeObserver.OnPreDr
         return right ? hit.right : hit.left;
     }
 
-    private boolean split() {
-        Configuration config = song.getResources().getConfiguration();
-        return config.orientation == Configuration.ORIENTATION_LANDSCAPE
-                && (preview != null || config.smallestScreenWidthDp >= 600
-                || ImmersivePolicy.insideColumns(horizontalEdge(divider, false), root.getWidth()));
-    }
-
-    private float splitFraction(boolean rtl) {
-        View content = preview != null && preview.getWidth() > 0 ? preview : controls;
-        return ImmersivePolicy.splitFraction(root.getWidth(), horizontalEdge(divider, false),
-                horizontalEdge(artwork, !rtl), horizontalEdge(content, rtl), rtl);
+    private void measureArtworkLayout(boolean rtl) {
+        splitFraction = 0f;
+        coverCenterFraction = .5f;
+        int width = root.getWidth();
+        if (width <= 0 || song.getResources().getConfiguration().orientation != Configuration.ORIENTATION_LANDSCAPE
+                || controls == null || !controls.isLaidOut() || controls.getWidth() == 0) return;
+        // LandscapePlayerHost can inset just one side for a display cutout.
+        controls.getDrawingRect(hit);
+        root.offsetDescendantRectToMyCoords(controls, hit);
+        coverCenterFraction = hit.exactCenterX() / width;
+        float contentStart = rtl ? hit.right : hit.left;
+        if (artwork == null || artwork.getWidth() == 0) return;
+        splitFraction = ImmersivePolicy.splitFraction(width, horizontalEdge(divider, false),
+                horizontalEdge(artwork, !rtl), contentStart, rtl);
     }
 
     private void refresh() {
@@ -303,7 +307,9 @@ public final class ImmersivePlayerController implements ViewTreeObserver.OnPreDr
             backdrop.source(bitmapIn(drawable));
         }
         boolean tall = media == ImmersivePolicy.Media.TALL_MOTION;
-        ImmersivePolicy.Artwork mode = ImmersivePolicy.artwork(wants, backdrop.ready(), media, split());
+        boolean rtl = root.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+        if (expanded || wants) measureArtworkLayout(rtl);
+        ImmersivePolicy.Artwork mode = ImmersivePolicy.artwork(wants, backdrop.ready(), media, splitFraction > 0);
         float alpha = mode == ImmersivePolicy.Artwork.NATIVE ? 0 : ImmersivePolicy.backdropAlpha(offset);
         titleBounds.setEmpty();
         if (prefs.title && chromeProgress > 0 && wants) {
@@ -312,8 +318,8 @@ public final class ImmersivePlayerController implements ViewTreeObserver.OnPreDr
         }
         backdrop.titleBand(titleBounds, titleBounds.isEmpty() ? 0 : chromeProgress);
         boolean splitCover = mode == ImmersivePolicy.Artwork.SPLIT_COVER;
-        boolean rtl = root.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
-        backdrop.style(prefs.crop, splitCover, rtl, splitCover ? splitFraction(rtl) : .5f);
+        if (mode != ImmersivePolicy.Artwork.NATIVE)
+            backdrop.style(prefs.crop, splitCover, rtl, splitCover ? splitFraction : coverCenterFraction);
         if (backdrop.getAlpha() != alpha) backdrop.setAlpha(alpha);
         backdrop.setVisibility(alpha > 0 ? View.VISIBLE : View.INVISIBLE);
         if (card != null && alpha > 0) {
@@ -518,17 +524,23 @@ public final class ImmersivePlayerController implements ViewTreeObserver.OnPreDr
         return false;
     }
 
-    private boolean artworkSide(float rawX) {
+    private boolean onArtwork(float rawX, float rawY) {
+        if (splitFraction == 0) {
+            if (backdrop.getVisibility() != View.VISIBLE || backdrop.getWidth() <= backdrop.getHeight())
+                return inside(artwork, rawX, rawY);
+            backdrop.getLocationOnScreen(origin);
+            return backdrop.containsCover(rawX - origin[0], rawY - origin[1]);
+        }
         boolean rtl = root.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
         root.getLocationOnScreen(origin);
         float localX = rawX - origin[0];
-        float boundary = splitFraction(rtl) * root.getWidth();
+        float boundary = splitFraction * root.getWidth();
         return rtl ? localX >= boundary : localX < boundary;
     }
 
     private boolean playerTouchArea(float x, float y) {
         if (inside(song, x, y)) return true;
-        if (!inside(root, x, y) || !split() || !artworkSide(x)) return false;
+        if (!inside(root, x, y) || !onArtwork(x, y)) return false;
         // The song can be inset inside the full-bleed root. Use its empty margins,
         // while leaving interactive siblings (including a tablet's other pane) alone.
         for (View child = song; child != root; ) {
@@ -546,8 +558,7 @@ public final class ImmersivePlayerController implements ViewTreeObserver.OnPreDr
         ImmersivePolicy.Media media = media();
         if (media == ImmersivePolicy.Media.MUSIC_VIDEO || media == ImmersivePolicy.Media.SQUARE_MOTION
                 || inside(preview, x, y)) return false;
-        boolean onArtwork = split() ? artworkSide(x) : inside(artwork, x, y);
-        if (!onArtwork) return false;
+        if (!onArtwork(x, y)) return false;
         song.getRootView().getLocationOnScreen(origin);
         if (PlayerUiBridge.protects(song, null, (int)(x - origin[0]), (int)(y - origin[1]))) return false;
         for (int i = 0; i < song.getChildCount(); i++) {

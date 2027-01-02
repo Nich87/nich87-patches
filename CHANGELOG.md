@@ -1,3 +1,39 @@
+## [1.16.0-dev.5](https://github.com/Nich87/nich87-patches/compare/v1.16.0-dev.4...v1.16.0-dev.5) (2027-01-02)
+
+### ✨ New Features
+
+* add option to keep playback controls visible in queue ([466abd8](https://github.com/Nich87/nich87-patches/commit/466abd85e0af5deedbefd195328e6b66de0b6466)), closes [#102](https://github.com/Nich87/nich87-patches/issues/102)
+
+## [1.16.0-dev.4](https://github.com/Nich87/nich87-patches/compare/v1.16.0-dev.3...v1.16.0-dev.4) (2027-01-02)
+
+### ✨ New Features
+
+* add iPadOS split-view layout option for tablet Now Playing ([57b9d85](https://github.com/Nich87/nich87-patches/commit/57b9d85784e1cebb42ed085ec7fe4a8aa6c31132)), closes [#103](https://github.com/Nich87/nich87-patches/issues/103)
+
+## [1.16.0-dev.3](https://github.com/Nich87/nich87-patches/compare/v1.16.0-dev.2...v1.16.0-dev.3) (2027-01-01)
+
+### 🐛 Bug Fixes
+
+* align immersive artwork with stacked controls in landscape ([f36d24f](https://github.com/Nich87/nich87-patches/commit/f36d24f45a8d9d3b8c423ea3f68f245ee50caec5)), closes [#93](https://github.com/Nich87/nich87-patches/issues/93)
+
+## [1.16.0-dev.2](https://github.com/Nich87/nich87-patches/compare/v1.16.0-dev.1...v1.16.0-dev.2) (2027-01-01)
+
+### ✨ New Features
+
+* extend Now Playing swipes to the mini-player and Lyrics and Queue headers ([42dedb0](https://github.com/Nich87/nich87-patches/commit/42dedb084cbe8c2ebaf16445812b7b92b91da218))
+
+## [1.16.0-dev.1](https://github.com/Nich87/nich87-patches/compare/v1.15.1-dev.1...v1.16.0-dev.1) (2026-12-31)
+
+### ✨ New Features
+
+* add an option to disable audio ducking in Apple Music ([f76cebc](https://github.com/Nich87/nich87-patches/commit/f76cebcc26009c1a64dad5d5e300a26632017357)), closes [#91](https://github.com/Nich87/nich87-patches/issues/91)
+
+## [1.15.1-dev.1](https://github.com/Nich87/nich87-patches/compare/v1.15.0...v1.15.1-dev.1) (2026-12-31)
+
+### 🐛 Bug Fixes
+
+* apply Apple Music Wi-Fi settings to Ethernet connections ([09fb4d0](https://github.com/Nich87/nich87-patches/commit/09fb4d0b99cce6881753dd28a793fb6c7eda0e3a)), closes [#92](https://github.com/Nich87/nich87-patches/issues/92)
+
 ## [1.15.0](https://github.com/Nich87/nich87-patches/compare/v1.14.0...v1.15.0) (2026-12-31)
 
 ### ✨ New Features
