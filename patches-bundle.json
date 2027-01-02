@@ -1,7 +1,7 @@
 {
-  "created_at": "2027-01-02T12:59:43",
-  "description": "## [1.16.0-dev.4](https://github.com/Nich87/nich87-patches/compare/v1.16.0-dev.3...v1.16.0-dev.4) (2027-01-02)\n\n### ✨ New Features\n\n* add iPadOS split-view layout option for tablet Now Playing ([57b9d85](https://github.com/Nich87/nich87-patches/commit/57b9d85784e1cebb42ed085ec7fe4a8aa6c31132)), closes [#103](https://github.com/Nich87/nich87-patches/issues/103)",
-  "download_url": "https://github.com/Nich87/nich87-patches/releases/download/v1.16.0-dev.4/patches-1.16.0-dev.4.mpp",
+  "created_at": "2027-01-02T13:45:08",
+  "description": "## [1.16.0-dev.5](https://github.com/Nich87/nich87-patches/compare/v1.16.0-dev.4...v1.16.0-dev.5) (2027-01-02)\n\n### ✨ New Features\n\n* add option to keep playback controls visible in queue ([466abd8](https://github.com/Nich87/nich87-patches/commit/466abd85e0af5deedbefd195328e6b66de0b6466)), closes [#102](https://github.com/Nich87/nich87-patches/issues/102)",
+  "download_url": "https://github.com/Nich87/nich87-patches/releases/download/v1.16.0-dev.5/patches-1.16.0-dev.5.mpp",
   "signature_download_url": "",
-  "version": "1.16.0-dev.4"
+  "version": "1.16.0-dev.5"
 }

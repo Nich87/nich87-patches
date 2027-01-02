@@ -48,9 +48,9 @@ https://github.com/user-attachments/assets/85db8424-fd96-4523-a3c8-d5f4a4a7e504
 ## Patches
 
 <!-- PATCHES_START -->
-> **[v1.16.0-dev.4](https://github.com/Nich87/nich87-patches/releases/tag/v1.16.0-dev.4)**&nbsp;&nbsp;•&nbsp;&nbsp;`dev`&nbsp;&nbsp;•&nbsp;&nbsp;48 patches total
+> **[v1.16.0-dev.5](https://github.com/Nich87/nich87-patches/releases/tag/v1.16.0-dev.5)**&nbsp;&nbsp;•&nbsp;&nbsp;`dev`&nbsp;&nbsp;•&nbsp;&nbsp;49 patches total
 <details>
-<summary>📦 Apple Music&nbsp;&nbsp;•&nbsp;&nbsp;46 patches</summary>
+<summary>📦 Apple Music&nbsp;&nbsp;•&nbsp;&nbsp;47 patches</summary>
 <br>
 
 **Package name:** `com.apple.android.music`
@@ -84,6 +84,7 @@ https://github.com/user-attachments/assets/85db8424-fd96-4523-a3c8-d5f4a4a7e504
 | [Hide bottom bar tabs](#hide-bottom-bar-tabs) | Choose which tabs appear in the phone bottom bar and tablet navigation in Apple Music settings. |  |
 | [Immersive player](#immersive-player) | Expand Now Playing artwork edge to edge, hide system bars and fade controls after inactivity. |  |
 | [Keep playback controls visible in lyrics](#keep-playback-controls-visible-in-lyrics) | Adds a switch in Lyrics settings to keep playback controls visible during playback and scrolling. Off by default. |  |
+| [Keep playback controls visible in queue](#keep-playback-controls-visible-in-queue) | Adds a switch in Now Playing settings to keep playback controls visible while scrolling through the queue. Off by default. |  |
 | [Keep playing after closing](#keep-playing-after-closing) | Keeps music playing when you swipe Apple Music away from recent apps. |  |
 | [LRCLIB lyrics](#lrclib-lyrics) | Loads synced and unsynced lyrics from LRCLIB (lrclib.net) with automatic matching, manual search, per-song overrides, timing offsets, LRC export, and a source indicator. Can be used standalone or alongside Local LRC lyrics. |  |
 | [Library import, export and downloads](#library-import-export-and-downloads) | Adds JSON library and playlist backups, additive import, and a native download action for the entire library. |  |

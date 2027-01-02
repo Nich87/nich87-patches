@@ -1,3 +1,9 @@
+## [1.16.0-dev.5](https://github.com/Nich87/nich87-patches/compare/v1.16.0-dev.4...v1.16.0-dev.5) (2027-01-02)
+
+### ✨ New Features
+
+* add option to keep playback controls visible in queue ([466abd8](https://github.com/Nich87/nich87-patches/commit/466abd85e0af5deedbefd195328e6b66de0b6466)), closes [#102](https://github.com/Nich87/nich87-patches/issues/102)
+
 ## [1.16.0-dev.4](https://github.com/Nich87/nich87-patches/compare/v1.16.0-dev.3...v1.16.0-dev.4) (2027-01-02)
 
 ### ✨ New Features
