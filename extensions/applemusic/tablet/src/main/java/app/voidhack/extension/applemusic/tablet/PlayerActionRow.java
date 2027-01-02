@@ -13,8 +13,10 @@ import java.util.Collections;
 import java.util.Set;
 import java.util.WeakHashMap;
 
+import app.voidhack.extension.applemusic.settings.PatchSettings;
+
 /**
- * Coordinates the 5-button controls row across Now Playing Song, Lyrics, and Up Next screens,
+ * Coordinates additional actions across Now Playing Song, Lyrics, and Up Next screens,
  * and positions the pronunciation/translation popup menu above bottom-anchored buttons.
  */
 public final class PlayerActionRow {
@@ -38,7 +40,7 @@ public final class PlayerActionRow {
 
     private PlayerActionRow() {}
 
-    /** Binds the extra action buttons on Song and Up Next pages when the 5-button layout is active. */
+    /** Only the iPadOS layout reserves Sing for the native lyrics page. */
     public static void bindPage(View root) {
         if (root == null) return;
         View view = namedView(root, "voidhack_translations_button");
@@ -47,7 +49,7 @@ public final class PlayerActionRow {
         BOUND_BUTTONS.add(button);
         button.setOnClickListener(PlayerActionRow::openTranslationsMenu);
         applyState(button);
-        attachSingControls(root);
+        if (hasBottomSlot(root)) attachSingControls(root);
     }
 
     /** Called after PlayerLyricsViewFragment updates translation/pronunciation availability for a track. */
@@ -74,7 +76,7 @@ public final class PlayerActionRow {
             View nativeBtn = namedView(pageRoot, "translations_button");
             if (nativeBtn != null) {
                 boolean available = isAvailable();
-                nativeBtn.setVisibility(available || hasSing() ? View.VISIBLE : View.INVISIBLE);
+                nativeBtn.setVisibility(available || showPlaceholder(pageRoot) ? View.VISIBLE : View.INVISIBLE);
                 nativeBtn.setEnabled(available);
                 nativeBtn.setSelected(available && isSelected());
             }
@@ -178,12 +180,18 @@ public final class PlayerActionRow {
 
     private static void applyState(ImageView button) {
         boolean available = isAvailable();
-        button.setVisibility(available || hasSing() ? View.VISIBLE : View.INVISIBLE);
+        button.setVisibility(available || showPlaceholder(button.getParent() instanceof View page ? page : null)
+                ? View.VISIBLE : View.INVISIBLE);
         button.setEnabled(available);
         button.setSelected(available && isSelected());
     }
 
-    private static boolean hasSing() {
+    private static boolean hasBottomSlot(View page) {
+        return !PatchSettings.tabletSplit() || (page != null && namedView(page, "voidhack_sing_anchor") != null);
+    }
+
+    private static boolean showPlaceholder(View page) {
+        if (!hasBottomSlot(page)) return false;
         ensureSingLookup();
         return singAttachMethod != null;
     }

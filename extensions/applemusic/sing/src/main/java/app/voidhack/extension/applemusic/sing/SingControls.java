@@ -25,6 +25,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public final class SingControls {
     private static final String BUTTON_TAG = "app.voidhack.sing.controls";
+    private static final String TOP_SLOT_TAG = "voidhack_sing_top";
     private static final int PLAYER_PLATTER = 0x2effffff;
     private static final int PLAYER_FOREGROUND = 0xf0ffffff;
     private static final int SHEET_SURFACE = 0xf0262528;
@@ -117,11 +118,13 @@ public final class SingControls {
 
             ViewGroup.LayoutParams bounds = slot.getLayoutParams();
             ViewGroup.MarginLayoutParams margins = bounds instanceof ViewGroup.MarginLayoutParams ml ? ml : null;
+            boolean topAnchored = TOP_SLOT_TAG.equals(slot.getTag());
+            int anchorMargin = margins == null ? 0 : (topAnchored ? margins.topMargin : margins.bottomMargin);
             layout = SingSliderLayout.fromSlot(bounds.width, bounds.height,
                     slot.getPaddingStart(), slot.getPaddingTop(), slot.getPaddingEnd(), slot.getPaddingBottom(),
-                    margins == null ? 0 : margins.getMarginEnd(), margins == null ? 0 : margins.bottomMargin,
+                    margins == null ? 0 : margins.getMarginEnd(), anchorMargin,
                     slot.getResources().getDisplayMetrics().density,
-                    slot.getResources().getConfiguration().smallestScreenWidthDp >= 600);
+                    slot.getResources().getConfiguration().smallestScreenWidthDp >= 600, topAnchored);
             button = new SingMixSlider(context, icon, platter, foreground, layout);
             button.setTag(BUTTON_TAG);
             button.setContentDescription(text(context, "title"));
@@ -141,18 +144,19 @@ public final class SingControls {
                 else if (!keepsControlsVisible()) playerControls.voidhackResumeControlsFade();
             });
 
-            // Keep the track's bottom end fixed while the child grows. Empty space in
+            // Keep the track's anchored corner fixed while the child grows. Empty space in
             // this non-clickable slot passes touches through to the player underneath.
             slot.setPadding(0, 0, 0, 0);
             if (margins != null) {
                 if (margins.getMarginEnd() != layout.adjustedMarginEnd) margins.setMarginEnd(layout.adjustedMarginEnd);
-                margins.bottomMargin = layout.adjustedMarginBottom;
+                if (topAnchored) margins.topMargin = layout.adjustedAnchorMargin;
+                else margins.bottomMargin = layout.adjustedAnchorMargin;
             }
             bounds.width = layout.slotWidth;
             bounds.height = layout.slotHeight;
             slot.setLayoutParams(bounds);
             slot.addView(button, new FrameLayout.LayoutParams(layout.restingViewWidth, layout.restingViewHeight,
-                    Gravity.BOTTOM | Gravity.END));
+                    (topAnchored ? Gravity.TOP : Gravity.BOTTOM) | Gravity.END));
             slot.addOnAttachStateChangeListener(this);
             syncButton();
         }
@@ -242,7 +246,9 @@ public final class SingControls {
             int gap = dp(context, 8);
             int[] location = new int[2];
             button.getLocationInWindow(location);
-            int maxHeight = Math.max(dp(context, 72), location[1] + layout.topInset - gap);
+            int edge = layout.panelEdge(button.getHeight(), gap);
+            int windowEdge = location[1] + edge;
+            int maxHeight = Math.max(dp(context, 72), layout.topAnchored ? root.getHeight() - windowEdge : windowEdge);
             View content = statusContent(mode);
             content.measure(View.MeasureSpec.makeMeasureSpec(root.getWidth(), View.MeasureSpec.AT_MOST),
                     View.MeasureSpec.makeMeasureSpec(maxHeight, View.MeasureSpec.AT_MOST));
@@ -264,7 +270,7 @@ public final class SingControls {
             panel = mode;
             popup = window;
             boolean rtl = button.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
-            int offset = -height - button.getHeight() + layout.topInset - gap;
+            int offset = edge - button.getHeight() - (layout.topAnchored ? 0 : height);
             window.showAsDropDown(button, rtl ? layout.endInset : -layout.endInset, offset, Gravity.END);
             if ((mode == Panel.PREPARING) && playerControls != null) {
                 playerControls.voidhackShowControls();
@@ -272,7 +278,7 @@ public final class SingControls {
             syncButton();
 
             content.setPivotX(rtl ? layout.restingSize / 2f : width - layout.restingSize / 2f);
-            content.setPivotY(height);
+            content.setPivotY(layout.topAnchored ? 0 : height);
             content.setScaleY(0.91f);
             content.setAlpha(0f);
             content.animate().alpha(1f).scaleY(1f).setDuration(160)

@@ -49,8 +49,7 @@ final class SingMixSlider extends View {
     private boolean dragging;
     private boolean moved;
     private float startX;
-    private float startY;
-    private int startMix;
+    private final Drag drag = new Drag();
     // 0 = off, 1 = active, 2 = dragging.
     private float shape;
     private int targetShape;
@@ -157,7 +156,8 @@ final class SingMixSlider extends View {
         float boundary = track.bottom - track.height() * fill;
         int iconSize = Math.round(lerp(layout.restingSize, Math.max(layout.restingSize, dp(52)), expansion));
         int left = Math.round(track.centerX() - iconSize / 2f);
-        int bottom = Math.round(track.bottom - dp(3) * expansion);
+        float inset = dp(3) * expansion;
+        int bottom = Math.round(layout.topAnchored ? track.top + inset + iconSize : track.bottom - inset);
         lightMic.setBounds(left, bottom - iconSize, left + iconSize, bottom);
         lightMic.draw(canvas);
 
@@ -188,8 +188,7 @@ final class SingMixSlider extends View {
             case MotionEvent.ACTION_DOWN:
                 pointer = event.getPointerId(0);
                 startX = rawX(event, 0);
-                startY = rawY(event, 0);
-                startMix = mix;
+                drag.reset(rawY(event, 0), event.getY(0), mix);
                 moved = false;
                 setPressed(true);
                 if (available) {
@@ -206,9 +205,8 @@ final class SingMixSlider extends View {
                 if (pointer == event.getPointerId(lifted)) {
                     int replacement = lifted == 0 ? 1 : 0;
                     pointer = event.getPointerId(replacement);
-                    startY = rawY(event, replacement);
                     startX = rawX(event, replacement);
-                    startMix = mix;
+                    drag.reset(rawY(event, replacement), event.getY(replacement), mix);
                 }
                 return true;
             case MotionEvent.ACTION_UP:
@@ -240,27 +238,60 @@ final class SingMixSlider extends View {
         int index = event.findPointerIndex(pointer);
         if (index < 0) return;
         float y = rawY(event, index);
-        float delta = startY - y;
+        float delta = drag.startY - y;
         if (Math.abs(delta) > touchSlop) {
             moved = true;
             if (available && !dragging) {
                 dragging = true;
+                if (layout.topAnchored) drag.consumeSlop(Math.copySign(touchSlop, delta));
                 updateShape();
                 fill = targetFill();
             }
         }
         if (Math.abs(rawX(event, index) - startX) > touchSlop) moved = true;
-        if (dragging) {
-            float value = startMix + delta * (MAX_MIX - MIN_MIX) / layout.expandedTrackHeight;
-            if (value < MIN_MIX || value > MAX_MIX) {
-                // Reverse immediately after dragging past an endpoint.
-                startY = y;
-                startMix = value < MIN_MIX ? MIN_MIX : MAX_MIX;
-                changeMix(startMix);
+        if (dragging) changeMix(drag.mixAt(layout, y, event.getY(index)));
+    }
+
+    static final class Drag {
+        private float startY;
+        private float startLocalY;
+        private int startMix;
+
+        void reset(float y, float localY, int mix) {
+            startY = y;
+            startLocalY = localY;
+            startMix = mix;
+        }
+
+        void consumeSlop(float slop) {
+            startY -= slop;
+            startLocalY -= slop;
+        }
+
+        int mixAt(SingSliderLayout layout, float y, float localY) {
+            float delta = startY - y;
+            float value;
+            if (layout.topAnchored) {
+                // Map each side of the initial touch to the remaining mix on that side.
+                float above = startLocalY - layout.anchorInset;
+                float travel = delta > 0 ? above : layout.expandedTrackHeight - above;
+                int range = delta > 0 ? MAX_MIX - startMix : startMix - MIN_MIX;
+                // Near an edge, borrow up to half a button without requiring an off-screen touch.
+                float minimum = layout.restingSize / 2f;
+                if (delta > 0) minimum = Math.min(minimum, startY);
+                value = startMix + delta * range / Math.max(1f, Math.max(minimum, travel));
             } else {
-                int rounded = Math.round(value);
-                changeMix(Math.abs(rounded) < 4 ? 0 : rounded);
+                value = startMix + delta * (MAX_MIX - MIN_MIX) / layout.expandedTrackHeight;
             }
+            // Only the top slot can have zero remaining travel at the exact endpoint.
+            if (value < MIN_MIX || value > MAX_MIX
+                    || (layout.topAnchored && (value == MIN_MIX || value == MAX_MIX))) {
+                int endpoint = value <= MIN_MIX ? MIN_MIX : MAX_MIX;
+                reset(y, localY, endpoint);
+                return endpoint;
+            }
+            int rounded = Math.round(value);
+            return Math.abs(rounded) < 4 ? 0 : rounded;
         }
     }
 

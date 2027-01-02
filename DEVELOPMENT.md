@@ -590,16 +590,32 @@ Compact wide windows put artwork beside track details and playback controls.
 On phones, an embedded native lyrics preview appears above the track metadata
 when lyrics are available. Opening lyrics or Up Next places that panel beside
 the artwork and track details. Playback buttons sit directly below the timeline.
-All three Now Playing views (song, lyrics and Up Next) share the same 5-button bottom row
-(translation/pronunciation, lyrics, cast, Up Next and vocal separation), and the
-translation/pronunciation menu opens above the button when anchored at the
-bottom edge. The lyrics source button sits below the lyrics.
+In compact layouts, the song, lyrics and Up Next views share a bottom row for
+translation or pronunciation, lyrics, cast, Up Next and optional vocal separation.
+The translation menu opens above the row. The source button sits below the lyrics.
 
-Wide windows with at least 720 dp of available width and a smallest width
-of 600 dp show the same unified 5-button row on the song view and in the left
-column of both lyrics and Up Next, giving the right-hand lyrics and Up Next
-panels full top-to-bottom height with a compact 12 dp edge fade and a centered
-source pill footer when LRCLIB is active.
+For landscape windows at least 720 dp wide with a smallest width of at least
+600 dp, choose **Split layout** in the patch options before applying the patch.
+Both layouts keep the song view centered. Changing layouts requires repatching.
+
+- **Classic** (default) keeps the five-button row on the song view and below
+  the artwork in the left column. Lyrics and Up Next use the full height of the
+  right column. The lyrics source is centered below the lyrics. Shuffle, repeat
+  and autoplay stay together in the Up Next header.
+- **iPadOS** aligns track details and the timeline with the cover. Shuffle and
+  repeat flank the playback buttons, with cast below. Lyrics and Up Next sit
+  at the bottom of the right column. The lyrics panel also shows the translation
+  or pronunciation menu and lyrics source when available. The optional vocal
+  separation slider expands down from the upper corner of the lyrics panel.
+  Autoplay stays in the Up Next header.
+
+Only **iPadOS** adds an Android media volume slider below the playback buttons.
+To hide it, turn off **Show volume slider in tablet split view** under
+**Nich87 Patches → Now Playing**. Devices with fixed volume hide it automatically.
+
+In Morphe Desktop CLI, use
+`-e "Tablet split-view Now Playing" -O splitLayout=ipados` for iPadOS.
+Omit `-O` or use `-O splitLayout=classic` for Classic.
 
 ### Playback history
 

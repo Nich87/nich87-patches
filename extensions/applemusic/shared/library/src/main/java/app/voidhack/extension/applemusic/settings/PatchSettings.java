@@ -36,6 +36,7 @@ public final class PatchSettings {
     public static boolean navigation() { return false; }
     public static boolean minimizeBottomBar() { return false; }
     public static boolean immersive() { return false; }
+    public static boolean tabletSplit() { return false; }
     public static boolean nowPlayingGestures() { return false; }
     public static boolean tempoKey() { return false; }
     public static boolean lyrics() { return false; }
@@ -118,6 +119,7 @@ public final class PatchSettings {
             });
             addContributor("now_playing",activity,section -> {
                 if(immersive()) contribute(section,"app.voidhack.extension.applemusic.immersive.ImmersiveSettings");
+                if(tabletSplit()) contribute(section,"app.voidhack.extension.applemusic.tablet.SplitVolume");
                 if(nowPlayingGestures()) contribute(section,"app.voidhack.extension.applemusic.gestures.NowPlayingGestures");
                 if(tempoKey()) contribute(section,"app.voidhack.extension.applemusic.analysis.TempoKeyController");
             });

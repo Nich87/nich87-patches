@@ -24,6 +24,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.WeakHashMap;
+import app.voidhack.extension.applemusic.settings.PatchSettings;
 import app.voidhack.extension.applemusic.diagnostics.PatchLog;
 
 public final class SplitArtwork extends FrameLayout implements TextureView.SurfaceTextureListener {
@@ -94,7 +95,7 @@ public final class SplitArtwork extends FrameLayout implements TextureView.Surfa
     private static int splitSize(Resources resources) {
         Configuration config = resources.getConfiguration();
         float density = resources.getDisplayMetrics().density;
-        if (config.smallestScreenWidthDp < 600 || config.screenWidthDp < 720) {
+        if (PatchSettings.tabletSplit() || config.smallestScreenWidthDp < 600 || config.screenWidthDp < 720) {
             // Request enough pixels before the timeline and metadata have been measured.
             // onMeasure fits the cover to the space those controls actually leave.
             return Math.max(1, Math.round(Math.min(config.screenWidthDp * 0.5f, config.screenHeightDp) * density));
@@ -276,7 +277,11 @@ public final class SplitArtwork extends FrameLayout implements TextureView.Surfa
     @Override protected void onMeasure(int widthSpec, int heightSpec) {
         int preferred = splitSize(getResources());
         // Apple Music owns the card's scale during player transitions. Fit its layout bounds instead.
-        int side = Math.min(preferred, Math.min(resolveSize(preferred, widthSpec), resolveSize(preferred, heightSpec)));
+        int width = resolveSize(preferred, widthSpec);
+        int side = Math.min(preferred, Math.min(width, resolveSize(preferred, heightSpec)));
+        if (getParent() instanceof View header && header.getParent() instanceof SplitSheet) {
+            side = SplitControlsPolicy.centeredSide(width, side);
+        }
         if (side > 0) updateArtworkSize((ViewGroup) getChildAt(0), side);
         super.onMeasure(widthSpec, heightSpec);
     }

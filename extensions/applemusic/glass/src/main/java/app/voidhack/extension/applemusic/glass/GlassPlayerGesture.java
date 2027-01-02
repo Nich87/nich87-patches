@@ -23,6 +23,10 @@ final class GlassPlayerGesture {
         flingVelocity = 300f * density;
     }
 
+    static boolean startsInSplitControls(boolean inControls, boolean inLyrics, boolean inQueue) {
+        return inControls && !inLyrics && !inQueue;
+    }
+
     void start(long time, float x, float y, float availableDownwardTravel) {
         startX = x;
         startY = y;
