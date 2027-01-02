@@ -10,6 +10,8 @@
     <string name="voidhack_settings_now_playing_swipe_up">上にスワイプ</string>
     <string name="voidhack_settings_queue">キュー</string>
     <string name="voidhack_settings_off">オフ</string>
+    <string name="voidhack_settings_keep_queue_controls_visible">再生キューで再生コントロールを常に表示</string>
+    <string name="voidhack_settings_keep_queue_controls_visible_summary">再生キューをスクロールしたり曲を並べ替えたりしても、再生コントロールが隠れなくなります。</string>
     <string name="voidhack_settings_tempo_key">曲のテンポとキーを表示</string>
     <string name="voidhack_settings_tempo_key_description">再生中の画面で、音質バッジの下にBPMとキーを表示します。</string>
     <string name="voidhack_settings_minimize_bottom_bar">スクロール時に下部バーを縮小</string>

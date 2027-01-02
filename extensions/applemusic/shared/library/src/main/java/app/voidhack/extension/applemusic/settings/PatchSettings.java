@@ -38,6 +38,7 @@ public final class PatchSettings {
     public static boolean immersive() { return false; }
     public static boolean tabletSplit() { return false; }
     public static boolean nowPlayingGestures() { return false; }
+    public static boolean queueControls() { return false; }
     public static boolean tempoKey() { return false; }
     public static boolean lyrics() { return false; }
     public static boolean binaural() { return false; }
@@ -121,6 +122,7 @@ public final class PatchSettings {
                 if(immersive()) contribute(section,"app.voidhack.extension.applemusic.immersive.ImmersiveSettings");
                 if(tabletSplit()) contribute(section,"app.voidhack.extension.applemusic.tablet.SplitVolume");
                 if(nowPlayingGestures()) contribute(section,"app.voidhack.extension.applemusic.gestures.NowPlayingGestures");
+                if(queueControls()) contribute(section,"app.voidhack.extension.applemusic.queue.QueueControls");
                 if(tempoKey()) contribute(section,"app.voidhack.extension.applemusic.analysis.TempoKeyController");
             });
             if (lyricsTitle != null) {

@@ -10,6 +10,8 @@
     <string name="voidhack_settings_now_playing_swipe_up">Swipe up</string>
     <string name="voidhack_settings_queue">Queue</string>
     <string name="voidhack_settings_off">Off</string>
+    <string name="voidhack_settings_keep_queue_controls_visible">Keep playback controls visible in Queue</string>
+    <string name="voidhack_settings_keep_queue_controls_visible_summary">Prevents playback controls from fading out while scrolling through the queue or reordering songs.</string>
     <string name="voidhack_settings_tempo_key">Show tempo and key</string>
     <string name="voidhack_settings_tempo_key_description">Show BPM and musical key below the audio quality badge in Now Playing.</string>
     <string name="voidhack_settings_minimize_bottom_bar">Minimize bottom bar on scroll</string>
