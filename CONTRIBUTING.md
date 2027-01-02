@@ -50,6 +50,20 @@ Vague or incomplete submissions may be closed without review.
   loading, APK patching, installation and runtime checks separately. Identify
   any steps you skipped and explain why.
 
+## Issue labels
+
+Choose one progress label at a time. Applying `Planned`, `Investigating`,
+`In Progress`, `Needs Info`, `Needs Testing` or `Pending` clears the previous
+stage. Assigning a planned or untriaged issue starts `In Progress`. Removing
+the last assignee clears it. A reply from the reporter clears `Needs Info`.
+
+Include `Refs #123` in the body of a `fix:` or `feat:` commit to link the
+change to an issue in the release notes. Open issues linked in a dev
+pre-release get `Released in Dev`. They also move to `Needs Testing` unless
+they have `Pending` or `Needs Info`. The stable release removes
+`Released in Dev` from the issues it references. Closing an issue clears
+its progress and release labels.
+
 ## Code quality and development rules
 
 - Keep implementations simple and reuse existing code where possible.

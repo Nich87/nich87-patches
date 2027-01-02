@@ -1,0 +1,46 @@
+name: Issue labels
+
+on:
+  issues:
+    types: [assigned, unassigned, labeled, closed]
+  issue_comment:
+    types: [created]
+  workflow_call:
+    inputs:
+      release_tag:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  update:
+    # Keep the label filter in sync with STAGES in issue_labels.py.
+    if: >-
+      inputs.release_tag ||
+      (github.event_name == 'issues' &&
+       (contains(fromJSON('["assigned", "unassigned", "closed"]'), github.event.action) ||
+        (github.event.action == 'labeled' &&
+         contains(fromJSON('["Planned", "Investigating", "In Progress", "Needs Info", "Needs Testing", "Pending"]'),
+                  github.event.label.name)))) ||
+      (github.event_name == 'issue_comment' && github.event.action == 'created' &&
+       !github.event.issue.pull_request && github.event.issue.state == 'open' &&
+       github.event.comment.user.id == github.event.issue.user.id &&
+       contains(github.event.issue.labels.*.name, 'Needs Info'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: issue-labels-${{ inputs.release_tag || github.event.issue.number }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+
+      - name: Update issue labels
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: python3 .github/scripts/issue_labels.py
