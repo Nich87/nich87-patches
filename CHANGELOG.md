@@ -1,3 +1,9 @@
+## [1.16.0-dev.4](https://github.com/Nich87/nich87-patches/compare/v1.16.0-dev.3...v1.16.0-dev.4) (2027-01-02)
+
+### ✨ New Features
+
+* add iPadOS split-view layout option for tablet Now Playing ([57b9d85](https://github.com/Nich87/nich87-patches/commit/57b9d85784e1cebb42ed085ec7fe4a8aa6c31132)), closes [#103](https://github.com/Nich87/nich87-patches/issues/103)
+
 ## [1.16.0-dev.3](https://github.com/Nich87/nich87-patches/compare/v1.16.0-dev.2...v1.16.0-dev.3) (2027-01-01)
 
 ### 🐛 Bug Fixes

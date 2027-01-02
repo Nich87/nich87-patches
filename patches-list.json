@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "1.16.0-dev.3",
+  "version": "1.16.0-dev.4",
   "patches": [
     {
       "name": "Add a song to multiple playlists",
@@ -4090,7 +4090,20 @@
           ]
         }
       ],
-      "options": []
+      "options": [
+        {
+          "key": "splitLayout",
+          "title": "Split layout",
+          "description": "Classic keeps the action row under the artwork. iPadOS moves lyrics and Up Next controls to the right and adds a volume slider.",
+          "required": true,
+          "type": "kotlin.String",
+          "default": "classic",
+          "values": {
+            "Classic": "classic",
+            "iPadOS": "ipados"
+          }
+        }
+      ]
     },
     {
       "name": "USB DAC bit-perfect output",
